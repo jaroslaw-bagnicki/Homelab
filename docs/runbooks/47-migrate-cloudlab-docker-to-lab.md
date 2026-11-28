@@ -6,6 +6,8 @@
 >
 > 1. **Portainer is the pilot.** It is the smallest stateful workload on the host — one container, one volume — so its clone is where the copy-and-restore procedure gets proven. Nothing else starts on `lab` until §2's checks pass.
 > 2. **Public access comes last.** `lab` runs the whole stack on the LAN first (§2–§3), and only then does the edge appliance take over the public plane (§4). Until then `cloud5.ovh` keeps answering from cloudlab, so every intermediate state is a working state rather than an outage.
+>
+> **What happens to cloudlab, and when:** nothing on it is stopped before §3b and nothing is deleted before §5. It keeps serving the public hostnames until §4b, and its data stays the rollback source right through the cutover. The only intended public gaps are the OpenCode instances and Zot, which stop in §3b–§3c for consistent copies and stay down until the tunnel moves (§4), and the few seconds of the dashboard edit in §4b.
 
 The IaC side is already repointed in the repo:
 
@@ -56,7 +58,11 @@ The whole point of the pilot: prove the copy path on one container and one volum
 # substitute the volume name recorded in §1
 vol=docker_portainer_data
 
+# stop, copy, start again: portainer.db is a BoltDB file, and a live tar can
+# capture it mid-write. The public URL is down for the length of this block only.
+docker stop portainer
 docker run --rm -v "$vol":/data -v /root:/backup alpine tar -C /data -czf /backup/portainer-data.tgz .
+docker start portainer
 ls -lh /root/portainer-data.tgz
 ```
 
@@ -195,35 +201,38 @@ At this point the whole stack runs on `lab` and is reachable from the LAN. **The
 - [ ] eMMC snapshot of `edge` before touching it (runbook 27) — the box has no reinstall shortcut
 - [ ] `cloudflared-tunnel-token-edge` in AKV is byte-identical to the cloudlab token (Prerequisites)
 
-### 4b. Deploy the public plane
+### 4b. Retire cloudlab's connector and point the tunnel at edge
+
+Same tunnel token, so DNS is untouched — only the connector host changes. The tunnel's service target is **shared by all connectors**, which fixes the order: flip it while no connector is running, then bring the new one up. Starting edge first would register a second connector against a target (`http://caddy:80`) that only resolves inside cloudlab's Docker network, and Cloudflare would send half the public requests to a connector that cannot answer.
+
+1. On cloudlab: `docker stop cloudflared` — the public hostnames stop answering here.
+2. In the CF dashboard, point them (`cloud5.ovh`, `*.cloud5.ovh`) at `http://127.0.0.1:80`, the edge Caddy's loopback origin.
+
+This is the one deliberate public gap in the whole run, and its length is the dashboard edit.
+
+### 4c. Start the edge connector and verify
 
 ```bash
-ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (public zone) → cloudflared
+ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (idempotent) → cloudflared
 ```
 
-The `caddy` role is already converged from §3a-bis, so this run re-applies it idempotently and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles.
+The `caddy` role is already converged from §3a-bis, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles.
 
 - [ ] `systemctl is-active cloudflared` → `active`; `journalctl -u cloudflared | grep -i 'connection.*registered'`
-- [ ] Zero Trust → Tunnels → Connectors shows `edge` **Active**
+- [ ] Zero Trust → Tunnels → Connectors shows `edge` **Active** — and no longer lists cloudlab
 - [ ] The edge Caddy reaches the lab origin: `curl -s -H 'Host: cloud5.ovh' http://127.0.0.1:80` → `lab — …` — a real 200, not the 502 an empty origin would give, because §3 is already done
-
-### 4c. Cut the tunnel over
-
-Same tunnel token, so DNS is untouched — only the connector host changes.
-
-1. Confirm edge's connector is **Active** (4b). The tunnel's service target is **shared by all connectors**, so the old connector must be down *before* the target change: otherwise requests can land on cloudlab's loopback, where `127.0.0.1:80` is not its Caddy, and cause an outage.
-2. On cloudlab: `docker stop cloudflared`.
-3. In the CF dashboard, point the tunnel's public hostnames (`cloud5.ovh`, `*.cloud5.ovh`) at `http://127.0.0.1:80` — the edge Caddy's loopback origin.
-4. Verify from the internet: `curl -sI https://cloud5.ovh` → 200 (`lab — …` body), `https://portainer.cloud5.ovh`, `https://homelab-oc.cloud5.ovh/global/health` (basic auth), `https://zot.cloud5.ovh/v2/` → 401. The edge Caddy access log shows the proxied requests; the lab origin Caddy logs the `Host`-routed hops.
+- [ ] From the internet: `curl -sI https://cloud5.ovh` → 200 (`lab — …` body), `https://portainer.cloud5.ovh`, `https://homelab-oc.cloud5.ovh/global/health` (basic auth), `https://zot.cloud5.ovh/v2/` → 401. The edge Caddy access log shows the proxied requests; the lab origin Caddy logs the `Host`-routed hops
 
 ## 5. Teardown on cloudlab
+
+**Only after §4c is verified**, not before: until then cloudlab's containers and volumes are the rollback target, and it is the copy that makes §6 real rather than theoretical.
 
 - [ ] `cd /opt/docker && docker compose down` on cloudlab; remove leftover containers and volumes (the data lives on `lab` now)
 - [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on.
 
 ## 6. Rollback
 
-- **Pilot or stack (§2–§3):** `docker compose down` in `/opt/docker` on `lab`; cloudlab is untouched and still serving, because the public plane has not moved.
+- **Pilot or stack (§2–§3):** `docker compose down` in `/opt/docker` on `lab`, then `docker start` the containers stopped during the copies on cloudlab (the OpenCode instances, Zot, `caddy`, `cloudflared`) — its volumes were never modified, only read. The public plane has not moved yet, so `cloud5.ovh` resumes answering from cloudlab.
 - **Public plane (§4):** `docker start cloudflared` on cloudlab and flip the dashboard target back to `http://caddy:80`. Edge rollback is `systemctl stop cloudflared` — the LAN plane is unaffected.
 - **IaC:** revert the merge of this branch.
 
