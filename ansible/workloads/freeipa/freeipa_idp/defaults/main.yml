@@ -4,29 +4,38 @@
 # IdP registration and the user binding, plus the LAN-scoped 389/tcp rule client
 # enrolment needs. All steps are idempotent.
 #
-# Every real value (tenant ID, app client ID, operator address and object ID)
-# lives only in Key Vault — the public repo carries sanitized placeholders.
+# Tenant ID, app client ID and client secret live only in Key Vault — the public
+# repo carries the secret names only. The operator address is public (GitHub
+# profile) and is named openly below.
 
 freeipa_keyvault_name: homelab-bysxdb-kv
 freeipa_admin_password_secret: freeipa-admin-password
 freeipa_admin_password: ""
 
 freeipa_idp_name: entra
-freeipa_idp_provider: entra
+# The provider TEMPLATE is `microsoft` (enum: google, github, microsoft, okta,
+# keycloak) — "entra" is not a valid --provider value. The reference NAME above
+# stays `entra`; only the template selector is microsoft.
+freeipa_idp_provider: microsoft
 freeipa_idp_tenant_secret: entra-idp-tenant-id
 freeipa_idp_client_id_secret: entra-idp-client-id
-# Empty for a public client (device-code flow needs no secret); set the secret
-# name only if the app registration is confidential.
-freeipa_idp_client_secret_secret: ""
+# Confidential client is deliberate (owner decision 2026-11-28): the Entra app
+# registration does NOT allow public client flows, so a client secret exists. It
+# is fetched from AKV at run time and passed to `ipa idp-add --secret` on a no_log
+# task — never in git, never on disk.
+freeipa_idp_client_secret_secret: entra-idp-client-secret
 freeipa_idp_tenant: ""
 freeipa_idp_client_id: ""
 freeipa_idp_client_secret: ""
 
 freeipa_operator_user: jarek
-freeipa_operator_mail_secret: freeipa-operator-mail
-freeipa_operator_idp_id_secret: freeipa-operator-entra-oid
-freeipa_operator_mail: ""
-freeipa_operator_idp_id: ""
+# The operator address is public (the owner's GitHub profile), same standing as
+# the git authorship name — not sanitized, no Key Vault entry needed. The
+# microsoft IdP template binds on the userinfo `email` claim, so this same value
+# is the --idp-user-id.
+freeipa_operator_mail: jarek@bagnicki.net
+freeipa_operator_first: Jarosław
+freeipa_operator_last: Bagnicki
 
 # allow_all is the documented posture while HBAC is deferred beyond stage 3:
 # safe while the operator is the only human directory user (svc- users are

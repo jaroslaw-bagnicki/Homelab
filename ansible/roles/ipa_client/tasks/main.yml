@@ -3,14 +3,15 @@
 # OTP join; every later run only verifies. The OTP is never written to disk and
 # the join command runs with no_log, matching the freeipa_server password rule.
 
-- name: Assert the guest hostname is the expected FQDN
+- name: Assert the guest FQDN is the expected one
   ansible.builtin.assert:
     that:
       - ipa_client_expected_fqdn | length > 0
       - ansible_fqdn == ipa_client_expected_fqdn
     fail_msg: >-
-      FreeIPA requires the system hostname to be {{ ipa_client_expected_fqdn }},
-      but this guest reports {{ ansible_fqdn }}. Set the FQDN before enrolling.
+      FreeIPA needs `hostname -f` to be {{ ipa_client_expected_fqdn }}, but this guest
+      reports {{ ansible_fqdn }}. The OS hostname stays short; set common_fqdn in
+      host_vars so the /etc/hosts 127.0.1.1 line maps the FQDN (runbook 49 §3–§4).
 
 - name: Check whether the client is already enrolled
   ansible.builtin.stat:
@@ -80,6 +81,16 @@
   no_log: true
   notify: Restart sssd
 
+- name: Mark the enrolment complete
+  when: not ipa_client_enrolled.stat.exists
+  ansible.builtin.file:
+    path: "{{ ipa_client_install_marker }}"
+    state: touch
+    owner: root
+    group: root
+    mode: "0600"
+  changed_when: true
+
 - name: Enable and start sssd and oddjobd
   ansible.builtin.service:
     name: "{{ item }}"
@@ -102,11 +113,20 @@
     path: "{{ ipa_client_install_marker }}"
   register: ipa_client_marker
 
+- name: Check the host keytab exists
+  ansible.builtin.stat:
+    path: "{{ ipa_client_keytab }}"
+  register: ipa_client_keytab_stat
+
 - name: Assert the client is enrolled
   ansible.builtin.assert:
     that:
       - ipa_client_marker.stat.exists
-    fail_msg: "ipa-client-install did not leave {{ ipa_client_install_marker }}."
+      - ipa_client_keytab_stat.stat.exists
+    fail_msg: >-
+      Enrolment incomplete: {{ ipa_client_install_marker }} or {{ ipa_client_keytab }}
+      is missing. If a previous join failed midway, run `ipa-client-install
+      --uninstall` first, then re-run this playbook.
 
 - name: Gather service facts
   ansible.builtin.service_facts:

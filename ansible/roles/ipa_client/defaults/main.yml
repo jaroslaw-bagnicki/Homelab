@@ -7,8 +7,10 @@ ipa_client_realm: LAB.INTERNAL
 ipa_client_domain: lab.internal
 ipa_client_server: ipa.internal
 
-# The expected FQDN of the guest. FreeIPA requires the system hostname to be
-# the FQDN; the role refuses to enrol a host whose hostname differs.
+# The expected FQDN of the guest. FreeIPA requires `hostname -f` (getfqdn) to be
+# this FQDN; the role refuses to enrol a host whose ansible_fqdn differs. The OS
+# hostname itself stays short — the FQDN comes from the /etc/hosts mapping via
+# `common_fqdn` in the base playbook (see runbook 49 §3–§4).
 ipa_client_expected_fqdn: ""   # set per host, e.g. ipapilot.lab.internal
 
 # Technitium owns DNS (ADR 40 / #174) and SSHFP stays unmanaged (ADR 43 — the
@@ -21,7 +23,11 @@ ipa_client_keyvault_name: homelab-bysxdb-kv
 ipa_client_otp_secret: ""       # set per host, e.g. freeipa-client-otp-ipapilot
 ipa_client_otp: ""
 
-ipa_client_install_marker: /etc/ipa/default.conf
+# Our own completion marker, touched only after ipa-client-install exits 0.
+# /etc/ipa/default.conf is NOT a safe marker: the installer creates it early, so a
+# failed OTP join would leave it behind and the next run would skip the join.
+ipa_client_install_marker: /etc/ipa/.homelab-client-enrolled
+ipa_client_keytab: /etc/krb5.keytab
 
 # `sssd-idp` ships the SSSD IdP provider (device-flow pre-auth, SSSD >= 2.7) that
 # the passwordless operator login needs on the client. Present on EL and on

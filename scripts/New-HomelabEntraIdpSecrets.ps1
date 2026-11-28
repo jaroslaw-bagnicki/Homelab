@@ -1,21 +1,20 @@
 #!/usr/bin/env pwsh
 # Provisions the Entra ID / FreeIPA external-IdP secrets in Key Vault (issue #164 M3,
 # runbook 49 §2). Unlike New-HomelabFreeIpaPasswords.ps1 the values are NOT generated:
-# they come from the Entra tenant (app registration, operator object) and are pasted
-# interactively. The script never overwrites an existing secret.
+# they come from the Entra tenant (app registration) and are pasted interactively.
+# The script never overwrites an existing secret.
 #
-# Sanitization: the public repo carries only the secret NAMES and example.com
-# placeholders. Real values (tenant ID, client ID, operator mail/oid) live only here
-# and in the tenant.
+# The app registration is a CONFIDENTIAL client (owner decision 2026-11-28: no
+# public client flows), so all three secrets are required. The public repo carries
+# only the secret NAMES. The operator's address is public (GitHub profile) and is
+# a plain variable in the role - it needs no Key Vault entry.
 
 $vault = "homelab-bysxdb-kv"
 
 $secrets = @(
-    @{ Name = "entra-idp-tenant-id";        Hint = "Entra tenant ID (Directory ID) from the tenant Overview page" },
-    @{ Name = "entra-idp-client-id";        Hint = "Application (client) ID of the FreeIPA app registration (runbook 49 §2)" },
-    @{ Name = "entra-idp-client-secret";    Hint = "Client secret VALUE - only for a confidential client; leave empty for a public (device-code) client" },
-    @{ Name = "freeipa-operator-mail";      Hint = "The operator's Entra account address (mail), e.g. the real domain - NOT example.com" },
-    @{ Name = "freeipa-operator-entra-oid"; Hint = "Object ID (oid) of the operator's user object in Entra" }
+    @{ Name = "entra-idp-tenant-id";     Hint = "Entra tenant ID (Directory ID) from the tenant Overview page" },
+    @{ Name = "entra-idp-client-id";     Hint = "Application (client) ID of the FreeIPA app registration (runbook 49 §2)" },
+    @{ Name = "entra-idp-client-secret"; Hint = "Client secret VALUE from the app registration's Certificates & secrets (confidential client; note its expiry for rotation)" }
 )
 
 foreach ($s in $secrets) {
@@ -46,5 +45,5 @@ foreach ($s in $secrets) {
     Write-Host "Secret '$($s.Name)' provisioned in '$vault'."
 }
 
-Write-Host "The freeipa_idp role fetches these at run time; nothing is written to the repo."
+Write-Host "The freeipa_idp role fetches these at run time (no_log); nothing is written to the repo."
 Write-Host "The per-host enrolment OTP (freeipa-client-otp-<host>) is stored separately in runbook 49 §6 after 'ipa host-add --random'."

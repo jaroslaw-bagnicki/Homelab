@@ -18,9 +18,10 @@
 >
 > ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The LXC creation, the
 > Entra app registration and the first device-flow login are manual; the Ansible steps run with the
-> `automation` certificate from a LAN workstation on `192.168.2.0/24`. Real tenant/address values
-> live **only in Key Vault and the tenant** — this public repo carries `example.com` placeholders and
-> secret *names* only.
+> `automation` certificate from a LAN workstation on `192.168.2.0/24`. The tenant ID, app client ID and
+> client secret live **only in Key Vault** — this public repo carries the secret *names* only. The
+> operator address (`jarek@bagnicki.net`) is public on the owner's GitHub profile and is named openly,
+> same standing as the git authorship name.
 
 ## Why
 
@@ -40,24 +41,26 @@ from it; the `mail` attribute is only the human-readable link to the account.
 - **Technitium** — `ipapilot.lab.internal` A record + `.217` PTR (declared in the `technitium` role
   defaults, applied by `playbook-technitium.yml`).
 - **The `ipa` server** — via the `freeipa_idp` role (`freeipa-idp-playbook.yml`): the `allow_all` HBAC
-  rule (posture recorded in §10), the `jarek` user **without a password** (`mail` = the operator's
-  Entra address from AKV), the `entra` external IdP (`ipa idp-add --provider entra
-  --organization <tenant-id> --client-id <app-id>`), the `--idp-user-id` binding (Entra object ID),
-  and a **LAN-scoped 389/tcp** firewall rule for client enrolment (§7 records the choice).
+  rule with explicit all-categories (posture recorded in §10), the `jarek` user **without a password**
+  (`mail` = `jarek@bagnicki.net`, public on the owner's GitHub profile), the `entra` external IdP
+  (`ipa idp-add entra --provider microsoft --org <tenant-id> --client-id <app-id> --secret <AKV>` —
+  confidential client, no public flows), the binding (`--idp-user-id jarek@bagnicki.net --idp entra` —
+  the microsoft template matches the userinfo **email** claim), and a **LAN-scoped 389/tcp** firewall
+  rule for client enrolment (§7 records the choice).
 - **The pilot client** — via the shared `ipa_client` role (`freeipa-client-playbook.yml`, inventory
   group `[ipaclients]`): OTP enrolment (`ipa-client-install --unattended --password=<OTP>`, OTP from
   `ipa host-add --random`, stored per host in AKV), `sssd-idp` installed, `sssd` + `oddjobd`
   enabled, marker-verified and idempotent.
-- **Key Vault** — `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret` (only for a
-  confidential client), `freeipa-operator-mail`, `freeipa-operator-entra-oid`, and per-host
-  `freeipa-client-otp-<host>` — provisioned by `scripts/New-HomelabEntraIdpSecrets.ps1` and §6.
+- **Key Vault** — `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret`
+  (confidential client), and per-host `freeipa-client-otp-<host>` — provisioned by
+  `scripts/New-HomelabEntraIdpSecrets.ps1` and §6.
 
 ## Prerequisites
 
 - [ ] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
 - [ ] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [ ] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
-- [ ] Entra app registration done in the tenant (§2) and the five secrets provisioned in
+- [ ] Entra app registration done in the tenant (§2) and the three secrets provisioned in
       `homelab-bysxdb-kv` via `scripts/New-HomelabEntraIdpSecrets.ps1`.
 - [ ] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
 - [ ] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
@@ -84,15 +87,19 @@ chronyc tracking
 
 In the operator's Entra tenant (portal or `entra app` CLI):
 
-1. **App registrations → New registration** — name `FreeIPA LAB.INTERNAL` (sanitized here; any name
-   works), supported account types: *this organizational directory only*.
-2. **Authentication → Allow public client flows: Yes** — the FreeIPA device flow is a public-client
-   flow. With a public client **no client secret is needed**; if a confidential client is preferred,
-   create a secret and store its value in `entra-idp-client-secret`.
-3. No redirect URIs, no API permissions beyond defaults — `ipa idp-add --provider entra` drives the
-   OAuth2 **device authorization grant** server-side (`ipa-otpd` → `oidc_child`).
+1. **App registrations → New registration** — name `FreeIPA LAB.INTERNAL` (any name works),
+   supported account types: *this organizational directory only*.
+2. **Confidential client — do NOT enable "Allow public client flows"** (owner decision 2026-11-28).
+   Under **Certificates & secrets → New client secret**, create one and note its **expiry** —
+   rotation is a Key Vault update plus `ipa idp-mod entra --secret …`. The OAuth2 **device
+   authorization grant** (RFC 8628) that `ipa idp-add --provider microsoft` drives server-side
+   (`ipa-otpd` → `oidc_child`) works with a confidential client: the devicecode endpoint takes the
+   `client_id`, the token request authenticates with the secret.
+3. No redirect URIs, no API permissions beyond defaults.
 4. Note the **Application (client) ID** and the **Directory (tenant) ID**.
-5. Note the operator account's **Object ID** (Users → the operator → Properties → Object ID).
+5. The operator account needs no Object ID note: the microsoft IdP template binds on the
+   userinfo **`email`** claim (scope `openid email`), so the binding value is the operator's
+   address `jarek@bagnicki.net` — public on the owner's GitHub profile, named openly here.
 
 Then provision the secrets (pasted interactively, never hardcoded, never overwritten):
 
@@ -101,8 +108,7 @@ Then provision the secrets (pasted interactively, never hardcoded, never overwri
 ```
 
 Creates in `homelab-bysxdb-kv`: `entra-idp-tenant-id`, `entra-idp-client-id`,
-`entra-idp-client-secret` (skipped if left empty), `freeipa-operator-mail`,
-`freeipa-operator-entra-oid`. The repo keeps only the names and `example.com` placeholders.
+`entra-idp-client-secret`. The repo keeps only the secret names.
 
 ## 3. Create the pilot LXC 217 on `pve1`
 
@@ -113,7 +119,7 @@ pveam update
 pveam download local debian-13-standard_<version>_amd64.tar.zst   # if not already present
 
 pct create 217 local:vztmpl/debian-13-standard_<version>_amd64.tar.zst \
-  --hostname ipapilot.lab.internal --unprivileged 1 \
+  --hostname ipapilot --unprivileged 1 \
   --cores 1 --memory 512 --swap 512 \
   --rootfs local-lvm:8 \
   --net0 name=eth0,bridge=vmbr0,ip=192.168.2.217/24,gw=192.168.2.1 \
@@ -121,8 +127,14 @@ pct create 217 local:vztmpl/debian-13-standard_<version>_amd64.tar.zst \
 pct start 217
 ```
 
-- The hostname **must be the FQDN** `ipapilot.lab.internal` — FreeIPA requires it and the
-  `ipa_client` role asserts it. Do not use a bare `ipapilot`.
+- The OS hostname stays the **short** `ipapilot` (the `common` role sets it from the inventory
+  name). The FQDN `ipapilot.lab.internal` comes from the `/etc/hosts` mapping: `common_fqdn` in
+  `host_vars/ipapilot.yml` makes `common` write `127.0.1.1 ipapilot.lab.internal ipapilot`, so
+  `hostname -f` returns the FQDN while `hostname` stays short. FreeIPA's installer requires
+  `hostname -f` to be a fully qualified name in the IPA domain, and the `ipa_client` role asserts
+  `ansible_fqdn == ipapilot.lab.internal`. (The resolv.conf search domain stays `internal`
+  fleet-wide — the pilot is an LXC and PVE rewrites its resolv.conf from the host — so the hosts
+  mapping plus the Technitium A record is the deterministic FQDN path.)
 - `pct start` writes the host's resolvers into the container; `common` pins the Technitium resolver
   durably in §4 (ADR 40 / #174).
 
@@ -154,7 +166,9 @@ dig @192.168.2.240 ipapilot.lab.internal +short          # 192.168.2.217
 dig @192.168.2.240 -x 192.168.2.217 +short               # ipapilot.lab.internal.
 dig @192.168.2.240 _kerberos._tcp.lab.internal SRV +short  # 0 100 88 ipa.internal.
 dig @192.168.2.240 _ldap._tcp.lab.internal SRV +short      # 0 100 389 ipa.internal.
-ssh fleetadm@192.168.2.217 'hostname -f; chronyc tracking'   # via certificate now
+ssh fleetadm@192.168.2.217 'hostname; hostname -f; chronyc tracking'   # via certificate now
+# hostname    -> ipapilot            (short, as created)
+# hostname -f -> ipapilot.lab.internal  (via the /etc/hosts FQDN mapping)
 ```
 
 ## 5. Server-side M3: `allow_all`, the operator user, the Entra IdP
@@ -165,11 +179,13 @@ ansible-playbook ansible/workloads/freeipa/freeipa-idp-playbook.yml --diff
 
 The `freeipa_idp` role (all steps guarded/idempotent, secrets from AKV with `no_log`):
 
-1. `ipa hbacrule-add allow_all --desc=…` (the installer ran `--no-hbac-allow`, so no rule exists yet).
-2. `ipa user-add jarek --shell=/bin/bash --email=<AKV: freeipa-operator-mail>` — **no password**.
-3. `ipa idp-add entra --provider entra --organization <tenant-id> --client-id <app-id>` (+ `--secret`
-   only for a confidential client).
-4. `ipa user-mod jarek --idp-user-id <Entra object ID>`.
+1. `ipa hbacrule-add allow_all --usercat=all --hostcat=all --servicecat=all --desc=…` (the installer
+   ran `--no-hbac-allow`, so no rule exists yet; explicit categories make the posture self-documenting).
+2. `ipa user-add jarek --first=… --last=… --shell=/bin/bash --email=jarek@bagnicki.net` — **no password**.
+3. `ipa idp-add entra --provider microsoft --org <tenant-id> --client-id <app-id> --secret <AKV>`
+   (confidential client; `--provider` enum is `google, github, microsoft, okta, keycloak`).
+4. `ipa user-mod jarek --idp-user-id jarek@bagnicki.net --idp entra` — the microsoft template binds on
+   the userinfo **email** claim, and `--idp` sets the IdP reference (`ipaIdpConfigLink`); both are needed.
 5. firewalld rich rule: **389/tcp from `192.168.2.0/24`** (permanent + immediate).
 
 Verify on the guest:
@@ -178,8 +194,8 @@ Verify on the guest:
 ssh fleetadm@192.168.2.250 'sudo -i'
 kinit admin            # password from AKV, over stdin
 ipa idp-show entra
-ipa user-show jarek --all | grep -Ei 'mail|idp'
-ipa hbacrule-find
+ipa user-show jarek --all | grep -Ei 'mail|idp'   # mail + ipaIdpSub/ipaIdpConfigLink
+ipa hbacrule-find      # allow_all with User/Host/Service category: all
 firewall-cmd --list-all | grep 389
 ```
 
@@ -215,6 +231,11 @@ ipa-client-install --unattended --password=<OTP> \
   --server=ipa.internal --domain=lab.internal --realm=LAB.INTERNAL \
   --mkhomedir --no-ntp --no-dns-sshfp
 ```
+
+and touches its own marker `/etc/ipa/.homelab-client-enrolled` only after the installer exits 0 —
+`/etc/ipa/default.conf` is created early by the installer and is **not** a safe "enrolled" flag.
+**If the join fails midway, run `ipa-client-install --uninstall` before retrying**; the next run
+otherwise re-enters a half-joined host.
 
 **Firewall choice, recorded:** enrolment and steady-state SSSD use **LDAP 389** (SASL GSSAPI — no
 credentials in cleartext; ADR 34 governs plaintext *HTTP*, and 389 carries no plaintext auth), opened
@@ -312,8 +333,8 @@ the `ipa_client` role, and `freeipa-idp-playbook.yml` / `freeipa_idp` on the ser
 
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
-- [ ] Five Entra/operator secrets in `homelab-bysxdb-kv`; OTP in `freeipa-client-otp-ipapilot`
-- [ ] `freeipa-idp-playbook.yml` green: `allow_all` rule, `jarek` without password, `entra` IdP, binding, 389 LAN rule
+- [ ] Three Entra secrets in `homelab-bysxdb-kv` (tenant ID, client ID, client secret); OTP in `freeipa-client-otp-ipapilot`; operator address `jarek@bagnicki.net` public, no secret needed
+- [ ] `freeipa-idp-playbook.yml` green: `allow_all` (all categories), `jarek` without password, `entra` IdP via `--provider microsoft`, binding `--idp-user-id jarek@bagnicki.net --idp entra`, 389 LAN rule
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `--no-dns-sshfp` (SSHFP empty)
 - [ ] `kinit jarek` completes the Entra device flow and returns `jarek@LAB.INTERNAL` (M3 gate)
 - [ ] SSH PAM result recorded (SSSD #8308: pass, or fallback documented)

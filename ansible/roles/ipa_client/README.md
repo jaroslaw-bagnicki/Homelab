@@ -6,23 +6,29 @@ runbook [49](../../../../docs/runbooks/49-freeipa-pilot-client.md).
 
 ## What it does
 
-1. Asserts the guest hostname is the expected FQDN (`ipa_client_expected_fqdn`) —
-   FreeIPA requires the system hostname to be the FQDN.
+1. Asserts `ansible_fqdn == ipa_client_expected_fqdn` — FreeIPA requires
+   `hostname -f` to be the FQDN. The OS hostname itself stays the short
+   inventory name; the FQDN comes from the `/etc/hosts` mapping via `common_fqdn`
+   in the base playbook (`common` role), so this role never changes the hostname.
 2. Installs `ipa-client` / `freeipa-client` plus **`sssd-idp`** (the SSSD IdP
    provider, SSSD ≥ 2.7, needed for the passwordless operator login) and
    `oddjob-mkhomedir` on EL.
-3. If `/etc/ipa/default.conf` is absent, fetches the one-time password from Key
-   Vault (`ipa_client_otp_secret`, per host) and runs
-   `ipa-client-install --unattended --password=<OTP> --server=ipa.internal
-   --mkhomedir --no-ntp --no-dns-sshfp`. The OTP is a bulk password from
-   `ipa host-add <fqdn> --random` on the server; the join command runs `no_log`
-   and the OTP is never written to disk.
-4. Enables `sssd` (+ `oddjobd` on EL), asserts the marker and that `sssd` is
-   active, and resolves the server via `getent ahostsv4` (not `getent hosts` —
-   `myhostname` would answer with a link-local address).
+3. If the role's marker (`/etc/ipa/.homelab-client-enrolled`) is absent, fetches
+   the one-time password from Key Vault (`ipa_client_otp_secret`, per host) and
+   runs `ipa-client-install --unattended --password=<OTP> --server=ipa.internal
+   --mkhomedir --no-ntp --no-dns-sshfp`, then touches the marker. The OTP is a
+   bulk password from `ipa host-add <fqdn> --random` on the server; the join
+   command runs `no_log` and the OTP is never written to disk. `/etc/ipa/default.conf`
+   is deliberately NOT the marker — the installer creates it before finishing, so
+   a failed join would otherwise look enrolled.
+4. Enables `sssd` (+ `oddjobd` on EL), asserts the marker **and**
+   `/etc/krb5.keytab` exist and that `sssd` is running, and resolves the server
+   via `getent ahostsv4` (not `getent hosts` — `myhostname` would answer with a
+   link-local address).
 
 Already-enrolled clients are only verified — no OTP is fetched, nothing is
-re-joined.
+re-joined. If a join fails midway, run `ipa-client-install --uninstall` before
+retrying (the marker only appears after a successful install).
 
 ## Deliberately not done here
 

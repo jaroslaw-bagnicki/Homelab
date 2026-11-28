@@ -32,6 +32,9 @@
       - ipa
       - hbacrule-add
       - allow_all
+      - --usercat=all
+      - --hostcat=all
+      - --servicecat=all
       - "--desc={{ freeipa_hbac_allow_all_desc }}"
   changed_when: true
 
@@ -54,14 +57,17 @@
       - ipa
       - user-add
       - "{{ freeipa_operator_user }}"
+      - "--first={{ freeipa_operator_first }}"
+      - "--last={{ freeipa_operator_last }}"
       - "--shell=/bin/bash"
       - "--email={{ freeipa_operator_mail }}"
   changed_when: true
 
 # ── The Entra ID external IdP ────────────────────────────────────────────────
-# `ipa idp-add --provider entra` registers the tenant (device authorization
-# grant). The client ID belongs to the app registration created in the tenant
-# (runbook 49 §2); a public client needs no secret.
+# `ipa idp-add --provider microsoft --org <tenant>` registers the tenant (device
+# authorization grant; provider enum: google, github, microsoft, okta, keycloak).
+# The app registration is a CONFIDENTIAL client (no public client flows), so the
+# client secret from AKV is always passed via --secret on this no_log task.
 
 - name: Check whether the external IdP is registered
   ansible.builtin.command:
@@ -73,17 +79,21 @@
 - name: Register the Entra ID external IdP
   when: freeipa_idp_check.rc != 0
   ansible.builtin.command:
-    argv: >-
-      {{ ['ipa', 'idp-add', freeipa_idp_name,
-          '--provider=' + freeipa_idp_provider,
-          '--organization=' + freeipa_idp_tenant,
-          '--client-id=' + freeipa_idp_client_id]
-         + (['--secret=' + freeipa_idp_client_secret] if freeipa_idp_client_secret | length > 0 else []) }}
+    argv:
+      - ipa
+      - idp-add
+      - "{{ freeipa_idp_name }}"
+      - "--provider={{ freeipa_idp_provider }}"
+      - "--org={{ freeipa_idp_tenant }}"
+      - "--client-id={{ freeipa_idp_client_id }}"
+      - "--secret={{ freeipa_idp_client_secret }}"
   changed_when: true
   no_log: true
 
-# ── Bind the operator user to the Entra object ───────────────────────────────
-# --idp-user-id is the Entra object ID (oid) of the operator account.
+# ── Bind the operator user to the external IdP identity ──────────────────────
+# The microsoft template binds on the userinfo `email` claim (scope `openid
+# email`), so --idp-user-id is the operator's address, and --idp selects the IdP
+# reference (ipaIdpConfigLink) — both attributes are required on the user.
 
 - name: Read the operator user
   ansible.builtin.command:
@@ -92,15 +102,15 @@
   changed_when: false
 
 - name: Bind the operator user to the external IdP identity
-  when: freeipa_operator_idp_id not in freeipa_operator_show.stdout
+  when: freeipa_operator_mail not in freeipa_operator_show.stdout
   ansible.builtin.command:
     argv:
       - ipa
       - user-mod
       - "{{ freeipa_operator_user }}"
-      - "--idp-user-id={{ freeipa_operator_idp_id }}"
+      - "--idp-user-id={{ freeipa_operator_mail }}"
+      - "--idp={{ freeipa_idp_name }}"
   changed_when: true
-  no_log: true
 
 # ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
 # Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
@@ -133,10 +143,10 @@
   ansible.builtin.assert:
     that:
       - freeipa_idp_show.rc == 0
-      - freeipa_operator_idp_id in freeipa_operator_final.stdout
+      - freeipa_operator_mail in freeipa_operator_final.stdout
     fail_msg: >-
       M3 server-side state is incomplete: the external IdP must be registered and
-      the operator user bound to the external identity (ipaIdpUserId).
+      the operator user bound to the external identity (ipaIdpSub/ipaIdpConfigLink).
 
 - name: Re-check the allow_all HBAC rule after the run
   ansible.builtin.command:
@@ -147,8 +157,11 @@
     freeipa_hbac_final.rc != 0
     and '0 HBAC rules matched' not in freeipa_hbac_final.stdout
 
-- name: Assert the allow_all HBAC rule exists
+- name: Assert the allow_all HBAC rule exists with all categories
   ansible.builtin.assert:
     that:
       - "'allow_all' in freeipa_hbac_final.stdout"
-    fail_msg: "The allow_all HBAC rule is missing after the run."
+      - "'User category: all' in freeipa_hbac_final.stdout"
+      - "'Host category: all' in freeipa_hbac_final.stdout"
+      - "'Service category: all' in freeipa_hbac_final.stdout"
+    fail_msg: "The allow_all HBAC rule is missing or not all-categories after the run."

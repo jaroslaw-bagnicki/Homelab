@@ -1,6 +1,9 @@
 ---
 # Disposable FreeIPA pilot client (issue #164 M3, runbook 49) — LXC 217 on pve1,
 # .217 in the 21x guest block (.216 is retired and not reused, ADR 31).
+# The OS hostname stays the short `ipapilot`; the FQDN comes from the /etc/hosts
+# mapping (common_fqdn), so `hostname -f` is ipapilot.lab.internal for FreeIPA.
+common_fqdn: ipapilot.lab.internal
 ipa_client_expected_fqdn: ipapilot.lab.internal
 ipa_client_otp_secret: freeipa-client-otp-ipapilot
 

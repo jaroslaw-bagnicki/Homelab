@@ -289,13 +289,16 @@ Agreed with the operator on 2026-11-28 while rescoping #164/#165 (plan 01 stage 
   deny-by-default / central-`sudo` need.
 - **Cloud-IdP authentication leg (new).** The operator's account (`jarek`) exists **in FreeIPA** and
   has **no password**: authentication is an Entra ID external IdP token exchange —
-  `ipa idp-add --provider entra --organization <tenant-id>` (OAuth2 device authorization grant,
-  server-side `ipa-otpd`/`oidc_child`), `ipa user-mod jarek --idp-user-id <Entra object ID>`, and SSSD's
-  `idp` pre-authentication on clients (`sssd-idp`, SSSD ≥ 2.7), so `kinit jarek` completes at Entra and
-  returns a `jarek@LAB.INTERNAL` TGT. The `mail` attribute is set to the operator's Entra address as the
-  human-readable link. **Entra is never a source of truth** — nothing is provisioned from it. The real
-  tenant ID, app client ID, address and object ID live only in the tenant and Key Vault; this public
-  repo carries sanitized `example.com` placeholders and secret names only.
+  `ipa idp-add entra --provider microsoft --org <tenant-id>` (provider enum: `google, github,
+  microsoft, okta, keycloak`; OAuth2 device authorization grant, server-side `ipa-otpd`/`oidc_child`;
+  the app registration is a **confidential client**, no public flows, secret in Key Vault),
+  `ipa user-mod jarek --idp-user-id jarek@bagnicki.net --idp entra` (the `microsoft` template binds on
+  the userinfo **email** claim), and SSSD's `idp` pre-authentication on clients (`sssd-idp`,
+  SSSD ≥ 2.7), so `kinit jarek` completes at Entra and returns a `jarek@LAB.INTERNAL` TGT. The `mail`
+  attribute is set to the same address. **Entra is never a source of truth** — nothing is provisioned
+  from it. The tenant ID, app client ID and client secret live only in Key Vault and the tenant (secret
+  names only in this repo); the operator address `jarek@bagnicki.net` is public on the owner's GitHub
+  profile and is named openly, same standing as the git authorship name.
 - **Consequences.** Interactive logins now depend on **Entra reachability** in addition to the IPA
   guest; break-glass (ADR 28 fleet key + local admins) is unchanged. Known upstream risk recorded at
   the pilot: SSSD #8308 — SSH PAM through the IdP provider can fail on SSSD versions before the 2.13-era

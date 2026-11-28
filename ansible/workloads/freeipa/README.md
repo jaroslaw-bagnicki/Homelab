@@ -70,10 +70,13 @@ this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by h
 [runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the operator as a
 passwordless user via an Entra ID external IdP —
 
-- `freeipa-idp-playbook.yml` (hosts: `ipa`) — `freeipa_idp` role: `allow_all` HBAC posture, the `jarek`
-  user without a password, `ipa idp-add --provider entra`, the `--idp-user-id` binding, and the
-  LAN-scoped 389/tcp firewall rule. Entra/operator values come from Key Vault at run time
-  (`scripts/New-HomelabEntraIdpSecrets.ps1`); sanitized placeholders only in this repo.
+- `freeipa-idp-playbook.yml` (hosts: `ipa`) — `freeipa_idp` role: `allow_all` HBAC posture (explicit
+  all-categories), the `jarek` user without a password (`mail` = `jarek@bagnicki.net`, public on the
+  owner's GitHub profile), `ipa idp-add entra --provider microsoft --org <tenant> --client-id …
+  --secret …` (confidential client), the binding `--idp-user-id jarek@bagnicki.net --idp entra`
+  (the microsoft template matches the userinfo email claim), and the LAN-scoped 389/tcp firewall
+  rule. Tenant ID / client ID / client secret come from Key Vault at run time
+  (`scripts/New-HomelabEntraIdpSecrets.ps1`); the repo carries secret names only.
 - `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
   enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
   installs `sssd-idp`. M4 adds the fleet hosts to the `[ipaclients]` inventory group.
