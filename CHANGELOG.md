@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑11
 
+- **(docs)** Capture the Entra ID ↔ FreeIPA ↔ Authentik thread — guest B2B federation, LDAPS as the only user source, and where it collides with ADR 44 — [research 59](docs/research/59-entra-id-freeipa-authentik-federation.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(fix)** Resolve the CA root at renewal run time so a moved path can't break host-certificate renewal — [runbook 40](docs/runbooks/40-deploy-ssh-certificates.md)
 - **(feat)** Stand up the FreeIPA server on `pve2` — the lab's Linux domain, realm `LAB.INTERNAL` under the fleet root — [runbook 41](docs/runbooks/41-deploy-freeipa-server.md)
