@@ -1,10 +1,10 @@
 # Migrate the Docker Workload Stack from cloudlab to lab — Portainer first, public access last
 
-> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)) — the step that precedes the k3s initiative ([#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199), [ADR 22](../decisions/22-k3s-arc-homelab.md)): the cloudlab Docker stack — `docker_services` (Portainer, origin Caddy, hello), the OpenCode instances, and Zot — moves to `lab` **as-is** ("as is" = same Compose files, same container data, same `cloud5.ovh` public hostnames and the workloads' AKV secrets; only the host changes — the tunnel itself is new, §4). The **public Cloudflare Tunnel moves to `edge`** ([ADR 24 (2026-11-14 amendment)](../decisions/24-edge-ingress-appliance.md), unblocking #81). The **lab Docker → k3s** step stays postponed (§8).
+> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)) — the step that precedes the k3s initiative ([#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199), [ADR 22](../decisions/22-k3s-arc-homelab.md)): the cloudlab Docker stack — `docker_services` (Portainer, origin Caddy, hello), the OpenCode instances, and Zot — moves to `lab` **as-is** ("as is" = same Compose files, same `cloud5.ovh` public hostnames and the workloads' AKV secrets; the OpenCode and Zot data is carried, Portainer is redeployed fresh (§2) because it has no state worth the move). The **public Cloudflare Tunnel moves to `edge`** ([ADR 24 (2026-11-14 amendment)](../decisions/24-edge-ingress-appliance.md), unblocking #81). The **lab Docker → k3s** step stays postponed (§8).
 >
 > **Two ordering rules govern this run:**
 >
-> 1. **Portainer is the pilot.** It is the smallest stateful workload on the host — one container, one volume — so its clone is where the copy-and-restore procedure gets proven. Nothing else starts on `lab` until §2's checks pass.
+> 1. **Portainer is the pilot.** It is the smallest workload on the host and **the only one with no state worth carrying** — its volume holds one BoltDB file of configuration and an empty `compose/` directory, so it is redeployed from scratch rather than cloned. That makes it a pure test of the deploy path: the base roles, `docker_host`, and a single-service `docker_services` subset on a host that has never run a workload. Nothing else starts on `lab` until §2's checks pass.
 > 2. **Public access comes last.** `lab` runs the whole stack on the LAN first (§2–§3), and only then does the edge appliance take over the public plane (§4). Until then `cloud5.ovh` keeps answering from cloudlab, so every intermediate state is a working state rather than an outage.
 >
 > **What happens to cloudlab, and when:** nothing on it is stopped before §3b and nothing is deleted before §5. It keeps serving the public hostnames until §4b, and its data stays the rollback source right through the cutover. The only intended public gaps are the OpenCode instances and Zot, which stop in §3b–§3c for consistent copies and stay down until the tunnel moves (§4), and the few seconds of the dashboard edit in §4b.
@@ -13,7 +13,7 @@ The IaC side is already repointed in the repo:
 
 - `ansible/playbooks/playbook-lab.yml` includes `docker_services` (after `docker_host`); `playbook.yml` (cloudlab) no longer does. `docker_services` no longer ships `cloudflared` — the origin Caddy publishes on `192.168.2.200:8080` (`docker_services_caddy_bind` in `host_vars/lab.yml`, DOCKER-USER: 8080 from `192.168.2.240` only).
 - `docker_services_enabled` (default: all three) narrows the Compose file to a subset — that is what makes the Portainer pilot a single-service deploy.
-- The `portainer_data` volume is pinned by name in the Compose file, so a volume cloned from another host is adopted as-is instead of landing under the compose project prefix.
+- The `portainer_data` volume is pinned by name in the Compose file, so the volume name is stable across hosts even though it is created fresh on `lab` rather than adopted.
 - `ansible/workloads/opencode/opencode-playbook.yml` and `ansible/workloads/zot/zot-playbook.yml` target `hosts: lab`; `opencode_public_domain` and `opencode_instances` live in `ansible/host_vars/lab.yml`, as do `docker_services_public_domain` (`cloud5.ovh`) and the `:8080` origin bind.
 - `ansible/roles/cloudflared/` (new) installs the tunnel bare-metal on `edge`, wired into `playbook-edge.yml` after `caddy`; the edge Caddy gains the public zone via `caddy_public_sites` in `host_vars/edge.yml`.
 
@@ -34,13 +34,13 @@ On **cloudlab**:
 # `fleetadm` is not in the `docker` group on cloudlab (host_vars keeps docker_users
 # empty), so every docker command below needs sudo.
 sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'   # the three stacks, and what is running
-sudo docker volume ls | grep -i portainer                             # the REAL volume name — see the note below
+sudo docker volume ls | grep -i portainer                             # confirms the volume name — see the note below
 sudo du -sh /var/lib/opencode /var/lib/zot /var/lib/docker/volumes/*portainer*
 ```
 
-- [ ] The Portainer volume's **actual** name is recorded.
+- [ ] The two stateful data sets are sized and recorded: `/var/lib/opencode` (bind-mounted per instance) and `/var/lib/zot` (bind-mounted registry data). These are the only things this run copies.
 
-> **The volume name is the trap.** Compose prefixes volumes with the project name, so the live volume is most likely `docker_portainer_data`, not `portainer_data`. Every copy and restore below uses the name from this step. The template now pins `name: portainer_data` for the `lab` side, which is why the restore creates exactly that name.
+> **What is and is not migrated.** Only `opencode` and `zot` carry data worth moving. Portainer's volume is **not** copied: it holds `portainer.db` (configuration — users, endpoints, settings) and an empty `compose/` ln -s directory, and §2 rebuilds it from scratch instead. The volume's actual name (`docker_portainer_data`, not `portainer_data` — Compose prefixes with the project name) matters only for the `du` above; the `lab` side creates its own `portainer_data`.
 
 On **lab**:
 
@@ -51,62 +51,33 @@ python3 -c 'import docker; print(docker.__version__)'   # the SDK community.dock
 
 - [ ] `python3 -c 'import docker'` prints a version. `docker_host` installs `python3-docker` — the SDK `community.docker.docker_network` needs — so this only fails before the base role has run; it precedes `docker_services` in the same playbook.
 
-## 2. Pilot — clone Portainer to lab
+## 2. Pilot — deploy Portainer fresh on lab
 
-The whole point of the pilot: prove the copy path on one container and one volume, with a rollback that costs ten seconds (`docker compose down` on `lab`; cloudlab is untouched).
+The point of the pilot is the **deploy** path, not a copy path: prove the base roles, `docker_host`, and a single-service `docker_services` run against a host that has never carried a workload.
 
-### 2a. Take the copy on cloudlab
+**Portainer's state is deliberately not migrated.** Its volume holds `portainer.db` — one BoltDB file of configuration (admin user, endpoints, settings) — plus an empty `compose/` directory and a 512 KB backup of the same database. Nothing in it is a record: no stacks were ever deployed through it on cloudlab (`compose/` is empty), and the admin user is created by the role from Key Vault anyway. Copying it would carry a stale endpoint pointing at cloudlab's Docker socket into the new host and leave the single most security-sensitive secret in the stack — the admin password — a migrated artefact rather than a declared one. Recreating it costs one `users/admin/init` call, which §2b already performs.
 
-```sh
-# substitute the volume name recorded in §1
-vol=docker_portainer_data
-
-# stop, copy, start again: portainer.db is a BoltDB file, and a live tar can
-# capture it mid-write. The public URL is down for the length of this block only.
-# Stage in fleetadm's home, not /root: /root is 0700, so the LAN-side scp cannot
-# read a tarball left there.
-sudo docker stop portainer
-sudo docker run --rm -v "$vol":/data -v "$HOME":/backup alpine tar -C /data -czf /backup/portainer-data.tgz .
-sudo docker start portainer
-sudo chown fleetadm:fleetadm "$HOME/portainer-data.tgz"
-ls -lh ~/portainer-data.tgz
-```
-
-`tar -C /data … .` archives the volume's members as `./…`; an absolute `tar czf … /data` produces absolute member paths that fail to restore cleanly.
-
-### 2b. Move it — from the LAN side, not from cloudlab
-
-cloudlab has **no route** to `192.168.2.0/24` ([ADR 41](../decisions/41-ssh-certificates-step-ca.md)), so the transfer runs on the LAN-side host: pull it down, push it across.
-
-```sh
-scp fleetadm@173.249.27.13:/home/fleetadm/portainer-data.tgz /tmp/
-scp /tmp/portainer-data.tgz fleetadm@192.168.2.200:/tmp/
-```
-
-### 2c. Restore on lab
-
-```sh
-ssh fleetadm@192.168.2.200   # then — fleetadm is outside the docker group here too
-sudo docker volume create portainer_data
-sudo docker run --rm -v portainer_data:/data -v /tmp:/backup alpine tar -C /data -xzf /backup/portainer-data.tgz
-sudo docker run --rm -v portainer_data:/data alpine ls -la /data   # portainer.db must be there
-```
-
-### 2d. Deploy Portainer alone
+### 2a. Deploy Portainer alone
 
 ```bash
 ansible-playbook ansible/playbooks/playbook-lab.yml -e '{"docker_services_enabled": ["portainer"]}'
 ```
 
-This brings up the base roles plus Portainer **only** — no Caddy, no DOCKER-USER rules, no public listener.
+This brings up the base roles plus Portainer **only** — no Caddy, no DOCKER-USER rules, no public listener. It also installs `python3-docker`, so the `community.docker` tasks in this and every later run have their SDK.
 
-- [ ] `docker ps` on `lab` (sudo — `fleetadm` is outside the docker group) lists `portainer` and nothing else from this stack
-- [ ] The playbook's **`Init Portainer admin user`** task reports **ok (not changed)** — that is the 409 from a cloned database whose admin already exists. A 200 here means the volume was not adopted and you are looking at a fresh instance.
+- [ ] `sudo docker ps` on `lab` lists `portainer` and nothing else from this stack
+- [ ] The playbook's **`Init Portainer admin user`** task reports **changed** — a 200, because this is a new database. A **409** here would mean an existing `portainer.db` survived from an earlier attempt, so the volume was not clean; see the gate below.
 - [ ] UI answers on the loopback bind: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/` → `200`
-- [ ] Log in at `http://<lab>:9000` through an SSH tunnel with the AKV admin password: the **previous endpoints, environments and stack definitions** are listed — that content, not the login, is what proves the clone
-- [ ] Second run of the same command reports `changed=0` for the `docker_services` tasks
+- [ ] Log in at `http://<lab>:9000` through an SSH tunnel with the AKV admin password (`portainer-admin-password`)
+- [ ] Second run of the same command reports `changed=0` for the `docker_services` tasks — this time `Init Portainer admin user` is **ok, not changed** (the 409), which is the idempotency proof
 
-**Gate:** if the volume was not adopted, or the UI is empty, stop here. `sudo docker compose down` in `/opt/docker` on `lab`, delete the volume, and redo 2a–2c. Nothing else in this runbook depends on a wrong pilot.
+**Gate:** if the deploy fails or the UI does not answer, `sudo docker compose down` in `/opt/docker` on `lab`, remove the volume, and rerun. Nothing else in this runbook depends on a wrong pilot. Note that cloudlab's Portainer is never touched in this step — it keeps serving `portainer.cloud5.ovh` until §4.
+
+### 2b. Note: Portainer is SSO-exempt by decision
+
+Do not wait for [Authentik (#165)](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) before migrating this service. [ADR 44](../decisions/44-authentik-identity-provider.md) decision #6 puts **Portainer permanently outside SSO**, with the Proxmox UI, Caddy admin and SSH — "the IdP must not be the thing that locks the operator out of fixing the IdP". Portainer keeps its own internal credentials, so there is nothing for Authentik to change here later.
+
+That decision also closes the licensing question: **Portainer's OAuth/OIDC and LDAP connections are Business Edition features**, so Community Edition cannot federate to Authentik even if the tenancy rule allowed it. A homelab can run BE free for up to 3 nodes, or stay on CE with internal auth — which is what ADR 44 already assumes. Either way, the answer is the same: deploy now, do not gate on #165.
 
 ## 3. The rest of the stack — still LAN-only
 
@@ -268,7 +239,8 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 
 ## 6. Rollback
 
-- **Pilot or stack (§2–§3):** `sudo docker compose down` in `/opt/docker` on `lab`, then `sudo docker start` the containers stopped during the copies on cloudlab (the OpenCode instances, Zot, `caddy`, `cloudflared`) — its volumes were never modified, only read. The public plane has not moved yet, so `cloud5.ovh` resumes answering from cloudlab.
+- **Pilot (§2):** `sudo docker compose down` in `/opt/docker` on `lab` and remove the `portainer_data` volume — nothing left cloudlab in this step, so there is nothing to undo there.
+- **Stack (§3):** `sudo docker compose down` in `/opt/docker` on `lab`, then `sudo docker start` the containers stopped during the copies on cloudlab (the OpenCode instances, Zot, `caddy`, `cloudflared`) — its volumes were never modified, only read. The public plane has not moved yet, so `cloud5.ovh` resumes answering from cloudlab.
 - **Public plane (§4):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running until §5, so this is a DNS edit, not a rebuild. Only after §5's tunnel deletion does rollback need the old tunnel recreated.
 - **IaC:** revert the merge of this branch.
 
@@ -295,8 +267,8 @@ Deliberately **not** part of this step (ADR 22 decision #5; re-planned from scra
 
 _Not yet executed._ Fill in as each section runs — the `docs/overview.md` "What's Next" row is the board view of the same record:
 
-- §1 preflight: real Portainer volume name, `du -sh` of the three data dirs, `python3 -c 'import docker'` on lab
-- §2 pilot: tarball size, `Init Portainer admin user` reported **ok (not changed)**, UI 200 on `:9000`, second run `changed=0`
+- §1 preflight: `du -sh` of `/var/lib/opencode` and `/var/lib/zot`, `python3 -c 'import docker'` on lab
+- §2 pilot: `Init Portainer admin user` reported **changed** (200) on the first run and **ok (not changed)** (409) on the second, UI 200 on `:9000`, second run `changed=0`
 - §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
 - §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
 - §5 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
