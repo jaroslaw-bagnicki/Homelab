@@ -70,8 +70,16 @@ This brings up Portainer **only** — no Caddy, no DOCKER-USER rules, no public 
 - [ ] `sudo docker ps` on `lab` lists `portainer` and nothing else from this stack
 - [ ] The playbook's **`Init Portainer admin user`** task reports **changed** — a 200, because this is a new database. A **409** here would mean an existing `portainer.db` survived from an earlier attempt, so the volume was not clean; see the gate below.
 - [ ] UI answers on the loopback bind: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/` → `200`
-- [ ] Log in at `http://<lab>:9000` through an SSH tunnel with the AKV admin password (`portainer-admin-password`)
+- [ ] The API reports the instance identity: `curl -s http://127.0.0.1:9000/api/system/status` → `{"Version":"2.45.4","InstanceID":"…"}`. A **fresh** `InstanceID` is the positive proof the database is new rather than adopted.
 - [ ] Second run of the same command reports **`changed=0`** — and this time `Init Portainer admin user` is **ok, not changed** (the 409), which is the idempotency proof
+
+**Accessing the UI from outside `lab` — read this before trying a tunnel.** Portainer is bound to `127.0.0.1:9000`, and the fleet's SSH certificates **cannot open a tunnel**: `/etc/ssh/auth_principals/fleetadm` carries `no-port-forwarding` for both `automation` and `agent-ai` (ADR 41's blast-radius rule), so `ssh -L` fails with `open failed: administratively prohibited`. That is the security model working, not a fault to route around. Verify from `lab` itself, or wait for §3a-bis, where `https://portainer.internal` becomes the real access path. Only the break-glass fleet key forwards.
+
+The pilot's own check, no tunnel and no key escalation:
+
+```bash
+ssh fleetadm@192.168.2.200 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:9000/; curl -s http://127.0.0.1:9000/api/system/status'
+```
 
 **Gate:** if the deploy fails or the UI does not answer, `sudo docker compose down` in `/opt/docker` on `lab`, remove the volume, and rerun. Nothing else in this runbook depends on a wrong pilot. Note that cloudlab's Portainer is never touched in this step — it keeps serving `portainer.cloud5.ovh` until §4.
 
@@ -81,7 +89,7 @@ Do not gate this migration on [Authentik (#165)](https://github.com/jaroslaw-bag
 
 The standing goal is SSO on **every** LAN service, Portainer included — [ADR 44](../decisions/44-authentik-identity-provider.md) decision #6 admits management planes behind a rehearsed break-glass path rather than exempting them. Two facts make Portainer the interesting case rather than the settled one:
 
-- **Portainer's OAuth/OIDC and LDAP connections are Business Edition capabilities.** The GUI's OAuth option is greyed with an upgrade prompt unless a BE licence is loaded. Homelabs can run BE free for up to 3 nodes, or stay on CE with internal auth.
+- **Portainer's OAuth/OIDC and LDAP connections are Business Edition capabilities.** Homelabs can run BE free for up to 3 nodes, or stay on CE with internal auth. (The greyed-out-OAuth behaviour in CE is **not yet verified** on the running instance — see [idea 21](../ideas/21-arcane-as-portainer-replacement.md); treat it as strongly indicated, not proven.)
 - **So "SSO to everything" for this service is a licence-or-replace decision**, tracked separately: pay for BE (free at this node count, but with a licence key to register and renew), or swap the console for one whose SSO is free.
 
 The replacement candidates, verified 2026-11-28:
@@ -285,7 +293,11 @@ Deliberately **not** part of this step (ADR 22 decision #5; re-planned from scra
 _Not yet executed._ Fill in as each section runs — the `docs/overview.md` "What's Next" row is the board view of the same record:
 
 - §1 preflight: `du -sh` of `/var/lib/opencode` and `/var/lib/zot`, `python3 -c 'import docker'` on lab
-- §2 pilot: `Init Portainer admin user` reported **changed** (200) on the first run and **ok (not changed)** (409) on the second, UI 200 on `:9000`, second run `changed=0`
+- §2 pilot — **executed 2026-11-28** by the AI agent (branch `feat/migrate-cloudlab-docker-to-lab`):
+  - first run: `Init Portainer admin user` **changed** (200), Portainer **2.45.4**, `InstanceID` `fd037fd3-6827-4840-bc22-f569e07883a7` — a fresh database, not an adopted one
+  - re-run: **`changed=0`**, that task **ok** (409) — idempotent
+  - UI `GET /` on `127.0.0.1:9000` → **200**; container `Up`, published `127.0.0.1:9000->9000/tcp` only
+  - two fixes came out of the pilot: `playbook-docker.yml` (targeted entrypoint — `azure_arc` in the node playbook made `changed=0` unreachable) and `changed_when` on the compose tasks (`pull: always` reported a pull as a change every run)
 - §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
 - §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
 - §5 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
