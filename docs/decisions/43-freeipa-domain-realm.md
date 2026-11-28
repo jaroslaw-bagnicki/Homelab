@@ -9,6 +9,10 @@
 `ipa.internal` must stay. See the third amendment note below.
 **Amended:** 2026-11-22 — the guest is **3 GB**, not 2 GB: at 2048 MB the install timed out at step
 22/32 and sshd could no longer accept connections. See the fourth amendment note below.
+**Amended:** 2026-11-28 — the rollout order is rescoped and a **cloud-IdP authentication leg** is added:
+the operator's account is passwordless and authenticates via an Entra ID external IdP; `allow_all` HBAC
+is the documented posture until stage 3; LDAPS for Authentik moves to #165. See the fifth amendment
+note below.
 
 ---
 
@@ -72,8 +76,10 @@ DNS.**
 8. **Break-glass is unchanged.** The [ADR 28](28-fleet-admin-account-and-key.md) fleet key and local admin
    accounts remain; management planes (Proxmox UI, Caddy admin, Portainer) are never behind the domain
    alone.
-9. **Rollout order**: server → `ipa-backup` and a rehearsed restore → one disposable client → one HBAC rule
-   and one `sudo` rule (proving refusal as well as success) → the rest of the fleet.
+9. **Rollout order** (rescoped 2026-11-28 — see the fifth amendment note): server → backup and a
+   rehearsed restore → one disposable pilot client + the operator as a passwordless user → fleet
+   enrolment. HBAC rules and central `sudo` are deferred beyond stage 3 with `allow_all` documented;
+   the LDAPS endpoint moved to #165.
 10. **Non-person workload identities live in this directory too.** A workload that needs a lab-service
     identity is a `svc-<workload>` user — `/sbin/nologin`, no usable password, no MFA enrolment, member of
     **`workloads`** — never an Authentik-local account and never an enrolled container
@@ -264,6 +270,39 @@ disk, so the signed IPA CA and its CSR survive it and need no second IronKey cer
 
 Unchanged: everything else — placement, VMID, address, realm, DNS authority, CA relation, rollout
 order.
+
+### Amendment — 2026-11-28
+
+**The rollout order is rescoped, and the operator's account gains a cloud-IdP authentication leg.**
+Agreed with the operator on 2026-11-28 while rescoping #164/#165 (plan 01 stage 2; analysis in
+[research 59](../research/59-entra-id-freeipa-authentik-federation.md)):
+
+- **Rollout order (item 9).** M1 server and M2 backup/restore are done (runbooks
+  [41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)). M3 is the **pilot client +
+  passwordless operator**; M4 is fleet enrolment (former M6). The HBAC + central `sudo` milestone
+  (former M4) is **deferred beyond stage 3**, and the LDAPS endpoint + `svc-authentik` bind account
+  (former M5) moved to #165 / stage 3. Runbook: [49](49-freeipa-pilot-client.md).
+- **`allow_all` HBAC posture.** The server was installed with `--no-hbac-allow`; M3 deliberately adds
+  the `allow_all` rule and documents it. This is safe while the operator is the **only human directory
+  user** — `svc-` workload users are `/sbin/nologin` and cannot log in regardless (item 10). Revisit
+  triggers: a second human user, the ADR 44 guest amendment (guests must never obtain OS login), or a
+  deny-by-default / central-`sudo` need.
+- **Cloud-IdP authentication leg (new).** The operator's account (`jarek`) exists **in FreeIPA** and
+  has **no password**: authentication is an Entra ID external IdP token exchange —
+  `ipa idp-add --provider entra --organization <tenant-id>` (OAuth2 device authorization grant,
+  server-side `ipa-otpd`/`oidc_child`), `ipa user-mod jarek --idp-user-id <Entra object ID>`, and SSSD's
+  `idp` pre-authentication on clients (`sssd-idp`, SSSD ≥ 2.7), so `kinit jarek` completes at Entra and
+  returns a `jarek@LAB.INTERNAL` TGT. The `mail` attribute is set to the operator's Entra address as the
+  human-readable link. **Entra is never a source of truth** — nothing is provisioned from it. The real
+  tenant ID, app client ID, address and object ID live only in the tenant and Key Vault; this public
+  repo carries sanitized `example.com` placeholders and secret names only.
+- **Consequences.** Interactive logins now depend on **Entra reachability** in addition to the IPA
+  guest; break-glass (ADR 28 fleet key + local admins) is unchanged. Known upstream risk recorded at
+  the pilot: SSSD #8308 — SSH PAM through the IdP provider can fail on SSSD versions before the 2.13-era
+  fix even when `kinit` succeeds; the M3 gate is the `kinit` TGT, with the SSH outcome recorded.
+- **Firewall.** 389/tcp (LDAP, SASL GSSAPI — no credentials in cleartext) is opened **LAN-scoped** for
+  client enrolment and SSSD at M3; 636 LDAPS stays open for LDAPS consumers; plaintext HTTP stays
+  closed (ADR 34). The choice is recorded in runbook 49 §7.
 
 ## References
 

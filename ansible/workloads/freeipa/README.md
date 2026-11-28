@@ -67,5 +67,16 @@ Run only after CR ([Ansible Verification](../../../AGENTS.md#ansible-verificatio
 
 M1: server, external CA, test user, verification — **done**. M2: guest backup, which is **not a role in
 this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by hand per
-[runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). Clients, HBAC/sudo and LDAPS are later
-milestones.
+[runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the operator as a
+passwordless user via an Entra ID external IdP —
+
+- `freeipa-idp-playbook.yml` (hosts: `ipa`) — `freeipa_idp` role: `allow_all` HBAC posture, the `jarek`
+  user without a password, `ipa idp-add --provider entra`, the `--idp-user-id` binding, and the
+  LAN-scoped 389/tcp firewall rule. Entra/operator values come from Key Vault at run time
+  (`scripts/New-HomelabEntraIdpSecrets.ps1`); sanitized placeholders only in this repo.
+- `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
+  enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
+  installs `sssd-idp`. M4 adds the fleet hosts to the `[ipaclients]` inventory group.
+
+Operational steps: [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md). HBAC/sudo proper and
+the LDAPS endpoint moved to issue #165 / stage 3.
