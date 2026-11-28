@@ -298,6 +298,11 @@ _Not yet executed._ Fill in as each section runs — the `docs/overview.md` "Wha
   - re-run: **`changed=0`**, that task **ok** (409) — idempotent
   - UI `GET /` on `127.0.0.1:9000` → **200**; container `Up`, published `127.0.0.1:9000->9000/tcp` only
   - two fixes came out of the pilot: `playbook-docker.yml` (targeted entrypoint — `azure_arc` in the node playbook made `changed=0` unreachable) and `changed_when` on the compose tasks (`pull: always` reported a pull as a change every run)
+- §3a stack — **executed 2026-11-28**: `playbook-docker.yml` with no `-e`, `ok=18 changed=9 failed=0`
+  - `portainer`, `caddy` and `hello` all `Up`; origin Caddy on `192.168.2.200:8080` answers `lab — cloud5.ovh`
+  - DOCKER-USER enforces the edge-only rule, verified from **both** sides: controller `192.168.2.228` → refused (`000`), `edge` `192.168.2.240` → `lab — cloud5.ovh`
+  - both rules persisted to `/etc/iptables/rules.v4`, so they survive a reboot
+  - `https://cloud5.ovh` still served by **cloudlab** — the public plane has not moved (§4)
 - §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
 - §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
 - §5 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
