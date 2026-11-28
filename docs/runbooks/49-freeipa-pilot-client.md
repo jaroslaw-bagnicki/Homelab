@@ -300,8 +300,13 @@ Remove-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name freeipa-client-otp-ip
 ```
 
 Also remove the Technitium A/PTR for `.217` through the API by hand (the role only **adds** records —
-runbook 41 §4 finding) and revert the two `technitium` default lines. M4 enrols the real fleet hosts;
-the `[ipaclients]` group and the `ipa_client` role stay.
+runbook 41 §4 finding) and revert the two `technitium` default lines.
+
+**Repo-side teardown** (in the M3-execution commit): remove the `ipapilot` line from
+`ansible/inventory.ini`, delete `ansible/host_vars/ipapilot.yml` and
+`ansible/playbooks/playbook-ipapilot.yml`. Those three are **host-scoped** and die with the guest.
+What stays is the **group-scoped** recipe M4 reuses: `freeipa-client-playbook.yml` (`[ipaclients]`),
+the `ipa_client` role, and `freeipa-idp-playbook.yml` / `freeipa_idp` on the server.
 
 ## Verification checklist
 
@@ -314,7 +319,7 @@ the `[ipaclients]` group and the `ipa_client` role stay.
 - [ ] SSH PAM result recorded (SSSD #8308: pass, or fallback documented)
 - [ ] Ansible still authenticates by certificate — keytab not used for playbook transport
 - [ ] `allow_all` posture + cloud-IdP leg recorded (ADR 43 amendment); HBAC/sudo deferral noted
-- [ ] Pilot torn down (§11); `[ipaclients]` group ready for M4
+- [ ] Pilot torn down (§11): guest, host object, OTP secret, DNS records, and the host-scoped repo files (`inventory.ini` line, `host_vars/ipapilot.yml`, `playbook-ipapilot.yml`); the `[ipaclients]` group + `ipa_client` role stay for M4
 
 ## References
 
