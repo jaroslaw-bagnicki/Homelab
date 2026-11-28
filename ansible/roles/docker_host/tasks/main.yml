@@ -63,6 +63,10 @@
       - containerd.io
       - docker-buildx-plugin
       - docker-compose-plugin
+      # Docker SDK for Python — community.docker's docker_network and friends
+      # import it on the target. Without it a docker_services run fails at the
+      # first network task.
+      - python3-docker
     state: present
     update_cache: true
 

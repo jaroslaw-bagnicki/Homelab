@@ -21,18 +21,21 @@ The IaC side is already repointed in the repo:
 
 - [ ] A **LAN-side control host** with the repo and `ansible-playbook` — the dev container counts, it reaches `lab`, `edge` and `cloudlab` on `:22`. One shell, all of it: `./scripts/Initialize-HomelabFleetSession.ps1` (automation certificate + `AZURE_*`), or the `fleet-connect` skill by hand.
 - [ ] The Key Vault Python deps on that controller: `ansible.azcollection`'s lookups need `azure-identity` and `azure-keyvault-secrets` — without them every `azure_keyvault_secret` lookup fails halfway through a run.
-- [ ] `cloudlab` reachable with the **break-glass fleet key** (`Import-HomelabCloudlabKey.ps1`) — it is outside the SSH CA (ADR 41: it has no LAN route), so the `automation` certificate does not open it.
-- [ ] A **new Cloudflare Tunnel built for `edge`** (Zero Trust → Networks → Tunnels → Create), with its own public hostnames `cloud5.ovh` and `*.cloud5.ovh` → `http://127.0.0.1:80`, and its token stored as AKV **`cloudflared-tunnel-token-edge`** in `homelab-bysxdb-kv`. Record the new tunnel UUID: the `cloud5.ovh` CNAMEs move to `<new-uuid>.cfargotunnel.com` in §4c. cloudlab's tunnel keeps running, untouched, until then.
+- [ ] `cloudlab` reachable with the **break-glass fleet key** (`Import-HomelabFleetKey.ps1`) — it is outside the SSH CA (ADR 41: it has no LAN route), so no certificate opens it. The older per-host loader `Import-HomelabCloudlabKey.ps1` (`cloudlab-vps-key-priv`) is **rejected** by the VPS: that key is no longer in `~/.ssh/authorized_keys`. The script and the secret retire with the decommission (§5) rather than here.
 - [ ] A restic-compatible copy of the stateful data per [ADR 49](../decisions/49-backup-3-2-1-strategy.md). The tarballs in §2/§3 are the working copies for the move, not the standing backup.
+
+**Not a prerequisite — the §4 gate.** The **new Cloudflare Tunnel for `edge`** (Zero Trust → Networks → Tunnels → Create, public hostnames `cloud5.ovh` and `*.cloud5.ovh` → `http://127.0.0.1:80`, token in AKV as `cloudflared-tunnel-token-edge`) is needed **only by §4**, and §4 is the last step of this run. Since the whole point of the ordering is that public access moves last, a missing tunnel must not hold up §1–§3: **do not create it before §3 is signed off**, and do not treat its absence as a reason the run cannot start. Keep its UUID for §4c.
 
 ## 1. Preflight — read cloudlab before touching lab
 
 On **cloudlab**:
 
 ```sh
-docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'   # the three stacks, and what is running
-docker volume ls | grep -i portainer                             # the REAL volume name — see the note below
-du -sh /var/lib/opencode /var/lib/zot /var/lib/docker/volumes/*portainer*
+# `fleetadm` is not in the `docker` group on cloudlab (host_vars keeps docker_users
+# empty), so every docker command below needs sudo.
+sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'   # the three stacks, and what is running
+sudo docker volume ls | grep -i portainer                             # the REAL volume name — see the note below
+sudo du -sh /var/lib/opencode /var/lib/zot /var/lib/docker/volumes/*portainer*
 ```
 
 - [ ] The Portainer volume's **actual** name is recorded.
@@ -46,7 +49,7 @@ docker --version && free -h && df -h /var/lib/docker
 python3 -c 'import docker; print(docker.__version__)'   # the SDK community.docker needs on the target
 ```
 
-- [ ] `python3 -c 'import docker'` prints a version. If it raises `ModuleNotFoundError`, install `python3-docker` before §2 — the role's `community.docker.docker_network` task fails without it, and nothing in the repo installs it.
+- [ ] `python3 -c 'import docker'` prints a version. `docker_host` installs `python3-docker` — the SDK `community.docker.docker_network` needs — so this only fails before the base role has run; it precedes `docker_services` in the same playbook.
 
 ## 2. Pilot — clone Portainer to lab
 
@@ -60,10 +63,13 @@ vol=docker_portainer_data
 
 # stop, copy, start again: portainer.db is a BoltDB file, and a live tar can
 # capture it mid-write. The public URL is down for the length of this block only.
-docker stop portainer
-docker run --rm -v "$vol":/data -v /root:/backup alpine tar -C /data -czf /backup/portainer-data.tgz .
-docker start portainer
-ls -lh /root/portainer-data.tgz
+# Stage in fleetadm's home, not /root: /root is 0700, so the LAN-side scp cannot
+# read a tarball left there.
+sudo docker stop portainer
+sudo docker run --rm -v "$vol":/data -v "$HOME":/backup alpine tar -C /data -czf /backup/portainer-data.tgz .
+sudo docker start portainer
+sudo chown fleetadm:fleetadm "$HOME/portainer-data.tgz"
+ls -lh ~/portainer-data.tgz
 ```
 
 `tar -C /data … .` archives the volume's members as `./…`; an absolute `tar czf … /data` produces absolute member paths that fail to restore cleanly.
@@ -73,17 +79,17 @@ ls -lh /root/portainer-data.tgz
 cloudlab has **no route** to `192.168.2.0/24` ([ADR 41](../decisions/41-ssh-certificates-step-ca.md)), so the transfer runs on the LAN-side host: pull it down, push it across.
 
 ```sh
-scp fleetadm@173.249.27.13:/root/portainer-data.tgz /tmp/
+scp fleetadm@173.249.27.13:/home/fleetadm/portainer-data.tgz /tmp/
 scp /tmp/portainer-data.tgz fleetadm@192.168.2.200:/tmp/
 ```
 
 ### 2c. Restore on lab
 
 ```sh
-ssh fleetadm@192.168.2.200   # then
-docker volume create portainer_data
-docker run --rm -v portainer_data:/data -v /tmp:/backup alpine tar -C /data -xzf /backup/portainer-data.tgz
-docker run --rm -v portainer_data:/data alpine ls -la /data    # portainer.db must be there
+ssh fleetadm@192.168.2.200   # then — fleetadm is outside the docker group here too
+sudo docker volume create portainer_data
+sudo docker run --rm -v portainer_data:/data -v /tmp:/backup alpine tar -C /data -xzf /backup/portainer-data.tgz
+sudo docker run --rm -v portainer_data:/data alpine ls -la /data   # portainer.db must be there
 ```
 
 ### 2d. Deploy Portainer alone
@@ -94,13 +100,13 @@ ansible-playbook ansible/playbooks/playbook-lab.yml -e '{"docker_services_enable
 
 This brings up the base roles plus Portainer **only** — no Caddy, no DOCKER-USER rules, no public listener.
 
-- [ ] `docker ps` on `lab` lists `portainer` and nothing else from this stack
+- [ ] `docker ps` on `lab` (sudo — `fleetadm` is outside the docker group) lists `portainer` and nothing else from this stack
 - [ ] The playbook's **`Init Portainer admin user`** task reports **ok (not changed)** — that is the 409 from a cloned database whose admin already exists. A 200 here means the volume was not adopted and you are looking at a fresh instance.
 - [ ] UI answers on the loopback bind: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/` → `200`
 - [ ] Log in at `http://<lab>:9000` through an SSH tunnel with the AKV admin password: the **previous endpoints, environments and stack definitions** are listed — that content, not the login, is what proves the clone
 - [ ] Second run of the same command reports `changed=0` for the `docker_services` tasks
 
-**Gate:** if the volume was not adopted, or the UI is empty, stop here. `docker compose down` in `/opt/docker` on `lab`, delete the volume, and redo 2a–2c. Nothing else in this runbook depends on a wrong pilot.
+**Gate:** if the volume was not adopted, or the UI is empty, stop here. `sudo docker compose down` in `/opt/docker` on `lab`, delete the volume, and redo 2a–2c. Nothing else in this runbook depends on a wrong pilot.
 
 ## 3. The rest of the stack — still LAN-only
 
@@ -110,14 +116,22 @@ This brings up the base roles plus Portainer **only** — no Caddy, no DOCKER-US
 ansible-playbook ansible/playbooks/playbook-lab.yml
 ```
 
-- [ ] `docker ps` on `lab`: `portainer`, `caddy`, `hello` all `Up`
+- [ ] `docker ps` on `lab` (sudo): `portainer`, `caddy`, `hello` all `Up`
 - [ ] Origin Caddy answers: `curl -s -H 'Host: cloud5.ovh' http://192.168.2.200:8080` → `lab — …`
 - [ ] The DOCKER-USER chain allows only the edge IP: `sudo iptables -L DOCKER-USER -n` shows allow-from-`192.168.2.240` plus a drop, and a `curl` to `192.168.2.200:8080` **from another LAN host** is refused (host UFW does not filter Docker DNAT traffic, runbook 02 §2)
+  - The positive case has to be tested **on `edge`**, not on the controller: `ssh fleetadm@192.168.2.240 'curl -s -H "Host: cloud5.ovh" http://192.168.2.200:8080'` → `lab — …`. The dev container sits on `192.168.2.228` and the allow rule admits only `.240`, so a refusal there is correct behaviour, not a failure.
 - [ ] `sudo netfilter-persistent save` ran, so the rules survive a reboot: `sudo cat /etc/iptables/rules.v4 | grep -A2 DOCKER-USER`
 
 ### 3a-bis. Give the stack its LAN names
 
-The names live on `edge`, but only its Caddy role — the caddy-only playbook stops short of `cloudflared`, so the public plane stays exactly as it is until §4:
+The names live on `edge`, but only its Caddy role — the caddy-only playbook stops short of `cloudflared`, so no public traffic can move until §4. Note that this run also introduces the Caddyfile's `http://cloud5.ovh` public-zone blocks on `edge`: a listener appears on `edge:80`, but nothing routes to it because `cloudflared` is not installed yet, and `cloud5.ovh` still answers from cloudlab.
+
+Take a copy of the Caddyfile first — it is the rollback artefact §4a leans on, and the role overwrites it in place:
+
+```bash
+ssh fleetadm@192.168.2.240 'sudo cp /etc/caddy/Caddyfile /home/fleetadm/Caddyfile.pre-47'
+scp fleetadm@192.168.2.240:/home/fleetadm/Caddyfile.pre-47 /tmp/
+```
 
 ```bash
 ansible-playbook ansible/playbooks/playbook-caddy.yml     # edge: caddy role only, no tunnel
@@ -136,30 +150,39 @@ Dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md), but m
 
 ```sh
 # on cloudlab — quiesce so the SQLite DBs are consistent
-docker stop opencode-homelab opencode-prospera opencode-test
+sudo docker stop opencode-homelab opencode-prospera opencode-test
 
-# consistent DB copies (the local SQLite DB lives under data/)
+# Consistent copies. There is no `instances/` level: the tree is
+# /var/lib/opencode/<instance>/{data,state,config,workspace}, and the DB lives in
+# data/. `sqlite3` is not installed, so Python's sqlite3 module does the backup —
+# it folds the -wal file into the snapshot.
 for i in homelab prospera test; do
-  db=$(find /var/lib/opencode/instances/$i/data -name '*.db' | head -1)
-  [ -n "$db" ] && sqlite3 "$db" ".backup '/var/lib/opencode/instances/$i/data/backup-consistent.db'"
+  sudo python3 -c "
+import sqlite3
+src = sqlite3.connect('/var/lib/opencode/$i/data/opencode.db')
+dst = sqlite3.connect('/var/lib/opencode/$i/data/backup-consistent.db')
+src.backup(dst); dst.close(); src.close()
+print('$i: backup written')"
 done
 
-tar -C /var/lib -czf /root/opencode.tgz opencode   # again from the LAN side: it cannot pull itself
+# Stage in fleetadm's home so it can be pulled (again: cloudlab cannot push itself).
+sudo tar -C /var/lib -czf /home/fleetadm/opencode.tgz opencode
+sudo chown fleetadm:fleetadm /home/fleetadm/opencode.tgz
 ```
 
 ```sh
 # on the LAN-side host
-scp fleetadm@173.249.27.13:/root/opencode.tgz /tmp/
+scp fleetadm@173.249.27.13:/home/fleetadm/opencode.tgz /tmp/
 scp /tmp/opencode.tgz fleetadm@192.168.2.200:/tmp/
 ```
 
 ```sh
-# on lab
+# on lab — extracted as root, which is the ownership the role expects
 sudo tar -C /var/lib -xzf /tmp/opencode.tgz
-sudo chown -R fleetadm:fleetadm /var/lib/opencode
 for i in homelab prospera test; do
-  db=$(find /var/lib/opencode/instances/$i/data -name '*.db' | head -1)
-  [ -n "$db" ] && sqlite3 "$db" 'PRAGMA integrity_check;'    # → ok
+  sudo python3 -c "
+import sqlite3
+print('$i:', sqlite3.connect('/var/lib/opencode/$i/data/opencode.db').execute('PRAGMA integrity_check;').fetchone()[0])"
 done
 ```
 
@@ -170,18 +193,19 @@ done
 ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 ```
 
-- [ ] `docker exec caddy-opencode wget -qO- http://opencode-homelab:4096/global/health` → `{"healthy":true,…}`
+- [ ] `sudo docker exec caddy-opencode wget -qO- http://opencode-homelab:4096/global/health` → `{"healthy":true,…}`
 - [ ] The WebUI lists the pre-migration sessions
 
 ### 3c. Zot
 
 ```sh
 # on cloudlab
-docker stop zot && tar -C /var/lib -czf /root/zot.tgz zot
+sudo docker stop zot && sudo tar -C /var/lib -czf /home/fleetadm/zot.tgz zot
+sudo chown fleetadm:fleetadm /home/fleetadm/zot.tgz
 # on the LAN-side host
-scp fleetadm@173.249.27.13:/root/zot.tgz /tmp/ && scp /tmp/zot.tgz fleetadm@192.168.2.200:/tmp/
-# on lab
-sudo tar -C /var/lib -xzf /tmp/zot.tgz && sudo chown -R fleetadm:fleetadm /var/lib/zot
+scp fleetadm@173.249.27.13:/home/fleetadm/zot.tgz /tmp/ && scp /tmp/zot.tgz fleetadm@192.168.2.200:/tmp/
+# on lab — root-owned, as the role creates it
+sudo tar -C /var/lib -xzf /tmp/zot.tgz
 ```
 
 ```bash
@@ -196,9 +220,12 @@ At this point the whole stack runs on `lab` and is reachable from the LAN. **The
 
 ## 4. Public access — the edge appliance takes over (last)
 
-### 4a. Snapshot and prepare the edge box
+> **Gate: §1–§3 are signed off before this section starts.** The full stack runs on `lab`, its LAN names answer through `edge`, every workload playbook reports `changed=0`, and `https://cloud5.ovh` is still served by cloudlab. Until that is true this section does not begin — the tunnel is created here, not earlier, because the ordering rule is that public access moves last.
 
-- [ ] eMMC snapshot of `edge` before touching it (runbook 27) — the box has no reinstall shortcut
+### 4a. Prepare the edge box
+
+No eMMC snapshot before this step: runbook 24 already produces a restorable image, and the change here is additive (a package, a config dir and a new Caddy listener) with a clean reverse — stop `cloudflared`, drop its unit and restore `/etc/caddy/Caddyfile` from the copy taken in §3a-bis.
+
 - [ ] The `edge` tunnel exists in the Zero Trust dashboard, its public hostnames are set on **it** (`cloud5.ovh`, `*.cloud5.ovh` → `http://127.0.0.1:80`), and its token is in AKV as `cloudflared-tunnel-token-edge` (Prerequisites)
 
 ### 4b. Bring the new tunnel up and prove it before any DNS change
@@ -235,13 +262,13 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 
 **Only after §4c is verified**, not before: until then cloudlab's containers and volumes are the rollback target, and it is the copy that makes §6 real rather than theoretical.
 
-- [ ] `cd /opt/docker && docker compose down` on cloudlab; remove leftover containers and volumes (the data lives on `lab` now)
+- [ ] `cd /opt/docker && sudo docker compose down` on cloudlab; remove leftover containers and volumes (the data lives on `lab` now)
 - [ ] Once the public hostnames have answered from `edge` for a day and nothing needed flipping back: delete cloudlab's tunnel in Zero Trust and stop its `cloudflared` service — the old tunnel is dead weight and its leaked connector would keep trying
-- [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on.
+- [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on. The `cloudlab-vps-key-priv` secret and its `scripts/Import-HomelabCloudlabKey.ps1` loader retire **with that decommission**, not here: until the VPS is gone, the fleet key is what opens it (§Prerequisites) and the loader is only dead weight, not a security gap.
 
 ## 6. Rollback
 
-- **Pilot or stack (§2–§3):** `docker compose down` in `/opt/docker` on `lab`, then `docker start` the containers stopped during the copies on cloudlab (the OpenCode instances, Zot, `caddy`, `cloudflared`) — its volumes were never modified, only read. The public plane has not moved yet, so `cloud5.ovh` resumes answering from cloudlab.
+- **Pilot or stack (§2–§3):** `sudo docker compose down` in `/opt/docker` on `lab`, then `sudo docker start` the containers stopped during the copies on cloudlab (the OpenCode instances, Zot, `caddy`, `cloudflared`) — its volumes were never modified, only read. The public plane has not moved yet, so `cloud5.ovh` resumes answering from cloudlab.
 - **Public plane (§4):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running until §5, so this is a DNS edit, not a rebuild. Only after §5's tunnel deletion does rollback need the old tunnel recreated.
 - **IaC:** revert the merge of this branch.
 
@@ -272,7 +299,7 @@ _Not yet executed._ Fill in as each section runs — the `docs/overview.md` "Wha
 - §2 pilot: tarball size, `Init Portainer admin user` reported **ok (not changed)**, UI 200 on `:9000`, second run `changed=0`
 - §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
 - §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
-- §5 teardown: `docker compose down` on cloudlab, old tunnel deleted
+- §5 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
 - dates and the executor's name per section
 
 ## Related
