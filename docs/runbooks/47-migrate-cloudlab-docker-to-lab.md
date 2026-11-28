@@ -90,7 +90,7 @@ The replacement candidates, verified 2026-11-28:
 | **Dockhand 1.0.60** | BSL 1.1 → Apache 2.0 | ✅ | ❌ Enterprise only | ✅ local accounts stay in Free |
 | **Komodo** | GPL-3.0 | ✅ | partial | ✅ local auth optional |
 
-**Decision for this run:** deploy Portainer now. It is the cheapest possible throwaway — no state, no stacks, one recreated admin user — so it proves the deploy path without prejudging the console choice. Swapping it later costs one `docker_services` template change.
+**Decision for this run:** deploy Portainer now. It is the cheapest possible throwaway — no state, no stacks, one recreated admin user — so it proves the deploy path without prejudging the console choice. Swapping it later costs one `docker_services` template change; that evaluation is [idea 21](../ideas/21-arcane-as-portainer-replacement.md), and it does not block this migration.
 
 ## 3. The rest of the stack — still LAN-only
 

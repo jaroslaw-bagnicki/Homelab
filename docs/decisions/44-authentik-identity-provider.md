@@ -52,18 +52,10 @@ candidate for SSO behind a rehearsed break-glass path.**
 5. **Two integration patterns, never both for one service.** `forward_auth` to the proxy outpost for
    services with no login of their own; plain proxying for services that speak OIDC and redirect
    themselves. Stacking `forward_auth` in front of an app that already authenticates buys a double login.
-6. **Management planes join SSO behind a break-glass path — not by exemption.** The goal is one login, one
-   MFA prompt and one audit stream for **every** LAN service, and the four highest-privilege consoles
-   (Proxmox UI, Caddy admin, Portainer, SSH) are the ones worth auditing most. They are not exempt by
-   type; each is admitted when three things hold: a login path that **does not depend on the IdP** (local
-   account, passkey, documented non-SSO URL) that survives an outage by construction; that path **written
-   down and rehearsed** before the plane is gated; and its local credential **kept break-glass** in Key
-   Vault rather than used for routine work — gating a plane demotes its local account, it does not delete
-   it. A plane whose product cannot satisfy those three stays local until it can, or is replaced by one
-   that can; that trade is per plane, not a blanket rule. The risk behind this decision is real — the IdP
-   must not be the only way into the thing that fixes the IdP — but a break-glass path bounds it instead
-   of avoiding it. ADR 41 already sources **human** SSH certificates from Authentik and plan 01 stage 4
-   enforces it (`admin@internal` loses `enableSSHCA`), so SSH was never meaningfully outside this anyway.
+6. **Management planes join SSO behind a rehearsed break-glass path, not by exemption.** Proxmox UI, Caddy
+   admin, Portainer and SSH each need a login that does not depend on the IdP, documented before gating,
+   with its local credential kept break-glass in Key Vault. A plane that cannot provide one stays local
+   or is replaced.
 7. **State is recovered as a pair.** The PostgreSQL dump and `AUTHENTIK_SECRET_KEY` are backed up and
    restored **together** to the NAS target ([ADR 29](29-nas-backup-target-beetle-m3-omv.md)) — MFA secrets
    and encrypted fields are unreadable without the key. The restore is rehearsed before the first service
