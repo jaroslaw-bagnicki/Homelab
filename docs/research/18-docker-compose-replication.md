@@ -33,7 +33,7 @@ The stack consists of:
 | `dnsmasq.conf` — `address=/.home/…` | `173.249.27.13` (VPS public IP) | `192.168.2.200` (LAN static IP) |
 | `dnsmasq.conf` — upstream `server=` | Router IP (varies) | `192.168.2.1` |
 | `Caddyfile` — TLS | `local_certs` (or Cloudflare edge TLS) | `local_certs` |
-| `TUNNEL_TOKEN` | Same — points to same tunnel | Same — points to same tunnel |
+| `TUNNEL_TOKEN` | Superseded — neither host runs `cloudflared` in compose any more; the tunnel is a systemd service on `edge` with its **own** token per host (ADR 24, 2026-11-14 amendment). Do not copy a token between hosts. |
 
 Everything else is identical.
 

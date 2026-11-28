@@ -1,6 +1,6 @@
 # Migrate the Docker Workload Stack from cloudlab to lab — Portainer first, public access last
 
-> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)) — the step that precedes the k3s initiative ([#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199), [ADR 22](../decisions/22-k3s-arc-homelab.md)): the cloudlab Docker stack — `docker_services` (Portainer, origin Caddy, hello), the OpenCode instances, and Zot — moves to `lab` **as-is** ("as is" = same Compose files, same container data, same `cloud5.ovh` public hostnames and AKV secrets; only the host changes). The **public Cloudflare Tunnel moves to `edge`** ([ADR 24 (2026-11-14 amendment)](../decisions/24-edge-ingress-appliance.md), unblocking #81). The **lab Docker → k3s** step stays postponed (§8).
+> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)) — the step that precedes the k3s initiative ([#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199), [ADR 22](../decisions/22-k3s-arc-homelab.md)): the cloudlab Docker stack — `docker_services` (Portainer, origin Caddy, hello), the OpenCode instances, and Zot — moves to `lab` **as-is** ("as is" = same Compose files, same container data, same `cloud5.ovh` public hostnames and the workloads' AKV secrets; only the host changes — the tunnel itself is new, §4). The **public Cloudflare Tunnel moves to `edge`** ([ADR 24 (2026-11-14 amendment)](../decisions/24-edge-ingress-appliance.md), unblocking #81). The **lab Docker → k3s** step stays postponed (§8).
 >
 > **Two ordering rules govern this run:**
 >
@@ -22,7 +22,7 @@ The IaC side is already repointed in the repo:
 - [ ] A **LAN-side control host** with the repo and `ansible-playbook` — the dev container counts, it reaches `lab`, `edge` and `cloudlab` on `:22`. One shell, all of it: `./scripts/Initialize-HomelabFleetSession.ps1` (automation certificate + `AZURE_*`), or the `fleet-connect` skill by hand.
 - [ ] The Key Vault Python deps on that controller: `ansible.azcollection`'s lookups need `azure-identity` and `azure-keyvault-secrets` — without them every `azure_keyvault_secret` lookup fails halfway through a run.
 - [ ] `cloudlab` reachable with the **break-glass fleet key** (`Import-HomelabCloudlabKey.ps1`) — it is outside the SSH CA (ADR 41: it has no LAN route), so the `automation` certificate does not open it.
-- [ ] AKV secret **`cloudflared-tunnel-token-edge`** in `homelab-bysxdb-kv` — **byte-identical** to `cloudflared-tunnel-token-cloudlab`, so the same tunnel (same UUID) is reused and the `cloud5.ovh` CNAME needs no DNS change.
+- [ ] A **new Cloudflare Tunnel built for `edge`** (Zero Trust → Networks → Tunnels → Create), with its own public hostnames `cloud5.ovh` and `*.cloud5.ovh` → `http://127.0.0.1:80`, and its token stored as AKV **`cloudflared-tunnel-token-edge`** in `homelab-bysxdb-kv`. Record the new tunnel UUID: the `cloud5.ovh` CNAMEs move to `<new-uuid>.cfargotunnel.com` in §4c. cloudlab's tunnel keeps running, untouched, until then.
 - [ ] A restic-compatible copy of the stateful data per [ADR 49](../decisions/49-backup-3-2-1-strategy.md). The tarballs in §2/§3 are the working copies for the move, not the standing backup.
 
 ## 1. Preflight — read cloudlab before touching lab
@@ -199,18 +199,11 @@ At this point the whole stack runs on `lab` and is reachable from the LAN. **The
 ### 4a. Snapshot and prepare the edge box
 
 - [ ] eMMC snapshot of `edge` before touching it (runbook 27) — the box has no reinstall shortcut
-- [ ] `cloudflared-tunnel-token-edge` in AKV is byte-identical to the cloudlab token (Prerequisites)
+- [ ] The `edge` tunnel exists in the Zero Trust dashboard, its public hostnames are set on **it** (`cloud5.ovh`, `*.cloud5.ovh` → `http://127.0.0.1:80`), and its token is in AKV as `cloudflared-tunnel-token-edge` (Prerequisites)
 
-### 4b. Retire cloudlab's connector and point the tunnel at edge
+### 4b. Bring the new tunnel up and prove it before any DNS change
 
-Same tunnel token, so DNS is untouched — only the connector host changes. The tunnel's service target is **shared by all connectors**, which fixes the order: flip it while no connector is running, then bring the new one up. Starting edge first would register a second connector against a target (`http://caddy:80`) that only resolves inside cloudlab's Docker network, and Cloudflare would send half the public requests to a connector that cannot answer.
-
-1. On cloudlab: `docker stop cloudflared` — the public hostnames stop answering here.
-2. In the CF dashboard, point them (`cloud5.ovh`, `*.cloud5.ovh`) at `http://127.0.0.1:80`, the edge Caddy's loopback origin.
-
-This is the one deliberate public gap in the whole run, and its length is the dashboard edit.
-
-### 4c. Start the edge connector and verify
+The two tunnels are independent, so nothing here disturbs cloudlab: its connector keeps serving `cloud5.ovh` from the old tunnel while the new one is verified. That is the whole reason for building a dedicated tunnel instead of reusing the UUID — a shared tunnel would put both connectors behind one service target, and the half of the traffic that landed on `edge` would fail until the target changed.
 
 ```bash
 ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (idempotent) → cloudflared
@@ -219,21 +212,37 @@ ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (i
 The `caddy` role is already converged from §3a-bis, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles.
 
 - [ ] `systemctl is-active cloudflared` → `active`; `journalctl -u cloudflared | grep -i 'connection.*registered'`
-- [ ] Zero Trust → Tunnels → Connectors shows `edge` **Active** — and no longer lists cloudlab
+- [ ] Zero Trust → Tunnels → the **`edge`** tunnel → Connectors shows `edge` **Active**
 - [ ] The edge Caddy reaches the lab origin: `curl -s -H 'Host: cloud5.ovh' http://127.0.0.1:80` → `lab — …` — a real 200, not the 502 an empty origin would give, because §3 is already done
-- [ ] From the internet: `curl -sI https://cloud5.ovh` → 200 (`lab — …` body), `https://portainer.cloud5.ovh`, `https://homelab-oc.cloud5.ovh/global/health` (basic auth), `https://zot.cloud5.ovh/v2/` → 401. The edge Caddy access log shows the proxied requests; the lab origin Caddy logs the `Host`-routed hops
+
+Prove the new tunnel end-to-end while production DNS still points at cloudlab: add a hostname to the **`edge`** tunnel (`edge-check.cloud5.ovh` → `http://127.0.0.1:80`) and a proxied `edge-check` CNAME to `<new-uuid>.cfargotunnel.com`, then
+
+```bash
+curl -sI https://edge-check.cloud5.ovh    # 200, body `lab — cloud5.ovh`
+```
+
+- [ ] The check hostname answers 200 through the new tunnel, and `https://cloud5.ovh` is still served by cloudlab
+
+### 4c. Cut the DNS over — and keep the old tunnel for rollback
+
+1. Repoint `cloud5.ovh` and `*.cloud5.ovh` from `<old-uuid>.cfargotunnel.com` to `<new-uuid>.cfargotunnel.com` (the apex is a flattened CNAME, as it is today).
+2. Delete the temporary `edge-check` record and its hostname on the new tunnel.
+3. Verify from the internet: `curl -sI https://cloud5.ovh` → 200 (`lab — …` body), `https://portainer.cloud5.ovh`, `https://homelab-oc.cloud5.ovh/global/health` (basic auth), `https://zot.cloud5.ovh/v2/` → 401. The edge Caddy access log shows the proxied requests; the lab origin Caddy logs the `Host`-routed hops.
+
+DNS propagation is the only gap, and cloudlab's tunnel stays up (with its containers) until §5 — so rollback is a second DNS flip, not a rebuild.
 
 ## 5. Teardown on cloudlab
 
 **Only after §4c is verified**, not before: until then cloudlab's containers and volumes are the rollback target, and it is the copy that makes §6 real rather than theoretical.
 
 - [ ] `cd /opt/docker && docker compose down` on cloudlab; remove leftover containers and volumes (the data lives on `lab` now)
+- [ ] Once the public hostnames have answered from `edge` for a day and nothing needed flipping back: delete cloudlab's tunnel in Zero Trust and stop its `cloudflared` service — the old tunnel is dead weight and its leaked connector would keep trying
 - [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on.
 
 ## 6. Rollback
 
 - **Pilot or stack (§2–§3):** `docker compose down` in `/opt/docker` on `lab`, then `docker start` the containers stopped during the copies on cloudlab (the OpenCode instances, Zot, `caddy`, `cloudflared`) — its volumes were never modified, only read. The public plane has not moved yet, so `cloud5.ovh` resumes answering from cloudlab.
-- **Public plane (§4):** `docker start cloudflared` on cloudlab and flip the dashboard target back to `http://caddy:80`. Edge rollback is `systemctl stop cloudflared` — the LAN plane is unaffected.
+- **Public plane (§4):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running until §5, so this is a DNS edit, not a rebuild. Only after §5's tunnel deletion does rollback need the old tunnel recreated.
 - **IaC:** revert the merge of this branch.
 
 ## 7. Post-migration state

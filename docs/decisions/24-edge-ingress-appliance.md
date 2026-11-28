@@ -91,9 +91,12 @@ touching this. What changes is **placement and topology**, completing this ADR's
 routing" clause:
 
 - `cloudflared` runs bare-metal on `edge` (new `cloudflared` role, systemd service, token from AKV
-  secret `cloudflared-tunnel-token-edge`; the existing tunnel UUID is reused from cloudlab, so
-  `cloud5.ovh` DNS is unchanged). Origin is the edge Caddy on loopback `127.0.0.1:80` — the ADR 19
-  plain-HTTP origin pattern, unchanged.
+  secret `cloudflared-tunnel-token-edge`, on a **new tunnel dedicated to `edge`** — a reused UUID would
+  share one service target between two connectors, and part of the public traffic would reach a connector
+  whose origin does not resolve. The `cloud5.ovh` CNAMEs move to the new UUID as the cutover
+  ([runbook 47](../runbooks/47-migrate-cloudlab-docker-to-lab.md) §4c), which also makes rollback a DNS
+  flip while cloudlab's tunnel still runs). Origin is the edge Caddy on loopback `127.0.0.1:80` — the
+  ADR 19 plain-HTTP origin pattern, unchanged.
 - **One Caddy on `edge`, two zones**: the existing `*.internal` sites (step-ca leaves, ADR 40) plus a
   new public zone (`caddy_public_sites`: `cloud5.ovh` + `*.cloud5.ovh` → `http://192.168.2.200:8080`,
   `Host` preserved). No separate public Caddy on `lab` — its Docker Caddy is the origin router inside

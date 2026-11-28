@@ -23,7 +23,7 @@ Installs `cloudflared` as a **bare-metal systemd service** on the `edge` applian
 
 - Asserts `inventory_hostname == 'edge'` — the public tunnel lives on the edge appliance only (ADR 24 (2026-11-14 amendment)).
 - The `.env` is written `0600`, `no_log`. Public hostnames and their service targets are configured in the Cloudflare Zero Trust dashboard, not in this role.
-- The same tunnel token is reused across the cloudlab → edge move (runbook 47), so the `cloud5.ovh` CNAME needs no DNS change; only the connector host changes.
+- Each host gets its own tunnel — never a copied token. A tunnel's service target is shared by all its connectors, so a shared UUID sends part of the traffic to a host whose origin cannot answer. `edge` has its own, and runbook 47 §4c moves the `cloud5.ovh` CNAMEs to its UUID.
 
 ---
 

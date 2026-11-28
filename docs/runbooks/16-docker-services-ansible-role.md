@@ -92,20 +92,20 @@ roles:
 
 ## 6. Cloudflare Dashboard Setup (manual, one-time)
 
-Before the first `ansible-playbook` run, complete these steps in the [Cloudflare dashboard](https://dash.cloudflare.com/) (navigate to your account and select the relevant domain / tunnel) and [Azure portal](https://portal.azure.com/). The role fails loudly if any KV secret is missing. The tunnel itself now runs on **`edge`** (ADR 24 (2026-11-14 amendment), `cloudflared` role — token secret `cloudflared-tunnel-token-edge`); for moving the existing tunnel from cloudlab to edge, see [runbook 47](47-migrate-cloudlab-docker-to-lab.md).
+Before the first `ansible-playbook` run, complete these steps in the [Cloudflare dashboard](https://dash.cloudflare.com/) (navigate to your account and select the relevant domain / tunnel) and [Azure portal](https://portal.azure.com/). The role fails loudly if any KV secret is missing. The tunnel itself now runs on **`edge`** (ADR 24 (2026-11-14 amendment), `cloudflared` role — token secret `cloudflared-tunnel-token-edge`) on **its own tunnel**, not cloudlab's; for creating it and cutting `cloud5.ovh` DNS over, see [runbook 47](47-migrate-cloudlab-docker-to-lab.md).
 
 ### 6.1 — Create Cloudflare Tunnel
 
-Navigate: [**Zero Trust** → **Networks** → **Tunnels**](https://dash.cloudflare.com/b7208cffa068d8f825142ea9fd426558/tunnels/9558d789-1623-4b9e-ac67-3a1170ec9c0b/overview) → **Create a tunnel**
+Navigate: **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel**
 
 - Connector type: **Cloudflared**
-- Name: any (e.g. `lab-tunnel`) — the role's defaults derive Key Vault secret names from `inventory_hostname` via the `cloudflared_*_secret_name` vars, so on `lab` the token secret is **`cloudflared-tunnel-token-lab`**; for the migration, copy the existing `cloudflared-tunnel-token-cloudlab` value so the same tunnel UUID is reused and `cloud5.ovh` DNS is unchanged (see [runbook 47](47-migrate-cloudlab-docker-to-lab.md) §Prerequisites)
+- Name: `edge` — the role's defaults derive Key Vault secret names from `inventory_hostname` via the `cloudflared_*_secret_name` vars, so on `edge` the token secret is **`cloudflared-tunnel-token-edge`**. A host gets **its own tunnel**: reusing another host's token would put two connectors behind one service target, and Cloudflare would route half the traffic to a connector whose origin does not resolve. Cutting `cloud5.ovh` over to the new UUID is [runbook 47](47-migrate-cloudlab-docker-to-lab.md) §4c
 
 Click **Save tunnel**. **Copy the tunnel token** (shown once) — store in a temp file.
 
 
 
-In the CF dashboard, [**Zero Trust** → **Networks** → **Tunnels** → the tunnel → **Connectors** tab](https://dash.cloudflare.com/b7208cffa068d8f825142ea9fd426558/tunnels/9558d789-1623-4b9e-ac67-3a1170ec9c0b/overview). After the first `ansible-playbook` run on `lab`, the **Connectors** tab should show `lab` with status **Active**. If **Inactive** or **Down**, debug via `docker logs cloudflared` on `lab`.
+In the CF dashboard, [**Zero Trust** → **Networks** → **Tunnels** → the tunnel → **Connectors** tab](https://dash.cloudflare.com/b7208cffa068d8f825142ea9fd426558/tunnels/9558d789-1623-4b9e-ac67-3a1170ec9c0b/overview). After the first `ansible-playbook` run on `edge`, the **Connectors** tab should show `edge` with status **Active**. If **Inactive** or **Down**, debug via `journalctl -u cloudflared` on `edge`.
 
 ### 6.2 — Cloudflare Access policy for admin services (recommended)
 
