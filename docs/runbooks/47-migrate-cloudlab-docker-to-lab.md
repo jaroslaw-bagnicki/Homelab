@@ -264,6 +264,17 @@ Deliberately **not** part of this step (ADR 22 decision #5; re-planned from scra
 
 ---
 
+## Execution record
+
+_Not yet executed._ Fill in as each section runs — the `docs/overview.md` "What's Next" row is the board view of the same record:
+
+- §1 preflight: real Portainer volume name, `du -sh` of the three data dirs, `python3 -c 'import docker'` on lab
+- §2 pilot: tarball size, `Init Portainer admin user` reported **ok (not changed)**, UI 200 on `:9000`, second run `changed=0`
+- §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
+- §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
+- §5 teardown: `docker compose down` on cloudlab, old tunnel deleted
+- dates and the executor's name per section
+
 ## Related
 
 - [#44 — Migrate the Docker workload stack from cloudlab to lab as-is (this runbook)](https://github.com/jaroslaw-bagnicki/Homelab/issues/44) · [#199 — Kubernetes on lab: research/design from scratch](https://github.com/jaroslaw-bagnicki/Homelab/issues/199) · [#81 — move public ingress to edge](https://github.com/jaroslaw-bagnicki/Homelab/issues/81)
