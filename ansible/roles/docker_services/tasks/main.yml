@@ -146,6 +146,14 @@
     project_src: "{{ docker_dir }}"
     state: present
     pull: always
+  register: docker_services_deploy
+  # `pull: always` re-pulls the tag every run, and the module reports that pull as
+  # `actions[].what == "image"` — so the task claimed `changed` on every run even when
+  # the container was never touched, which made an idempotency check impossible
+  # (runbook 47 §2 gate). Only container-level actions are a real change.
+  changed_when: >-
+    docker_services_deploy.actions | default([])
+    | selectattr('what', 'ne', 'image') | list | length > 0
 
 - name: Set Portainer admin password from Key Vault
   vars:

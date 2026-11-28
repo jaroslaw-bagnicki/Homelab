@@ -1,0 +1,17 @@
+---
+# Targeted run for the Docker workload stack only — the same role the node playbooks apply,
+# without re-running common, security, azure_arc, nut_client, netdata or fluentbit.
+#
+# Why this exists: `docker_services` had no targeted entrypoint, so any Docker change cost a full
+# playbook-lab.yml run — which also re-asserts azure_arc, so the recap never reported changed=0 and
+# a real regression was indistinguishable from that noise (runbook 47 §2 hit exactly this).
+#
+# `docker_services_enabled` narrows the Compose file to a subset, so the Portainer pilot is:
+#   ansible-playbook ansible/playbooks/playbook-docker.yml -e '{"docker_services_enabled": ["portainer"]}'
+#
+# Needs AZURE_CLIENT_ID / AZURE_CLIENT_SECRET / AZURE_TENANT_ID for the Key Vault lookups.
+- name: Apply the Docker workload stack
+  hosts: lab
+  become: true
+  roles:
+    - docker_services

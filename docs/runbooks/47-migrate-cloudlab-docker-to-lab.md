@@ -11,7 +11,7 @@
 
 The IaC side is already repointed in the repo:
 
-- `ansible/playbooks/playbook-lab.yml` includes `docker_services` (after `docker_host`); `playbook.yml` (cloudlab) no longer does. `docker_services` no longer ships `cloudflared` — the origin Caddy publishes on `192.168.2.200:8080` (`docker_services_caddy_bind` in `host_vars/lab.yml`, DOCKER-USER: 8080 from `192.168.2.240` only).
+- `ansible/playbooks/playbook-lab.yml` includes `docker_services` (after `docker_host`); `playbook.yml` (cloudlab) no longer does. `ansible/playbooks/playbook-docker.yml` (new) applies `docker_services` alone, so a Docker change no longer costs a full node run — and its recap is the honest idempotency signal. `docker_services` no longer ships `cloudflared` — the origin Caddy publishes on `192.168.2.200:8080` (`docker_services_caddy_bind` in `host_vars/lab.yml`, DOCKER-USER: 8080 from `192.168.2.240` only).
 - `docker_services_enabled` (default: all three) narrows the Compose file to a subset — that is what makes the Portainer pilot a single-service deploy.
 - The `portainer_data` volume is pinned by name in the Compose file, so the volume name is stable across hosts even though it is created fresh on `lab` rather than adopted.
 - `ansible/workloads/opencode/opencode-playbook.yml` and `ansible/workloads/zot/zot-playbook.yml` target `hosts: lab`; `opencode_public_domain` and `opencode_instances` live in `ansible/host_vars/lab.yml`, as do `docker_services_public_domain` (`cloud5.ovh`) and the `:8080` origin bind.
@@ -60,16 +60,18 @@ The point of the pilot is the **deploy** path, not a copy path: prove the base r
 ### 2a. Deploy Portainer alone
 
 ```bash
-ansible-playbook ansible/playbooks/playbook-lab.yml -e '{"docker_services_enabled": ["portainer"]}'
+ansible-playbook ansible/playbooks/playbook-docker.yml -e '{"docker_services_enabled": ["portainer"]}'
 ```
 
-This brings up the base roles plus Portainer **only** — no Caddy, no DOCKER-USER rules, no public listener. It also installs `python3-docker`, so the `community.docker` tasks in this and every later run have their SDK.
+`playbook-docker.yml` runs **only** `docker_services` — no base roles, no `azure_arc`, no Fluent Bit. That matters for the gate below: `azure_arc` re-asserts on every run, so a full `playbook-lab.yml` can never report `changed=0`. On the first deployment the base roles are not yet on `lab`; run `playbook-lab.yml` with the same `-e` instead, then use `playbook-docker.yml` from here on.
+
+This brings up Portainer **only** — no Caddy, no DOCKER-USER rules, no public listener. It also installs `python3-docker`, so the `community.docker` tasks in this and every later run have their SDK.
 
 - [ ] `sudo docker ps` on `lab` lists `portainer` and nothing else from this stack
 - [ ] The playbook's **`Init Portainer admin user`** task reports **changed** — a 200, because this is a new database. A **409** here would mean an existing `portainer.db` survived from an earlier attempt, so the volume was not clean; see the gate below.
 - [ ] UI answers on the loopback bind: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/` → `200`
 - [ ] Log in at `http://<lab>:9000` through an SSH tunnel with the AKV admin password (`portainer-admin-password`)
-- [ ] Second run of the same command reports `changed=0` for the `docker_services` tasks — this time `Init Portainer admin user` is **ok, not changed** (the 409), which is the idempotency proof
+- [ ] Second run of the same command reports **`changed=0`** — and this time `Init Portainer admin user` is **ok, not changed** (the 409), which is the idempotency proof
 
 **Gate:** if the deploy fails or the UI does not answer, `sudo docker compose down` in `/opt/docker` on `lab`, remove the volume, and rerun. Nothing else in this runbook depends on a wrong pilot. Note that cloudlab's Portainer is never touched in this step — it keeps serving `portainer.cloud5.ovh` until §4.
 
@@ -97,8 +99,10 @@ The replacement candidates, verified 2026-11-28:
 ### 3a. Origin Caddy and hello
 
 ```bash
-ansible-playbook ansible/playbooks/playbook-lab.yml
+ansible-playbook ansible/playbooks/playbook-docker.yml
 ```
+
+`playbook-docker.yml` with no `-e` renders the full default set — `portainer`, `caddy` and `hello` — and is the entry point for every Docker change from here on. Use `playbook-lab.yml` only when the node itself needs to converge.
 
 - [ ] `docker ps` on `lab` (sudo): `portainer`, `caddy`, `hello` all `Up`
 - [ ] Origin Caddy answers: `curl -s -H 'Host: cloud5.ovh' http://192.168.2.200:8080` → `lab — …`
