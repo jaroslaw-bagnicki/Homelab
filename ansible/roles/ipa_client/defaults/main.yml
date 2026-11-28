@@ -1,0 +1,37 @@
+---
+# FreeIPA client enrolment (ADR 43, issue #164 — M3 pilot, M4 fleet). Idempotent:
+# a client whose marker (/etc/ipa/default.conf) already exists is verified, not
+# re-enrolled, and no one-time password is fetched in that case.
+
+ipa_client_realm: LAB.INTERNAL
+ipa_client_domain: lab.internal
+ipa_client_server: ipa.internal
+
+# The expected FQDN of the guest. FreeIPA requires the system hostname to be
+# the FQDN; the role refuses to enrol a host whose hostname differs.
+ipa_client_expected_fqdn: ""   # set per host, e.g. ipapilot.lab.internal
+
+# Technitium owns DNS (ADR 40 / #174) and SSHFP stays unmanaged (ADR 43 — the
+# fleet host-trust path is step-ca certificates, not SSHFP records).
+ipa_client_publish_sshfp: false
+
+# The one-time password comes from `ipa host-add <fqdn> --random` on the server
+# and is stored in AKV (runbook 49 §6). Pass ipa_client_otp to skip the lookup.
+ipa_client_keyvault_name: homelab-bysxdb-kv
+ipa_client_otp_secret: ""       # set per host, e.g. freeipa-client-otp-ipapilot
+ipa_client_otp: ""
+
+ipa_client_install_marker: /etc/ipa/default.conf
+
+# `sssd-idp` ships the SSSD IdP provider (device-flow pre-auth, SSSD >= 2.7) that
+# the passwordless operator login needs on the client. Present on EL and on
+# Debian (bookworm/trixie) alike.
+ipa_client_el_packages:
+  - ipa-client
+  - sssd-idp
+  - oddjob-mkhomedir
+ipa_client_debian_packages:
+  - freeipa-client
+  - sssd-idp
+  - sssd-tools
+  - oddjob-mkhomedir

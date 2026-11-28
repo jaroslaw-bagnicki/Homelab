@@ -1,0 +1,13 @@
+---
+# Base for the disposable FreeIPA pilot client (LXC 217 on pve1, issue #164 M3,
+# runbook 49 §3–§4). Same Debian base as the other Proxmox guests; client
+# enrolment itself is the freeipa workload's freeipa-client-playbook.yml.
+- name: Configure ipapilot (FreeIPA pilot client) base
+  hosts: ipapilot
+  become: true
+  roles:
+    - common
+    - ca_trust
+    - security
+    - netdata
+    - fluentbit

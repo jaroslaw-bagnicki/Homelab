@@ -1,0 +1,24 @@
+---
+# FreeIPA server-side M3 steps — self-contained recipe, part of the freeipa
+# workload.
+#
+# Runs on the `ipa` guest (VMID 250 on pve2): the allow_all HBAC posture, the
+# passwordless operator user, the Entra ID external IdP registration
+# (`ipa idp-add --provider entra`), the user binding (`--idp-user-id`), and the
+# LAN-scoped 389/tcp firewall rule client enrolment needs. All idempotent.
+#
+# Real values (tenant ID, app client ID, operator mail and object ID) come from
+# Key Vault at run time — sanitized placeholders only in this repo.
+#
+# Run standalone (from a LAN workstation, after CR):
+#   ansible-playbook ansible/workloads/freeipa/freeipa-idp-playbook.yml --diff
+#
+# See:
+#   ansible/workloads/freeipa/README.md             ansible-side facts
+#   docs/runbooks/49-freeipa-pilot-client.md        operational steps
+#   docs/decisions/43-freeipa-domain-realm.md       decision (amended 2026-11-28)
+- name: Configure the FreeIPA server-side M3 state on the ipa guest
+  hosts: ipa
+  become: true
+  roles:
+    - role: freeipa_idp

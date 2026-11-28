@@ -1,0 +1,42 @@
+---
+# Server-side M3 pieces (ADR 43 amendment 2026-11-28, issue #164 M3): the
+# allow_all HBAC posture, the passwordless operator user, the Entra ID external
+# IdP registration and the user binding, plus the LAN-scoped 389/tcp rule client
+# enrolment needs. All steps are idempotent.
+#
+# Every real value (tenant ID, app client ID, operator address and object ID)
+# lives only in Key Vault — the public repo carries sanitized placeholders.
+
+freeipa_keyvault_name: homelab-bysxdb-kv
+freeipa_admin_password_secret: freeipa-admin-password
+freeipa_admin_password: ""
+
+freeipa_idp_name: entra
+freeipa_idp_provider: entra
+freeipa_idp_tenant_secret: entra-idp-tenant-id
+freeipa_idp_client_id_secret: entra-idp-client-id
+# Empty for a public client (device-code flow needs no secret); set the secret
+# name only if the app registration is confidential.
+freeipa_idp_client_secret_secret: ""
+freeipa_idp_tenant: ""
+freeipa_idp_client_id: ""
+freeipa_idp_client_secret: ""
+
+freeipa_operator_user: jarek
+freeipa_operator_mail_secret: freeipa-operator-mail
+freeipa_operator_idp_id_secret: freeipa-operator-entra-oid
+freeipa_operator_mail: ""
+freeipa_operator_idp_id: ""
+
+# allow_all is the documented posture while HBAC is deferred beyond stage 3:
+# safe while the operator is the only human directory user (svc- users are
+# /sbin/nologin and cannot log in regardless). Revisit triggers are recorded in
+# ADR 43 (amendment 2026-11-28) and runbook 49.
+freeipa_hbac_allow_all_desc: >-
+  Deferred HBAC (ADR 43 amendment 2026-11-28): allow_all until stage 3 completes.
+  Revisit on a second human user, the ADR 44 guest amendment, or a deny-by-default need.
+
+# Client enrolment and SSSD use LDAP on 389; opened LAN-scoped at M3 and recorded
+# in runbook 49 §7. 636 (LDAPS) stays open from M1 for LDAPS consumers.
+freeipa_lan_cidr: 192.168.2.0/24
+freeipa_client_ldap_port: "389"

@@ -1,0 +1,154 @@
+---
+# Server-side M3 steps on the ipa guest. Each step is guarded so a re-run is a
+# no-op; the admin ticket is acquired once from the AKV password over stdin.
+
+- name: Load the Key Vault secrets
+  ansible.builtin.include_tasks: secrets.yml
+
+- name: Acquire an admin Kerberos ticket
+  ansible.builtin.command:
+    argv: [kinit, admin]
+    stdin: "{{ freeipa_admin_password }}\n"
+  changed_when: false
+  no_log: true
+
+# ── HBAC posture ─────────────────────────────────────────────────────────────
+# The installer ran with --no-hbac-allow, so no rule exists yet. M3 adds the
+# documented allow_all posture; HBAC proper is deferred beyond stage 3.
+
+- name: Check for the allow_all HBAC rule
+  ansible.builtin.command:
+    cmd: ipa hbacrule-find allow_all
+  register: freeipa_hbac_allow_all
+  changed_when: false
+  failed_when: >-
+    freeipa_hbac_allow_all.rc != 0
+    and '0 HBAC rules matched' not in freeipa_hbac_allow_all.stdout
+
+- name: Add the allow_all HBAC rule
+  when: "'0 HBAC rules matched' in freeipa_hbac_allow_all.stdout or freeipa_hbac_allow_all.rc != 0"
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - hbacrule-add
+      - allow_all
+      - "--desc={{ freeipa_hbac_allow_all_desc }}"
+  changed_when: true
+
+# ── The passwordless operator user ───────────────────────────────────────────
+# Created with no password: authentication is the Entra ID external IdP token
+# exchange (below). The mail attribute is the human-readable link to the Entra
+# account; the real address lives only in Key Vault.
+
+- name: Check whether the operator user exists
+  ansible.builtin.command:
+    argv: [ipa, user-show, "{{ freeipa_operator_user }}"]
+  register: freeipa_operator_user_check
+  changed_when: false
+  failed_when: false
+
+- name: Create the operator user without a password
+  when: freeipa_operator_user_check.rc != 0
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - user-add
+      - "{{ freeipa_operator_user }}"
+      - "--shell=/bin/bash"
+      - "--email={{ freeipa_operator_mail }}"
+  changed_when: true
+
+# ── The Entra ID external IdP ────────────────────────────────────────────────
+# `ipa idp-add --provider entra` registers the tenant (device authorization
+# grant). The client ID belongs to the app registration created in the tenant
+# (runbook 49 §2); a public client needs no secret.
+
+- name: Check whether the external IdP is registered
+  ansible.builtin.command:
+    argv: [ipa, idp-show, "{{ freeipa_idp_name }}"]
+  register: freeipa_idp_check
+  changed_when: false
+  failed_when: false
+
+- name: Register the Entra ID external IdP
+  when: freeipa_idp_check.rc != 0
+  ansible.builtin.command:
+    argv: >-
+      {{ ['ipa', 'idp-add', freeipa_idp_name,
+          '--provider=' + freeipa_idp_provider,
+          '--organization=' + freeipa_idp_tenant,
+          '--client-id=' + freeipa_idp_client_id]
+         + (['--secret=' + freeipa_idp_client_secret] if freeipa_idp_client_secret | length > 0 else []) }}
+  changed_when: true
+  no_log: true
+
+# ── Bind the operator user to the Entra object ───────────────────────────────
+# --idp-user-id is the Entra object ID (oid) of the operator account.
+
+- name: Read the operator user
+  ansible.builtin.command:
+    argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
+  register: freeipa_operator_show
+  changed_when: false
+
+- name: Bind the operator user to the external IdP identity
+  when: freeipa_operator_idp_id not in freeipa_operator_show.stdout
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - user-mod
+      - "{{ freeipa_operator_user }}"
+      - "--idp-user-id={{ freeipa_operator_idp_id }}"
+  changed_when: true
+  no_log: true
+
+# ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
+# Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
+# credentials in cleartext); 636 LDAPS stays open from M1 for LDAPS consumers.
+
+- name: Allow LDAP/389 from the LAN
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ freeipa_lan_cidr }}"
+      port port="{{ freeipa_client_ldap_port }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: enabled
+
+# ── Verification ─────────────────────────────────────────────────────────────
+
+- name: Show the external IdP
+  ansible.builtin.command:
+    argv: [ipa, idp-show, "{{ freeipa_idp_name }}"]
+  register: freeipa_idp_show
+  changed_when: false
+
+- name: Show the operator user
+  ansible.builtin.command:
+    argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
+  register: freeipa_operator_final
+  changed_when: false
+
+- name: Assert the IdP is registered and the operator is bound
+  ansible.builtin.assert:
+    that:
+      - freeipa_idp_show.rc == 0
+      - freeipa_operator_idp_id in freeipa_operator_final.stdout
+    fail_msg: >-
+      M3 server-side state is incomplete: the external IdP must be registered and
+      the operator user bound to the external identity (ipaIdpUserId).
+
+- name: Re-check the allow_all HBAC rule after the run
+  ansible.builtin.command:
+    cmd: ipa hbacrule-find allow_all
+  register: freeipa_hbac_final
+  changed_when: false
+  failed_when: >-
+    freeipa_hbac_final.rc != 0
+    and '0 HBAC rules matched' not in freeipa_hbac_final.stdout
+
+- name: Assert the allow_all HBAC rule exists
+  ansible.builtin.assert:
+    that:
+      - "'allow_all' in freeipa_hbac_final.stdout"
+    fail_msg: "The allow_all HBAC rule is missing after the run."
