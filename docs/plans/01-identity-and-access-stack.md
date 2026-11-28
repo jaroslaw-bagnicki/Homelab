@@ -108,8 +108,10 @@ Bound to FreeIPA from the first user: **no local accounts** are created, so ther
 second set of credentials. Deliverables are the OIDC application that stage 4 consumes, plus the
 forward-auth front door for services that cannot authenticate themselves (Netdata first).
 
-Guards from idea 11 stand: management planes (Proxmox UI, Caddy admin, Portainer) never sit behind SSO
-alone; the outpost hop across the LAN is TLS or earns an [ADR 34](../decisions/34-lan-tls-only.md)
+Guards from idea 11 stand: management planes (Proxmox UI, Caddy admin, Portainer) sit behind SSO only
+with a rehearsed break-glass path — a login that does not depend on the IdP, documented before the plane
+is gated ([ADR 44](../decisions/44-authentik-identity-provider.md) decision #6); the outpost hop across
+the LAN is TLS or earns an [ADR 34](../decisions/34-lan-tls-only.md)
 exception row; Authentik's audit stdout ships through the existing Fluent Bit
 ([ADR 36](../decisions/36-log-collector-fluentbit.md)) into VictoriaLogs
 ([ADR 35](../decisions/35-log-store-victorialogs.md)).

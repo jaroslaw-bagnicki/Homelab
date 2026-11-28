@@ -73,11 +73,24 @@ This brings up the base roles plus Portainer **only** — no Caddy, no DOCKER-US
 
 **Gate:** if the deploy fails or the UI does not answer, `sudo docker compose down` in `/opt/docker` on `lab`, remove the volume, and rerun. Nothing else in this runbook depends on a wrong pilot. Note that cloudlab's Portainer is never touched in this step — it keeps serving `portainer.cloud5.ovh` until §4.
 
-### 2b. Note: Portainer is SSO-exempt by decision
+### 2b. Note: Portainer's SSO path is a follow-up, not a blocker
 
-Do not wait for [Authentik (#165)](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) before migrating this service. [ADR 44](../decisions/44-authentik-identity-provider.md) decision #6 puts **Portainer permanently outside SSO**, with the Proxmox UI, Caddy admin and SSH — "the IdP must not be the thing that locks the operator out of fixing the IdP". Portainer keeps its own internal credentials, so there is nothing for Authentik to change here later.
+Do not gate this migration on [Authentik (#165)](https://github.com/jaroslaw-bagnicki/Homelab/issues/165): the pilot is a deploy test, and moving a state-free container has no dependency on the IdP existing.
 
-That decision also closes the licensing question: **Portainer's OAuth/OIDC and LDAP connections are Business Edition features**, so Community Edition cannot federate to Authentik even if the tenancy rule allowed it. A homelab can run BE free for up to 3 nodes, or stay on CE with internal auth — which is what ADR 44 already assumes. Either way, the answer is the same: deploy now, do not gate on #165.
+The standing goal is SSO on **every** LAN service, Portainer included — [ADR 44](../decisions/44-authentik-identity-provider.md) decision #6 admits management planes behind a rehearsed break-glass path rather than exempting them. Two facts make Portainer the interesting case rather than the settled one:
+
+- **Portainer's OAuth/OIDC and LDAP connections are Business Edition capabilities.** The GUI's OAuth option is greyed with an upgrade prompt unless a BE licence is loaded. Homelabs can run BE free for up to 3 nodes, or stay on CE with internal auth.
+- **So "SSO to everything" for this service is a licence-or-replace decision**, tracked separately: pay for BE (free at this node count, but with a licence key to register and renew), or swap the console for one whose SSO is free.
+
+The replacement candidates, verified 2026-11-28:
+
+| Tool | Licence | Free OIDC | Free RBAC / group→role | Break-glass |
+|---|---|---|---|---|
+| **Arcane 3.x** | BSD-3-Clause | ✅ | ✅ | ✅ `/login/backup` never redirects |
+| **Dockhand 1.0.60** | BSL 1.1 → Apache 2.0 | ✅ | ❌ Enterprise only | ✅ local accounts stay in Free |
+| **Komodo** | GPL-3.0 | ✅ | partial | ✅ local auth optional |
+
+**Decision for this run:** deploy Portainer now. It is the cheapest possible throwaway — no state, no stacks, one recreated admin user — so it proves the deploy path without prejudging the console choice. Swapping it later costs one `docker_services` template change.
 
 ## 3. The rest of the stack — still LAN-only
 
