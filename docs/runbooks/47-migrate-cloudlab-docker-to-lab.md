@@ -140,9 +140,55 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml     # edge: caddy role onl
 - [ ] `curl -s https://homelab-oc.internal/global/health` → `{"healthy":true,…}`
 - [ ] `https://cloud5.ovh` still answers from **cloudlab** — the public plane has not moved (§4)
 
-### 3b. OpenCode instance databases
+### 3b. Zot — rebuilt empty, nothing transferred
 
-Dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md), but migrated so their session history survives the cloudlab teardown.
+**Nothing is copied.** Zot's 5 GB on cloudlab is not 5 GB of irreplaceable content, and none of it needs to make the trip:
+
+| Path | Size | What it is | Migrate? |
+|---|---|---|---|
+| `_trivy/` | 3.3 GB | Trivy CVE database cache | ❌ regenerates — `config.json` sets `search.cve.updateInterval: 24h` |
+| `ghcr/` | 253 MB | pull-through cache of `ghcr.io` (incl. `project-zot/zot` itself) | ❌ regenerates on the next pull |
+| `dockerhub/` | 30 MB | pull-through cache of `alpine`, `hello-world` | ❌ regenerates on the next pull |
+| `mcr/` | — | pull-through cache of `mcr.microsoft.com` | ❌ regenerates on the next pull |
+| `opencode/` | 1.6 GB | the `oc-*` custom images from [ADR 21](../decisions/21-opencode-instance-images.md) | ❌ **dropped by decision** — see below |
+| `meta.db` | 344 KB | manifest index | ❌ the role writes a fresh one |
+
+The three caches are declared `onDemand: true` with `preserveDigest: true`, so anything pulled again comes back with **identical digests** — nothing downstream can tell the difference.
+
+**Two different things are called "OpenCode" here — keep them apart:**
+
+- **`/var/lib/zot/opencode/`** (this section) — an OCI **namespace in the registry**, holding seven built images (`oc-base`, `oc-homelab`, `oc-prospera`, plus four test images). It is **not** migrated. ADR 21 is dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) ("no new images or tooling investment"), and nothing ran from these images — the containers pulled `ghcr.io/anomalyco/opencode:latest` directly, never a Zot-hosted build. Dropping them is consistent with the retire decision and is what §5 makes final.
+- **`/var/lib/opencode/`** on the **host** (not in Zot) — the three dormant *instance* data trees, 3.2 GB of `data/`, `state/`, `config/`, `workspace/`. These are a different thing entirely, and they are §3c.
+
+Note on sizing: `docker images` reports ~11.5 GB for the `oc-*` tags, but that double-counts the shared parent layers. On disk in Zot the namespace is **1.6 GB**.
+
+Deploy the empty registry:
+
+```bash
+ansible-playbook ansible/workloads/zot/zot-playbook.yml
+```
+
+The role creates `/var/lib/zot` and `/etc/zot`, templates `config.json` with the same three pull-through caches, and writes the htpasswd entry from Key Vault (`zot-registry-user` / `zot-registry-password`).
+
+- [ ] `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/v2/` → `401` (htpasswd challenge, not a proxy error)
+- [ ] Pull through the cache to prove the sync config works: `docker login 127.0.0.1:5000` with the AKV credential, then `docker pull 127.0.0.1:5000/dockerhub/library/alpine:3.24` → succeeds, and `/var/lib/zot/dockerhub` is no longer empty
+- [ ] Second run reports **`changed=0`**
+- [ ] `https://zot.internal/v2/` from a LAN client that trusts the fleet root → `401`, not `502`
+
+> **Point of no return, deliberately.** Once §5 removes cloudlab, the seven `oc-*` images are gone and would have to be rebuilt — base image over the WAN plus build time. [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) says not to invest there, and nothing referenced them, so this is the intended outcome rather than an accident. If that judgement ever changes, the images must be rescued **before** §5, not after.
+
+At this point every **active** service runs on `lab` and is reachable from the LAN. **The public plane has not moved yet** — `cloud5.ovh` still answers from cloudlab, and nothing on `lab` is exposed beyond `192.168.2.240`.
+
+### 3c. OpenCode instance databases — deferred, not on the critical path
+
+**Skipped in this run (operator decision, 2026-11-28).** This is the **host tree** `/var/lib/opencode` (3.2 GB of `data/`, `state/`, `config/`, `workspace/` for the `homelab`, `prospera` and `test` instances) — **not** the `/var/lib/zot/opencode/` image namespace that §3b drops. The instances are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md): nothing uses them, no public hostname depends on them, and no effort is going into the agent. They therefore do not gate §4 — the public plane can cut over with the instances still on cloudlab, or without them at all.
+
+What this defers is **session history only** (3.2 GB under `/var/lib/opencode`). Two consequences to keep in mind:
+
+- **§5 deletes it.** `docker compose down` on cloudlab removes the containers, and the teardown drops the volumes. If the session history is ever wanted, run the block below **before** §5, not after.
+- **The `*-oc.internal` names stay 502** on `edge` until the workload lands — expected, not a fault.
+
+Run this only if that history is worth 3.2 GB on the NAS. The procedure, if taken:
 
 ```sh
 # on cloudlab — quiesce so the SQLite DBs are consistent
@@ -161,7 +207,7 @@ src.backup(dst); dst.close(); src.close()
 print('$i: backup written')"
 done
 
-# Stage in fleetadm's home so it can be pulled (again: cloudlab cannot push itself).
+# Stage in fleetadm's home so it can be pulled (cloudlab cannot push itself).
 sudo tar -C /var/lib -czf /home/fleetadm/opencode.tgz opencode
 sudo chown fleetadm:fleetadm /home/fleetadm/opencode.tgz
 ```
@@ -182,41 +228,18 @@ print('$i:', sqlite3.connect('/var/lib/opencode/$i/data/opencode.db').execute('P
 done
 ```
 
-- [ ] Each migrated DB reports `ok`
-- [ ] `auth.json` (provider keys) travelled with `data/` — no re-login needed
-
 ```bash
 ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 ```
 
+- [ ] Each migrated DB reports `ok`
+- [ ] `auth.json` (provider keys) travelled with `data/` — no re-login needed
 - [ ] `sudo docker exec caddy-opencode wget -qO- http://opencode-homelab:4096/global/health` → `{"healthy":true,…}`
 - [ ] The WebUI lists the pre-migration sessions
 
-### 3c. Zot
-
-```sh
-# on cloudlab
-sudo docker stop zot && sudo tar -C /var/lib -czf /home/fleetadm/zot.tgz zot
-sudo chown fleetadm:fleetadm /home/fleetadm/zot.tgz
-# on the LAN-side host
-scp fleetadm@173.249.27.13:/home/fleetadm/zot.tgz /tmp/ && scp /tmp/zot.tgz fleetadm@192.168.2.200:/tmp/
-# on lab — root-owned, as the role creates it
-sudo tar -C /var/lib -xzf /tmp/zot.tgz
-```
-
-```bash
-ansible-playbook ansible/workloads/zot/zot-playbook.yml
-```
-
-- [ ] `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/v2/` → `401`
-- [ ] The catalog shows the previously pushed images
-- [ ] Second run of each workload playbook reports `changed=0`
-
-At this point the whole stack runs on `lab` and is reachable from the LAN. **The public plane has not moved yet** — `cloud5.ovh` still answers from cloudlab, and nothing on `lab` is exposed beyond `192.168.2.240`.
-
 ## 4. Public access — the edge appliance takes over (last)
 
-> **Gate: §1–§3 are signed off before this section starts.** The full stack runs on `lab`, its LAN names answer through `edge`, every workload playbook reports `changed=0`, and `https://cloud5.ovh` is still served by cloudlab. Until that is true this section does not begin — the tunnel is created here, not earlier, because the ordering rule is that public access moves last.
+> **Gate: §1–§3 are signed off before this section starts.** The **active** stack runs on `lab`, its LAN names answer through `edge`, the workload playbooks report `changed=0`, and `https://cloud5.ovh` is still served by cloudlab. OpenCode is deferred (§3c) and does not gate this section. Until the gate is met this section does not begin — the tunnel is created here, not earlier, because the ordering rule is that public access moves last.
 
 ### 4a. Prepare the edge box
 
@@ -308,6 +331,12 @@ _Not yet executed._ Fill in as each section runs — the `docs/overview.md` "Wha
   - `https://hello.internal` → **200**
   - `zot.internal` and the `*-oc.internal` names → **502**, which is correct at this point: their containers arrive in §3b/§3c. The names, TLS and routing are already proven — only the upstreams are missing
   - `edge:80` now listens (the public-zone blocks in the template), but `cloudflared` is **inactive**, so nothing routes to it and `https://cloud5.ovh` still answers from cloudlab
+- §3b Zot — **executed 2026-11-28**: deployed empty, **0 bytes transferred** (`ok=12 changed=7`)
+  - `zot` `Up`, `127.0.0.1:5000->5000/tcp`; `/v2/` → **401**; storage starts with only its own scaffolding (`cache.db`, `meta.db`, `_sessions`, `_trivy`)
+  - pull-through proven: `docker pull 127.0.0.1:5000/dockerhub/library/alpine:3.24` succeeded (digest `sha256:f59abe65…`), and `/var/lib/zot/dockerhub` went to **30 MB** — matching cloudlab's, so `onDemand` + `preserveDigest` behave as configured
+  - `https://zot.internal/v2/` → **401** from `edge`, previously **502** — the route now has a live upstream
+  - second run **`changed=0`**
+  - `_trivy` (3.3 GB) and the `opencode/` image namespace (1.6 GB on disk, not the 11.5 GB `docker images` reports) were both **deliberately not migrated**; the caches regenerate and ADR 21 is dormant
 - §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
 - §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
 - §5 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
