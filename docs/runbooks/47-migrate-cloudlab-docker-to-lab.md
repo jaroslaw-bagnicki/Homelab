@@ -303,6 +303,11 @@ _Not yet executed._ Fill in as each section runs — the `docs/overview.md` "Wha
   - DOCKER-USER enforces the edge-only rule, verified from **both** sides: controller `192.168.2.228` → refused (`000`), `edge` `192.168.2.240` → `lab — cloud5.ovh`
   - both rules persisted to `/etc/iptables/rules.v4`, so they survive a reboot
   - `https://cloud5.ovh` still served by **cloudlab** — the public plane has not moved (§4)
+- §3a-bis LAN names — **executed 2026-11-28**: Caddyfile backed up to `/home/fleetadm/Caddyfile.pre-47` first (2169 B, 5 sites — the §4a rollback artefact), then `playbook-caddy.yml`, `ok=17 changed=2`
+  - `https://portainer.internal` → **HTTP/2 200**, leaf issued by `Homelab Intermediate CA` — the browser access path, so the §2 tunnel workaround is no longer needed
+  - `https://hello.internal` → **200**
+  - `zot.internal` and the `*-oc.internal` names → **502**, which is correct at this point: their containers arrive in §3b/§3c. The names, TLS and routing are already proven — only the upstreams are missing
+  - `edge:80` now listens (the public-zone blocks in the template), but `cloudflared` is **inactive**, so nothing routes to it and `https://cloud5.ovh` still answers from cloudlab
 - §3 stack: per-workload `changed=0` on the second run, LAN-name curls (`portainer.internal` 200, `zot.internal/v2/` 401, `*-oc.internal` healthy), `https://cloud5.ovh` still served by cloudlab
 - §4 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in §5
 - §5 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
