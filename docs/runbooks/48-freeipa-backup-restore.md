@@ -64,6 +64,23 @@ df -h /var/lib/vz                                     # the binding constraint �
 pvesh get /cluster/backup --output-format yaml        # no existing job may already target VM 250
 ```
 
+> **Executed 2026-11-28** — `pve-manager/9.2.26/41a0e2e09b9e6f9d` (kernel `7.0.14-28-pve`), measured on
+> `pve2`:
+>
+> | Check | Output |
+> |---|---|
+> | `qm config 250` | `agent: enabled=1` · `ide2: local:250/vm-250-cloudinit.qcow2,media=cdrom` · `scsi0: local-lvm:vm-250-disk-0,size=16G` · `net0: virtio=BC:24:11:FF:E4:23,bridge=vmbr0` · `memory: 3072` · `cores: 2` |
+> | agent | ✅ answers, reports `192.168.2.250` |
+> | `qm list` | only `250 ipa running 3072 16.00` — **251 free** |
+> | `pvesm status` | `local dir active 40589800 / 10384740 / 28110980 (25.58%)` · `local-lvm lvmthin active 56905728 / 3915114 / 52990613 (6.88%)` |
+> | `pvesm list local` | empty — no artefact in the dump area |
+> | `df -h /var/lib/vz` | `39G 10G 27G 27% /` |
+> | `pvesh get /cluster/backup` | `[]` — no job targets 250 |
+>
+> Two checks not in the list above earned their place at execution time: **VMID 251 must be free**
+> (`qm list`), and `free -h` showed **7.5 Gi total with 5.0 Gi used and 2.5 Gi available** — the drill's
+> second 3 GB guest on the same node, which §5 has to live with on a busy `pve2`.
+
 VM 250's disk sits on `local-lvm` (LVM-thin). That is **not** a requirement for `snapshot` mode — a
 Proxmox live backup provides snapshot-like semantics on any storage type — but thin, discard-capable
 storage is what makes the optional fleecing scratch space usable if guest I/O during the copy ever
@@ -103,6 +120,27 @@ pvesh get /cluster/backup
 
 Jobs live in `/etc/pve/jobs.cfg` and are executed by `pvescheduler`; both nodes see the same file.
 
+> **Executed 2026-11-28** — created through the API path, id `cb498751-e59c-4355-8636-912f1001cbbd`.
+> `/etc/pve/jobs.cfg` and `pvesh get /cluster/backup` agree while `pvesh create` printed no output of its
+> own:
+>
+> ```text
+> vzdump: cb498751-e59c-4355-8636-912f1001cbbd
+>         schedule 02:30
+>         compress zstd
+>         enabled 1
+>         mode snapshot
+>         node pve2
+>         notes-template {{guestname}} {{node}}
+>         prune-backups keep-daily=7
+>         repeat-missed 1
+>         storage local
+>         vmid 250
+> ```
+>
+> `next-run: 1795919400` — 02:30 the following day, so nothing was waited for: §3's manual run is the
+> artefact of record.
+
 ## 3. Verify the first artefact
 
 Do not wait for 02:30 — run one by hand and read the result:
@@ -122,6 +160,26 @@ pvesh get /nodes/pve2/tasks --limit 5 --output-format yaml
 
 `zstd -t` is not a substitute for §5 — it proves the file was not truncated on its way to the target, not
 that the guest inside it is sound. It is the cheap check that fails in seconds instead of at restore time.
+
+> **Executed 2026-11-28 11:56:38 UTC** — `/var/lib/vz/dump/vzdump-qemu-250-2026_11_28-11_56_38.vma.zst`,
+> **1.71 GB** (`pvesm` counts 1,834,807,297 bytes); `zstd -t` exits clean and reports `3993224704 bytes`
+> of decompressed stream.
+>
+> ```text
+> INFO: issuing guest-agent 'fs-freeze' command
+> INFO: starting backup via QMP command
+> INFO: issuing guest-agent 'fs-thaw' command
+> INFO:  100% (16.0 GiB of 16.0 GiB) in 32s, read: 733.6 MiB/s, write: 78.2 MiB/s
+> INFO: backup is sparse: 12.28 GiB (76%) total zero data
+> INFO: transferred 16.00 GiB in 32 seconds (512.0 MiB/s)
+> INFO: archive file size: 1.71GB
+> INFO: pruned 0 backup(s)
+> INFO: Finished Backup of VM 250 (00:00:33)
+> ```
+>
+> Freeze **and** thaw are both named, the task ends `OK`, and the whole copy took 33 s — comfortably
+> inside the space §4 sets aside for the run. That headroom was never tested: a quiet guest on
+> discard-capable storage copies at 512 MiB/s, and a busy one will not.
 
 Record three things in the execution record at the bottom:
 
@@ -165,6 +223,14 @@ That sentinel is the copy §5 restores from, so the order is not cosmetic: never
 replacement exists and is readable. Count it against free space as well — it sits *outside* the
 `keep-daily` window, so `df -h /var/lib/vz` right after the first rotation is the number to trust.
 
+> **Executed 2026-11-28** — `S = 1.71 GiB`, so the planned footprint is `8S` (7 daily + the out-of-window
+> sentinel) ≈ **14 GB against 26 G free**: `keep-daily=7` stands, and the `keep-weekly=4` variant
+> (~19 GB) was rejected as too close to the edge. Protection is not in the UI-only path — it went in as
+> `pvesh set /nodes/pve2/storage/local/content/<volid> --protected 1`, after which
+> `pvesh get … --content backup --vmid 250` reported `protected: 1`. No unprotect step ran: the dump area
+> was empty beforehand, so this artefact is the first sentinel. Post-copy `df -h /var/lib/vz`:
+> `39G 12G 26G 32% /`.
+
 ## 5. The restore drill
 
 The gate. Throwaway guest, destroyed the same day — a second KDC and CA answering on the LAN is an
@@ -198,6 +264,21 @@ qm cloudinit dump 251 network     # must carry 192.168.2.251 and the --unique MA
 If it still carries `.250`, the drive was not regenerated — `qm shutdown 251`, correct `--ipconfig0`,
 `qm cloudinit update 251` again, start again. Nothing leaked: the link is down.
 
+> **Executed 2026-11-28** — `qmrestore` read `17179869184` bytes with `sparse bytes 13188972544 (76.8%)`
+> in 60 s, creating `local-lvm:vm-251-disk-0` and `vm-251-cloudinit`; `--unique` assigned MAC
+> `BC:24:11:35:A7:30`, which is what the second `qm set --net0` must reuse (the first `qm set` is where a
+> drill usually breaks). With the link still down, `qm cloudinit dump 251 network` carried exactly:
+>
+> ```text
+> name: eth0   mac_address: 'bc:24:11:35:a7:30'
+> subnets: - type: static   address: '192.168.2.251'   netmask: '255.255.255.0'   gateway: '192.168.2.1'
+> nameserver: 192.168.2.240   search: internal
+> ```
+>
+> `qm guest cmd 251 network-get-interfaces` answered, but reported `eth0` with **no `ip-addresses`** — the
+> carrier-less profile never activates, which is why the drive is the pre-link check. After the link came
+> up the same command returned `192.168.2.251`.
+
 ### 5b. Enable the link and get in
 
 ```sh
@@ -205,14 +286,16 @@ qm set 251 --net0 virtio=<same MAC>,bridge=vmbr0     # drops link_down
 ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no fleetadm@192.168.2.251
 ```
 
-Two failures to expect here, both artefacts of the drill rather than of the restore:
+Two failures appeared here on the first run, both artefacts of the drill rather than of the restore —
+worth knowing before they are mistaken for a broken backup:
 
-- **`Host key verification failed`** — the guest's host certificate names `.250`, not the drill address.
-  Bypass the check; this is a throwaway LAN copy, not a fleet node whose identity matters.
+- **`Host key verification failed`** — the guest's host certificate names `.250`, not the drill address,
+  so the plain `ssh` above is refused. Bypass the check; this is a throwaway LAN copy, not a fleet node
+  whose identity matters.
 - **`pki-tomcatd@pki-tomcat` is `failed`** — its post-start probe (`ipa-pki-wait-running` →
-  `ipa.internal:8080`) ran while the NIC had no carrier and logged `Network is unreachable`, so systemd
-  timed it out. The CA is intact; restart the unit once the link is up:
-  `systemctl restart pki-tomcatd@pki-tomcat`.
+  `ipa.internal:8080`) ran while the NIC had no carrier and logged `Network is unreachable` on a loop
+  until systemd timed the unit out. The CA is intact; restart the unit once the link is up:
+  `systemctl restart pki-tomcatd@pki-tomcat` (came back `active` and passed §5c).
 
 ### 5c. Prove the directory — against itself only
 
@@ -274,11 +357,35 @@ Pass conditions:
 A different CA serial means the artefact predates the signed CA or was taken from a differently-configured
 server. Stop and investigate — every certificate under that CA is otherwise untrusted.
 
+> **Executed 2026-11-28** — every check passed, with the KDC pinned to `.251`:
+>
+> | Check | Output |
+> |---|---|
+> | `kinit admin` | `rc=0` — `krbtgt/LAB.INTERNAL@LAB.INTERNAL`, 11/28 12:06 → 11/29 11:21 |
+> | `kinit m1test` | `rc=0` — fresh TGT 12:09 |
+> | `ipa user-find --pkey-only` | `2 users matched` — `admin`, `m1test` |
+> | `ipa ca-show ipa` | `Subject DN: CN=Certificate Authority,O=LAB.INTERNAL` · `Issuer DN: CN=Homelab Internal CA` |
+> | serial, decoded | `368CFCE5393D43159345FC04C42719DC` — **identical** to runbook 41 §11 |
+> | `getcert list` | `9` × `MONITORING` |
+>
+> The trail to those two config defects is kept because each one looks like a *directory* failure:
+> `ipa ping` returned `401` and `httpd/error_log` said `SASL(-1) … Credential cache is empty`; `KRB5_TRACE`
+> showed the request going out as `HTTP/ipa.internal@INTERNAL`, and after the mapping was added
+> `krb5kdc.log` reported `EVIDENCE_TKT_NOT_FORWARDABLE`. Meanwhile
+> `ldapsearch -Y GSSAPI -H ldaps://ipa.internal` bound as `admin@LAB.INTERNAL` throughout — the restored
+> directory was healthy the whole time, and the failure sat in the drill's client config.
+
 ### 5d. Destroy it
 
 ```sh
 qm stop 251 && qm destroy 251
 ```
+
+> **Executed 2026-11-28** — `qm destroy 251 --purge 1` (the added flag also clears the leftover
+> cloud-init snippet/state): `Logical volume "vm-251-cloudinit" successfully removed`,
+> `Logical volume "vm-251-disk-0" successfully removed`, `purging VM 251 from related configurations`.
+> Afterwards `qm list` showed only `250 ipa running`, and `local-lvm` was back to `3915114 KiB` used — the
+> exact pre-drill figure. The live guest kept the same PID from before the drill to after it.
 
 Record the outcome in the execution record at the bottom. A restore that passed every check above is what
 closes milestone **M2** of [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) — nothing else
@@ -306,20 +413,22 @@ repointed at it, and retention returns to [ADR 49](../decisions/49-backup-3-2-1-
 
 ## Verification checklist
 
-- [ ] preflight clean; agent answers; `local` carries `backup` content; no job already targets 250 (§1)
-- [ ] job created: `snapshot`, `zstd`, `keep-daily=7`, `repeat-missed`, VM 250 → `local` (§2)
-- [ ] job visible in `/etc/pve/jobs.cfg` and `pvesh get /cluster/backup` (§2)
-- [ ] first artefact produced by hand; **size recorded**; `zstd -t` passes; freeze/thaw visible in the
-      task log (§3)
-- [ ] retention sized against the measured size, with headroom on `/` and room for the run itself (§4)
-- [ ] one protected sentinel — rotated only after its replacement is verified, never before (§4)
-- [ ] restore: VM 251, `--unique`, link **down** first, `qm cloudinit dump 251 network` confirms `.251`
+- [x] preflight clean; agent answers; `local` accepts `backup` content (empty before the first artefact);
+      no job already targets 250 (§1)
+- [x] job created: `snapshot`, `zstd`, `keep-daily=7`, `repeat-missed`, VM 250 → `local` (§2)
+- [x] job visible in `/etc/pve/jobs.cfg` and `pvesh get /cluster/backup` (§2)
+- [x] first artefact produced by hand; **size recorded** (1.71 GiB); `zstd -t` passes; freeze/thaw
+      visible in the task log (§3)
+- [x] retention sized against the measured size, with headroom on `/` and room for the run itself (§4)
+- [x] one protected sentinel — rotated only after its replacement is verified, never before (§4)
+- [x] restore: VM 251, `--unique`, link **down** first, `qm cloudinit dump 251 network` confirms `.251`
       before the link comes up (§5a)
-- [ ] `qm cloudinit update 251` run after `--ipconfig0` and before `qm start` (§5a)
-- [ ] `kinit admin` + `kinit m1test` against the restored copy, with `/etc/hosts` and KDC pinned to it (§5c)
-- [ ] `ipa ca-show ipa` serial matches runbook 41 §11 (§5c)
-- [ ] drill guest destroyed the same day (§5d)
-- [ ] bridge and its expiry stated in `docs/overview.md` and plan 01 (see **This is a bridge** above)
+- [x] `qm cloudinit update 251` run after `--ipconfig0` and before `qm start` (§5a)
+- [x] `kinit admin` + `kinit m1test` against the restored copy, with `/etc/hosts` and KDC pinned to it (§5c)
+- [x] `ipa ca-show ipa` serial matches runbook 41 §11 (§5c)
+- [x] drill guest destroyed the same day (§5d)
+- [x] bridge and its expiry stated in `docs/overview.md` (*Not Scheduled*) and plan 01 (see **This is a
+      bridge** above)
 
 ## Execution record
 
