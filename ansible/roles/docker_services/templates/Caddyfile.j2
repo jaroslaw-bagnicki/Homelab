@@ -20,12 +20,29 @@ http://zot.{{ docker_services_public_domain }}:8080, http://zot.{{ docker_servic
     reverse_proxy zot:5000
 }
 
-# OpenCode instances — `<inst>-oc.<zone>` in either zone.
+# OpenCode instances — `<inst>-oc.<zone>` in either zone, and `<inst>.oc.internal`
+# (runbook 50). The `.oc.` form captures the instance name from `Host` because
+# `docker_services_internal_domain` is `internal`, not `oc.internal`.
 :8080 {
     route {
         @oc expression {http.request.host}.endsWith('-oc.{{ opencode_public_domain }}') || {http.request.host}.endsWith('-oc.{{ docker_services_internal_domain }}')
         handle @oc {
             reverse_proxy http://caddy-opencode:80 {
+                header_up Host {http.request.host}
+                header_up X-Forwarded-Proto https
+                transport http {
+                    dial_timeout 5s
+                    response_header_timeout 30s
+                }
+            }
+        }
+
+        # `<inst>.oc.internal` — captures the instance from `Host` (runbook 50).
+        @oc_oc header_regexp ococ Host ^([a-z0-9-]+)\.oc\.{{ docker_services_internal_domain }}(:\d+)?$
+        handle @oc_oc {
+            # No `http://` scheme: Caddy forbids placeholders in an upstream that
+            # carries one. `header_up Host` keeps the original name for the app.
+            reverse_proxy opencode-{re.ococ.1}:4096 {
                 header_up Host {http.request.host}
                 header_up X-Forwarded-Proto https
                 transport http {

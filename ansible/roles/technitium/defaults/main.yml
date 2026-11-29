@@ -35,6 +35,10 @@ technitium_records:
   # everything else under `.internal` resolves to the edge proxy.
   - { name: "netdata.internal", ip: "192.168.2.240" }
   - { name: "*.internal", ip: "192.168.2.240" }
+  # `<instance>.oc.internal` — the ADR 37 `<service>.internal` shape for the OpenCode
+  # instances (runbook 50). The DNS wildcard is fine; the certificate is not — Caddy
+  # has no DNS-01 solver here, so `edge` carries one explicit site block per instance.
+  - { name: "*.oc.internal", ip: "192.168.2.240" }
 
 # Reverse DNS for the guest block. FreeIPA clients need forward and reverse
 # records; the installer is run with --no-host-dns, so this is verified with dig.

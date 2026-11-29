@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑11
 
+- **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 50](docs/runbooks/50-opencode-oc-name-space.md)
 - **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-adopt-mistral-vibe.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(docs)** Correct ADR 44 — management planes join SSO behind a rehearsed break-glass path instead of staying permanently exempt — [ADR 44](docs/decisions/44-authentik-identity-provider.md)
