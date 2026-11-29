@@ -230,7 +230,7 @@ sudo tar -C /var/lib -czf /tmp/opencode-migration.tgz opencode
 sudo sha256sum /tmp/opencode-migration.tgz
 ```
 
-- [ ] The `sha256sum` is recorded — §6.3 compares against it
+- [x] The `sha256sum` is recorded — §6.3 compares against it
 
 No SQLite snapshot step: a stopped SQLite file is already consistent, and `integrity_check` on `lab` is the real gate.
 
@@ -245,7 +245,7 @@ ssh fleetadm@173.249.27.13 'sudo cat /tmp/opencode-migration.tgz' \
 ssh fleetadm@192.168.2.200 'sudo sha256sum /var/backups/opencode-migration.tgz'
 ```
 
-- [ ] The checksum matches §6.1 — if it does not, the stream truncated: stop
+- [x] The checksum matches §6.1 — if it does not, the stream truncated: stop
 
 The archive is streamed, never written to the controller. `tee` under `sudo` leaves it root-owned in `/var/backups`; a plain `scp` would land it in `fleetadm`'s home with the wrong ownership.
 
@@ -265,9 +265,9 @@ done
 ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 ```
 
-- [ ] Each DB reports `ok`
-- [ ] `auth.json` travelled with `data/` — no re-login needed: `sudo ls /var/lib/opencode/*/data/auth.json`
-- [ ] Health answers — **basic auth required**, a bare request is a 401 and proves nothing:
+- [x] Each DB reports `ok`
+- [x] `auth.json` travelled with `data/` — no re-login needed: `sudo ls /var/lib/opencode/*/data/auth.json`
+- [x] Health answers — **basic auth required**, a bare request is a 401 and proves nothing:
   ```sh
   PW=$(Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name opencode-homelab-server-password -AsPlainText)
   ssh fleetadm@192.168.2.200 "sudo docker exec caddy-opencode wget -qO- \
@@ -275,10 +275,27 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
     http://opencode-homelab:4096/global/health"
   ```
   → `{"healthy":true,…}`
-- [ ] The WebUI lists the pre-migration sessions
-- [ ] `https://homelab-oc.internal/global/health` answers instead of 502
+- [x] The WebUI lists the pre-migration sessions — 82 sessions, 9 610 messages in `homelab`
+- [x] `https://homelab-oc.internal/global/health` answers instead of 502
 
 **Why `lab` holds the archive:** it is the only host that must change in this run, so the archive cannot be orphaned mid-flight, and a failed extract re-runs locally with no second WAN transfer. `/var/backups` on `lab` is 3.2 GB against a 256 GB NVMe. It is a **rollback artefact, not copy 2 of [ADR 49](../decisions/49-backup-3-2-1-strategy.md)** — after step 8 the live tree and the archive share one NVMe, the same NAS-share gap as the FreeIPA backup ([runbook 48](48-freeipa-backup-restore.md)). Expected **12–15 min** at the measured ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab.
+
+> ✅ **Executed 2026-11-29.** All three instances live on `lab` with their session history intact — verified in the WebUI at `https://homelab-oc.internal`.
+>
+> **Measured:** 3.2 GB → **695 MB** archive. `homelab` dominates it — 853 MB `data/` (824 MB `opencode.db`) and 2.3 GB `workspace/`, of which **2.1 GB is `Homelab-opencode-test-baked-images`, a broken git worktree** (`fatal: not a git repository: /workspace/Homelab/.git/worktrees/…`) carrying no unique work. `prospera` and `test` are 548 KB and 544 KB of data; both databases were already byte-identical at 249 856 B, an untouched initialised file.
+>
+> **Archive** `bc0376bf6b51c12d2e61c929bed063c7b5c2eaa5b302f7b90f4f24a380d4e716` — matched on cloudlab and `lab`, so the stream did not truncate. Transfer ~13 min.
+>
+> **Restore:** extracted to `/var/lib/opencode`, **3.2 GB**, ownership as the role expects. `PRAGMA integrity_check` → **`ok` on all three**; `auth.json` (deepseek key) travelled with its original mtime.
+>
+> **Deployed:** `failed=0`, `changed=3`. All three containers `Up`. **82 sessions / 9 610 messages** preserved in `homelab`, and `{"healthy":true,"version":"1.19.6"}` through the full chain `edge → lab:8080 → caddy-opencode → opencode-homelab:4096`.
+>
+> **Controller blocker — the SDK pin vs Python 3.14.** `azure.azcollection` 1.19.0 imports `azure.mgmt.iothub` in its `HAS_AZURE` guard, which needs `uamqp`, whose Cython has no Python 3.14 wheels and will not compile (*CMake < 3.5* compatibility, then `-Wincompatible-pointer-types` errors throughout). Fix was a **Python 3.12 venv** with the collection's own pinned `requirements-azure.txt` plus `setuptools` (Python 3.12 dropped `distutils`, which `azure-cli-core` 2.34 imports). The default `/opt/ansible` interpreter cannot run these modules.
+>
+> **Second controller blocker — env var names.** The `azure_rm_keyvaultsecret*` **modules** read `AZURE_SECRET`, `AZURE_TENANT` and `AZURE_SUBSCRIPTION_ID`, not the `AZURE_CLIENT_SECRET`/`AZURE_TENANT_ID` pair that `Initialize-HomelabFleetSession.ps1` exports for the **lookup** plugin. Worse, `_get_env_credentials` returns `None` unless `AZURE_SUBSCRIPTION_ID` is set, so a missing subscription id surfaces as an opaque *"Failed to get credentials"*. All four variables are required for module-based Key Vault access.
+>
+> **Not reproducible from the repo yet:** the 3.12 venv and the env aliases exist only in the executing container. Both are controller-side defects worth their own change — see [ADR 52](../decisions/52-devcontainer-dependency-cadence.md) for the Python/SDK conflict, and `Initialize-HomelabFleetSession.ps1` for the variable names.
+
 
 ## 7. Public access — the edge appliance takes over (last)
 
