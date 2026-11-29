@@ -339,7 +339,8 @@ Three config changes, no template logic:
 ```caddyfile
 @oc_oc header_regexp ococ Host ^([a-z0-9-]+)\.oc\.{{ docker_services_internal_domain }}(:\d+)?$
 handle @oc_oc {
-    reverse_proxy http://opencode-{re.ococ.1}:4096 {
+    # No `http://` scheme: Caddy rejects a placeholder in an upstream that carries one.
+    reverse_proxy opencode-{re.ococ.1}:4096 {
         header_up Host {http.request.host}
         header_up X-Forwarded-Proto https
         transport http {
@@ -350,7 +351,7 @@ handle @oc_oc {
 }
 ```
 
-`header_regexp` populates `{re.<name>.<group>}` ([Caddy matcher docs](https://caddyserver.com/docs/caddyfile/matchers)), so `{re.ococ.1}` is the instance name. This bypasses `caddy-opencode` and targets `opencode-<inst>:4096` directly — no ingress template change, and the group is a container name, not a path, so path traversal is not a concern.
+`header_regexp` populates `{re.<name>.<group>}` ([Caddy matcher docs](https://caddyserver.com/docs/caddyfile/matchers)), so `{re.ococ.1}` is the instance name. This bypasses `caddy-opencode` and targets `opencode-<inst>:4096` directly — no ingress template change, and the group is a container name, not a path, so path traversal is not a concern. Verified with `caddy validate` against Caddy 2.11.9: the schemeless form adapts, and `http://opencode-{re.ococ.1}:4096` fails with *"placeholders are not allowed when an upstream address contains a scheme"*.
 
 **Run, in order** — DNS first, so names resolve before TLS is issued:
 
