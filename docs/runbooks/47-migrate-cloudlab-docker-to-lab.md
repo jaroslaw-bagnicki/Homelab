@@ -250,6 +250,8 @@ Deliberately **not** part of this step (ADR 22 decision #5; re-planned from scra
 
 ## 11. Deferred: OpenCode instance state (separate session)
 
+> **Renamed.** This was `§3b` — then `§3c` — in earlier revisions of this runbook. The migration is unchanged; it is now step 11 so it reads as a separate session rather than a step in the stateless sequence. Search for "OpenCode instance" to find it.
+
 **Not executed, and deliberately outside steps 1–10.** Everything above migrates *stateless* workloads — Portainer, Caddy, hello and Zot all rebuild from Compose plus Key Vault, so nothing in this run waits on the block below. This section is the *stateful* remainder: the OpenCode **instance** trees, and it gets its own session so the stateless cutover can land first.
 
 **What it is.** `/var/lib/opencode` on the cloudlab **host** — 3.2 GB across `data/`, `state/`, `config/`, `workspace/` for the `homelab`, `prospera` and `test` instances. This is **not** the `/var/lib/zot/opencode/` image namespace that step 5 drops; that is a registry namespace, this is the instances' own data.
