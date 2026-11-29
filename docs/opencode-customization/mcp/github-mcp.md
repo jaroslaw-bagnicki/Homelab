@@ -1,6 +1,6 @@
 # GitHub MCP Server
 
-> ⏸ Dormant per [ADR 53](../../decisions/53-retire-opencode-use-mistral-vibe.md) — historical OpenCode-specific notes.
+> 📜 Historical OpenCode-specific notes. OpenCode is co-supported again per [ADR 53](../../decisions/53-adopt-mistral-vibe.md)'s 2026-11-29 amendment; these notes are kept for reference.
 
 > Interact with GitHub from OpenCode — manage issues, PRs, releases, search code, and more.
 

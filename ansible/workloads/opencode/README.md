@@ -1,6 +1,6 @@
 # OpenCode workload
 
-> ⏸ **Dormant per [ADR 53](../../../docs/decisions/53-retire-opencode-use-mistral-vibe.md) (2026-11-21):** OpenCode is retired as the agent solution. The existing cloudlab instances keep running, but do not add new projects or instances — use Mistral Vibe instead. This recipe is kept to operate the dormant instances.
+> ♻️ **Co-supported 2026-11-29:** OpenCode is a co-supported agent — its explicit Plan/Build mode split is unavailable in Copilot or Vibe ([ADR 53](../../../docs/decisions/53-adopt-mistral-vibe.md) adopts Vibe and does not prohibit other agents). The instances run on `lab` (runbook 47 §6) and are kept, but no new instances or projects until [idea 22](../../../docs/ideas/22-validate-opencode-2.md) settles whether the boundary survives OpenCode 2.0.
 
 ## Purpose
 
@@ -16,7 +16,7 @@ Each OpenCode instance is:
 - Authenticated via HTTP basic auth (`OPENCODE_SERVER_USERNAME` / `OPENCODE_SERVER_PASSWORD`); password is fetched from Azure Key Vault `homelab-bysxdb-kv` at playbook runtime. No credential written to the host filesystem.
 - Reachable publicly via `<instance>-oc.<domain>` through the dedicated `caddy-opencode` ingress.
 - Sandbox-isolated: no host Docker socket mounted, no host filesystem mounts beyond the workspace directory, container working directory is `/workspace`.
-- Persistent: per-instance data lives under `/var/lib/opencode/instances/<name>/{data,state,config,workspace}/` on the host, bind-mounted into the container at `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.config/opencode`, and `/workspace`.
+- Persistent: per-instance data lives under `/var/lib/opencode/<name>/{data,state,config,workspace}/` on the host, bind-mounted into the container at `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.config/opencode`, and `/workspace`.
 - Idempotent: re-running the playbook reports `changed=0` when no template / image / KV change exists.
 
 ## Services
@@ -35,8 +35,8 @@ All OpenCode containers attach only to `opencode_net`.
 ├── Caddyfile
 └── docker-compose.yml
 
-/var/lib/opencode/instances/            # data tree root (role default: opencode_instances_dir)
-└── <name>/                             # per instance
+/var/lib/opencode/                      # data tree root (role default: opencode_instances_dir)
+└── <name>/                             # per instance — no `instances/` level
     ├── data/                           # bind-mounted → /root/.local/share/opencode
     ├── state/                          # bind-mounted → /root/.local/state/opencode
     ├── config/                         # bind-mounted → /root/.config/opencode
@@ -98,4 +98,5 @@ Both roles idempotently declare `opencode_net`. Whichever role runs first create
 ## Operational runbook
 
 For deployment steps, secret provisioning, and the verification checklist, see [`docs/runbooks/17-deploy-opencode-on-lab.md`](../../../docs/runbooks/17-deploy-opencode-on-lab.md).
+
 

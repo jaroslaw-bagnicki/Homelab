@@ -1,6 +1,6 @@
 # Provision a New OpenCode Instance
 
-> ⏸ **Dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) (2026-11-21):** OpenCode is retired — this procedure is kept for the existing migrated instances only; do not provision new ones. Use Mistral Vibe (runbook 13) instead.
+> ♻️ **Co-supported 2026-11-29** (dormant between 2026-11-21 and the reinstatement) — OpenCode is a co-supported agent per [ADR 53](../decisions/53-adopt-mistral-vibe.md)'s amendment. This procedure provisions instances on **`lab`**; it is kept for the three existing ones and no new instance is provisioned until [idea 22](../ideas/22-validate-opencode-2.md) settles the OpenCode 2.0 boundary.
 
 > Runbook for adding a new per-project OpenCode server instance on `lab` (migrated from cloudlab — [runbook 47](47-migrate-cloudlab-docker-to-lab.md)) — extends the initial deployment from [runbook 17](17-deploy-opencode-on-lab.md).
 

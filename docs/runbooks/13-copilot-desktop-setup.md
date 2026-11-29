@@ -64,7 +64,7 @@ Reference research #19. Capture open questions surfaced in grill session.
 ### Alternative: dev container / Mistral Vibe extension
 
 OpenCode is no longer installed in the dev container — it is retired repo-wide
-([ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md)). For agentic workflows that run
+([ADR 53](../decisions/53-adopt-mistral-vibe.md)). For agentic workflows that run
 inside the dev container, use the **Mistral Vibe** VS Code extension
 (`mistralai.mistral-vibe-code`, preinstalled via `devcontainer.json`), which bundles the
 agent — no separate CLI install needed. The Windows user env var does not propagate into
@@ -74,7 +74,7 @@ across rebuilds — `~/.vibe` is a named volume, see runbook 12). If a DeepSeek 
 stale/revoked, `401 Unauthorized` from DeepSeek means re-entering the new `sk-...` key
 from <https://platform.deepseek.com/> in the Vibe panel's provider settings.
 
-Mistral Vibe is not only the extension — per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md)
+Mistral Vibe is not only the extension — per [ADR 53](../decisions/53-adopt-mistral-vibe.md)
 the same agent is available as **Vibe Code web** (https://chat.mistral.ai/code — a
 Mistral-hosted cloud sandbox against a GitHub repo, sessions live in the cloud),
 the **Vibe Desktop** app, and the open-source **CLI** (`uv tool install mistral-vibe` or
@@ -89,7 +89,7 @@ Mistral also ships **Vibe Desktop** for macOS and Windows — download from
 <https://mistral.ai/products/vibe>. It runs cloud sessions (same engine as Vibe Code
 web) plus local, CLI-powered sessions against a local checkout. Inside this repo the
 devcontainer extension (above) is the in-container surface; the Desktop app is the
-outside-repo one — per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) both
+outside-repo one — per [ADR 53](../decisions/53-adopt-mistral-vibe.md) both
 are supported Mistral Vibe surfaces.
 
 To probe a key directly from the container:

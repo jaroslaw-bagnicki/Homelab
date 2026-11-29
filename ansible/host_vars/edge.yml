@@ -18,13 +18,16 @@ security_ufw_allow_udp_from: "192.168.2.0/24"
 security_ufw_allow_udp_ports:
   - 53
 
-# Public zone on the edge Caddy (ADR 24 (2026-11-14 amendment)) — the cloudflared tunnel on this box
-# proxies these hostnames to the lab origin Caddy, which routes by Host inside
-# the Docker network. Plain HTTP on loopback :80; TLS terminates at the CF edge.
+# Public zone on the edge Caddy (ADR 24 (2026-11-29 amendment)) — **hello only**.
+# The cloudflared tunnel on this box routes exactly these hostnames to the lab origin
+# Caddy on :8080, which routes by Host inside the Docker network. Plain HTTP on
+# loopback :80; TLS terminates at the CF edge.
+#
+# Deliberately NO wildcard: a wildcard publishes any future service by accident.
+# Portainer, the OpenCode instances and Zot are LAN-only and reach a remote client
+# through the WireGuard VPN, not a public hostname (ADR 24 amendment, 2026-11-29).
 caddy_public_sites:
-  - name: cloud5.ovh
-    upstream: "http://192.168.2.200:8080"
-  - name: "*.cloud5.ovh"
+  - name: hello.cloud5.ovh
     upstream: "http://192.168.2.200:8080"
 
 # The lab Docker stack's names inside `.internal` (ADR 37). This proxy terminates TLS
