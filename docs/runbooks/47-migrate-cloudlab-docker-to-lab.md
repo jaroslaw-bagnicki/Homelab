@@ -357,7 +357,14 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
   ```
   → `bc0376bf6b51c12d2e61c929bed063c7b5c2eaa5b302f7b90f4f24a380d4e716`
 
-- [x] **Delete cloudlab's tunnel in Zero Trust** — with the VPS going away the connector is dead weight, and a leaked connector would keep retrying. Its `cloudflared` service stopped with the `docker` project.
+- [ ] **Delete cloudlab's tunnel in Zero Trust** — **NOT DONE.** Its connector stopped with the `docker` project, so `cloud5.ovh` returns 530, but the tunnel record, the `*.cfargotunnel.com` CNAMEs and a **Cloudflare Access** application on `portainer.cloud5.ovh` are all still live (`portainer.cloud5.ovh` → 302 to `icy-rice-12e2.cloudflareaccess.com`). The disclosed `TUNNEL_TOKEN` in `/opt/docker/.env` is only **revoked** when this tunnel is deleted — see §8.1, which is where the token rotation now lives.
+
+- [ ] **Shred the credentials left on cloudlab** — it is being decommissioned and its disk may persist on the vendor's side:
+  ```sh
+  ssh fleetadm@173.249.27.13 'sudo shred -u /opt/docker/.env /opt/docker/certs/origin.key /etc/zot/htpasswd'
+  ssh fleetadm@173.249.27.13 'sudo test -e /opt/docker/.env && echo LEAK || echo clean'   # expect: clean
+  ```
+  `/opt/docker/.env` held the plaintext `TUNNEL_TOKEN`; `origin.key` is a Cloudflare Origin CA key valid to **2041**.
 
 - [ ] **Cancel the Contabo subscription.** This is the point of no return and it is outside Ansible — it happens in the Contabo control panel, and it invalidates every rollback in this runbook. **Not done — the VPS is still billable.**
 
@@ -387,15 +394,38 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 
 ## 8. Public access — the edge appliance takes over (only if public names are wanted)
 
-> **This section is now conditional.** It applies only if the public hostnames must survive — otherwise §7 has already taken them offline deliberately and this is dead documentation kept for the day a public plane is wanted again.
+> **This section is conditional, and it is now the *only* way back to a public plane.** §7 ran on 2026-11-29 and took `cloud5.ovh` offline deliberately: cloudlab's connector was the only one serving it, and the `edge` tunnel had never been created. The names are down (HTTP **530**), the DNS still points at a dead `*.cfargotunnel.com`, and a **Cloudflare Access** application for `portainer.cloud5.ovh` is still live and serving a login page for a backend that no longer exists.
 >
-> **It must run before §7**, because it needs cloudlab's connector alive while the DNS flips, and it needs the `edge` tunnel to exist first.
+> So this is not "run before §7" any more — §7 has happened. This section is how you rebuild a public plane on `edge` from scratch, and it starts by **rotating the tunnel token** rather than reusing the disclosed one.
+>
+> **What "restore" now costs:** create a fresh tunnel and token (§8.1), bring `cloudflared` up on `edge` (§8.2), repoint the CNAMEs at the *new* UUID — they currently name the old, dead one (§8.3), and clean the stale Access application out of Zero Trust. Nothing here can be undone by reverting a commit; it is dashboard state.
 
-### 8.1 Prepare the edge box
+### 8.1 Prepare the edge box — and rotate the tunnel token
 
 No eMMC snapshot before this step: runbook 24 already produces a restorable image, and the change here is additive (a package, a config dir and a new Caddy listener) with a clean reverse — stop `cloudflared`, drop its unit and restore `/etc/caddy/Caddyfile` from the copy taken in §4.
 
-- [ ] The `edge` tunnel exists in the Zero Trust dashboard, its public hostnames are set on **it** (`cloud5.ovh`, `*.cloud5.ovh` → `http://127.0.0.1:80`), and its token is in AKV as `cloudflared-tunnel-token-edge` — **verified absent 2026-11-29**
+> 🔑 **Rotate the token; do not reuse one.** The cloudlab tunnel's token sat in plaintext at `/opt/docker/.env` (`TUNNEL_TOKEN=`) on a host that was decommissioned and whose disk may persist on the vendor's side. Any token that ever lived there must be treated as disclosed. Creating a **new tunnel** (rather than reusing the old UUID) generates a **new token**, which is the rotation — the old one becomes inert, and deleting the old tunnel revokes it outright.
+>
+> This is also why §8's tunnel is a separate tunnel rather than the cloudlab UUID re-pointed: a shared tunnel shares one credential and one service target, so the two connectors would fight over the same routing.
+
+1. **Create the `edge` tunnel** — Zero Trust → Networks → Tunnels → **Create a tunnel** → Cloudflared → name it `edge`. Keep the UUID for §8.3, and **do not** copy the token into a file on any host.
+2. **Set its public hostnames** on the new tunnel: `cloud5.ovh` and `*.cloud5.ovh` → **Public hostname** → Service `http://127.0.0.1:80` (plain HTTP on loopback — TLS terminates at the Cloudflare edge, [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)).
+3. **Store the token in Key Vault** under the name the role already reads:
+   ```powershell
+   Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name cloudflared-tunnel-token-edge `
+     -SecretValue (ConvertTo-SecureString -AsPlainText '<token from the dashboard>' -Force)
+   ```
+   The `cloudflared` role fetches it at run time — it is never written to `edge` as a file, which is the failure mode that leaked the old one.
+4. **Revoke the old credential** — delete the **cloudlab** tunnel in Zero Trust once this one is proven (§8.2), and delete the `cloud5.ovh` / `*.cloud5.ovh` CNAMEs' old target. The old token stops working the moment its tunnel is deleted.
+5. **Purge the leaked copies** while cloudlab still exists — the `.env` token and the Origin CA key:
+   ```sh
+   ssh fleetadm@173.249.27.13 'sudo shred -u /opt/docker/.env /opt/docker/certs/origin.key /etc/zot/htpasswd'
+   ```
+
+- [ ] A **new** tunnel exists in Zero Trust with its own UUID and its own token — not the cloudlab one or its UUID
+- [ ] The token is in AKV as `cloudflared-tunnel-token-edge` and exists **nowhere** on disk, on any host
+- [ ] The cloudlab tunnel is deleted in Zero Trust (revokes the disclosed token)
+- [ ] The leaked files are shredded on cloudlab — `sudo test -e /opt/docker/.env && echo LEAK || echo clean`
 
 ### 8.2 Bring the new tunnel up and prove it before any DNS change
 
@@ -429,7 +459,8 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 
 ## 9. Post-migration state
 
-- Workload rows in `docs/overview.md` show `lab` (the stack), and `edge` only for the LAN zones — the public plane is either gone with the VPS (§7 taken as read) or moved to `edge` (§8).
+- Workload rows in `docs/overview.md` show `lab` (the stack), and `edge` only for the LAN zones. The public plane is **offline**: §7 stopped the only connector and the `edge` tunnel was never provisioned, so §8 is a rebuild-from-scratch path, not a cutover.
+- **Tunnel credentials are one-shot.** The cloudlab token was disclosed (plaintext in `/opt/docker/.env` on a decommissioned host), so §8 **creates a new tunnel** rather than reusing the UUID — a new tunnel means a new token, and deleting the old one revokes the disclosed credential. No tunnel token is ever written to a host filesystem; the `cloudflared` role reads it from Key Vault.
 - Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
 - Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` when the tunnel exists — both flow to VictoriaLogs.
 - OpenCode is reachable on `<instance>-oc.internal`; the name space is unchanged by this migration.
