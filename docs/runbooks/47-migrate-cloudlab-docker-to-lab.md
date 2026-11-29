@@ -3,14 +3,16 @@
 > The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)). **The work is split in two, and only the first half is executed here:**
 >
 > - **Stateless migration — steps 1–5, executed.** `docker_services` (Portainer, origin Caddy, hello) and Zot are redeployed on `lab` from their Compose files and the same AKV secrets. Neither carries data worth moving: Portainer's volume is configuration the role recreates from scratch (step 2), and Zot's storage is pull-through caches that regenerate on demand with identical digests (step 5).
-> - **Stateful migration — step 6, deferred to a separate session.** The OpenCode *instance* trees under `/var/lib/opencode` (3.2 GB of session history) are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) and are **not** on this run's critical path. Nothing in steps 1–7 depends on them, and they do not gate the public cutover.
+> - **Stateful migration — step 6, deferred to a separate session.** The OpenCode *instance* trees under `/var/lib/opencode` (3.2 GB of session history) are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) and are **not** on this run's critical path. Nothing in steps 1–5 or 7–9 depends on them, and they do not gate the public cutover.
+>
+> **The steps run in order; Rollback does not.** Rollback is an unnumbered section at the end: the run either completes or is undone, so there is no point at which you "do" it. Use it only if a check fails.
 >
 > **Two ordering rules govern the run:**
 >
 > 1. **Portainer is the pilot.** It is the smallest workload on the host and the only one with no state worth carrying — its volume holds one BoltDB file of configuration and an empty `compose/` directory — so it is redeployed from scratch rather than cloned. That makes it a pure test of the deploy path: the base roles, `docker_host`, and a single-service `docker_services` subset on a host that has never run a workload. Nothing else starts on `lab` until step 2's checks pass.
-> 2. **Public access comes last.** `lab` runs the whole stack on the LAN first (steps 2–5), and only then does the edge appliance take over the public plane (step 6). Until then `cloud5.ovh` keeps answering from cloudlab, so every intermediate state is a working state rather than an outage.
+> 2. **Public access comes last.** `lab` runs the whole stack on the LAN first (steps 2–6), and only then does the edge appliance take over the public plane (step 7). Until then `cloud5.ovh` keeps answering from cloudlab, so every intermediate state is a working state rather than an outage.
 >
-> **What happens to cloudlab, and when:** nothing on it is stopped before step 6 and nothing is deleted before step 8. It keeps serving the public hostnames until step 6, and its data stays the rollback source right through the cutover. The only intended public gap is the few seconds of the dashboard edit in step 6.
+> **What happens to cloudlab, and when:** nothing on it is stopped before step 6 and nothing is deleted before step 8. It keeps serving the public hostnames until step 7, and its data stays the rollback source right through the cutover. The only intended public gap is the few seconds of the dashboard edit in step 7.
 
 
 The IaC side is already repointed in the repo:
@@ -57,6 +59,8 @@ python3 -c 'import docker; print(docker.__version__)'   # the SDK community.dock
 
 - [ ] `python3 -c 'import docker'` prints a version. `docker_host` installs `python3-docker` — the SDK `community.docker.docker_network` needs — so this only fails before the base role has run; it precedes `docker_services` in the same playbook.
 
+
+> **Executed 2026-11-29** — du -sh on cloudlab: /var/lib/opencode **3.2 GB**, /var/lib/zot **5.0 GB** (3.3 GB of which is the trivy cache and 1.6 GB the oc-* namespace — see step 5, nothing needs moving). On lab: python3-docker **5.0.3**, installed by docker_host on the first run.
 ## 2. Pilot — deploy Portainer fresh on lab
 
 The point of the pilot is the **deploy** path, not a copy path: prove the base roles, `docker_host`, and a single-service `docker_services` run against a host that has never carried a workload.
@@ -93,6 +97,10 @@ ssh fleetadm@192.168.2.200 'curl -s -o /dev/null -w "%{http_code}\n" http://127.
 
 > **Console choice is not settled here.** Portainer's OAuth/OIDC and LDAP are Business Edition features, so whether this console can ever reach the SSO-everywhere goal is a licence-or-replace decision tracked in [idea 21](../ideas/21-arcane-as-portainer-replacement.md). It does not block this run: Portainer is deployed as-is, and swapping it later costs one `docker_services` template change.
 
+
+> **Executed 2026-11-28** by the AI agent (branch eat/migrate-cloudlab-docker-to-lab). First run: Init Portainer admin user **changed** (200), Portainer **2.45.4**, InstanceID d037fd3-6827-4840-bc22-f569e07883a7 — a fresh database, not an adopted one. Re-run: **changed=0**, that task **ok** (409). UI GET / on 127.0.0.1:9000 → **200**; container Up, published 127.0.0.1:9000->9000/tcp only.
+>
+> Two fixes came out of the pilot: playbook-docker.yml (targeted entrypoint — zure_arc in the node playbook made changed=0 unreachable) and changed_when on the compose tasks (pull: always reported a pull as a change on every run).
 ## 3. Origin Caddy and hello
 
 ```bash
@@ -109,6 +117,10 @@ ansible-playbook ansible/playbooks/playbook-docker.yml
   - The positive case has to be tested **on `edge`**, not on the controller: `ssh fleetadm@192.168.2.240 'curl -s -H "Host: cloud5.ovh" http://192.168.2.200:8080'` → `lab — …`. The dev container sits on `192.168.2.228` and the allow rule admits only `.240`, so a refusal there is correct behaviour, not a failure.
 - [x] `sudo netfilter-persistent save` ran, so the rules survive a reboot: `sudo cat /etc/iptables/rules.v4 | grep -A2 DOCKER-USER`
 
+
+> **Executed 2026-11-28** — playbook-docker.yml with no -e: ok=18 changed=9 failed=0. portainer, caddy and hello all Up; origin Caddy on 192.168.2.200:8080 answers lab — cloud5.ovh.
+>
+> DOCKER-USER verified from **both** sides: controller 192.168.2.228 → refused ( 00), dge 192.168.2.240 → lab — cloud5.ovh. Both rules persisted to /etc/iptables/rules.v4, so they survive a reboot. https://cloud5.ovh still served by **cloudlab**.
 ## 4. Give the stack its LAN names
 
 The names live on `edge`, but only its Caddy role — the caddy-only playbook stops short of `cloudflared`, so no public traffic can move until §4. Note that this run also introduces the Caddyfile's `http://cloud5.ovh` public-zone blocks on `edge`: a listener appears on `edge:80`, but nothing routes to it because `cloudflared` is not installed yet, and `cloud5.ovh` still answers from cloudlab.
@@ -133,6 +145,14 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml     # edge: caddy role onl
 - [x] `curl -s https://homelab-oc.internal/global/health` → `{"healthy":true,…}`
 - [x] `https://cloud5.ovh` still answers from **cloudlab** — the public plane has not moved (step 7)
 
+
+> **Executed 2026-11-28** — Caddyfile backed up to /home/fleetadm/Caddyfile.pre-47 first (2169 B, 5 sites — the step 7.1 rollback artefact), then playbook-caddy.yml: ok=17 changed=2.
+>
+> https://portainer.internal → **HTTP/2 200**, leaf issued by Homelab Intermediate CA — the browser access path, so the step 2 tunnel workaround is no longer needed. https://hello.internal → **200**, leaf SAN: hello.internal.
+>
+> zot.internal and the *-oc.internal names → **502** at this point; their containers arrive in step 5 and step 6. The names, TLS and routing were already proven — only the upstreams were missing.
+>
+> dge:80 now listens (the public-zone blocks in the template), but cloudflared is **inactive**, so nothing routes to it and https://cloud5.ovh still answers from cloudlab.
 ## 5. Zot — rebuilt empty, nothing transferred
 
 > ✅ **Executed 2026-11-28** — see the Execution record. Nothing was transferred.
@@ -174,6 +194,14 @@ The role creates `/var/lib/zot` and `/etc/zot`, templates `config.json` with the
 
 At this point every **active** service runs on `lab` and is reachable from the LAN. **The public plane has not moved yet** — `cloud5.ovh` still answers from cloudlab, and nothing on `lab` is exposed beyond `192.168.2.240`.
 
+
+> **Executed 2026-11-28** — deployed empty, **0 bytes transferred**: ok=12 changed=7. zot Up, 127.0.0.1:5000->5000/tcp; /v2/ → **401**; storage starts with only its own scaffolding (cache.db, meta.db, _sessions, _trivy). Second run **changed=0**.
+>
+> Pull-through proven: docker pull 127.0.0.1:5000/dockerhub/library/alpine:3.24 succeeded (digest sha256:f59abe65…) and /var/lib/zot/dockerhub grew to **30 MB**, matching cloudlab's — so onDemand + preserveDigest behave as configured. https://zot.internal/v2/ → **401** from dge, previously **502**.
+>
+> Registered in Portainer as zot-lab → **zot:5000** with the AKV credential. zot:5000 is the container-visible address: https://zot.internal fails from inside homelab_net because the container does not trust the fleet CA (see [runbook 20](20-deploy-zot.md) step 3).
+>
+> _trivy (3.3 GB) and the opencode/ namespace (1.6 GB on disk — not the 11.5 GB docker images reports, which double-counts shared layers) were both **deliberately not migrated**: the caches regenerate, ADR 21 is dormant.
 ## 6. OpenCode instance state (deferred, separate session)
 
 **Not executed, and deliberately between the stateless steps and the public cutover.** Everything above migrates *stateless* workloads — Portainer, Caddy, hello and Zot all rebuild from Compose plus Key Vault, so nothing in this run waits on the block below. This section is the *stateful* remainder: the OpenCode **instance** trees, and it gets its own session so the stateless cutover can land first.
@@ -286,63 +314,23 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 - [ ] Once the public hostnames have answered from `edge` for a day and nothing needed flipping back: delete cloudlab's tunnel in Zero Trust and stop its `cloudflared` service — the old tunnel is dead weight and its leaked connector would keep trying
 - [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on. The `cloudlab-vps-key-priv` secret and its `scripts/Import-HomelabCloudlabKey.ps1` loader retire **with that decommission**, not here: until the VPS is gone, the fleet key is what opens it (§Prerequisites) and the loader is only dead weight, not a security gap.
 
-## 9. Rollback
-
-- **Pilot (step 2):** `sudo docker compose down` in `/opt/docker` on `lab` and remove the `portainer_data` volume — nothing left cloudlab in this step, so there is nothing to undo there.
-- **Stack (steps 3–5):** `sudo docker compose down` in `/opt/docker` on `lab`.
-- **Public plane (step 7):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running until step 8, so this is a DNS edit, not a rebuild. Only after step 8's tunnel deletion does rollback need the old tunnel recreated.
-- **IaC:** revert the merge of this branch.
-
-## 10. Post-migration state
+## 9. Post-migration state
 
 - Workload rows in `docs/overview.md` show `lab` (stack) and `edge` (tunnel + public Caddy zone); the lab origin hop is ADR 34's temporary exception (edge→lab :8080, edge-IP-only DOCKER-USER rule).
 - Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca, the public zone on loopback), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
 - Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` — both flow to VictoriaLogs.
 
-## 11. Postponed: lab Docker → k3s
-
-Deliberately **not** part of this step (ADR 22 decision #5; re-planned from scratch in #199):
-
-- swap `docker_host` → `k3s_host` in `playbook-lab.yml` (k3s ships its own containerd — Docker is replaced, not coexisted);
-- install `chrony` on `lab` (the `common` role auto-detects it via `service_facts` — #199 note, runbook 28 §4);
-- repoint Fluent Bit from Docker json-file logs to containerd/`/var/log/pods`;
-- move the public plane into the cluster ingress (removes the ADR 34 edge→lab exception) and re-point the edge `caddy_public_sites` upstreams;
-- open the k3s ports (6443 etc.) in the `security` role UFW rules;
-- migrate each workload's Compose → manifests, then decommission Docker on `lab`.
-
 ---
 
-## Execution record
+## Rollback
 
-_Not yet executed._ Fill in as each section runs — the `docs/overview.md` "What's Next" row is the board view of the same record:
+Not a step — an escape hatch, used only if a check fails. Kept out of the numbering because the run either completes or is undone; there is no point at which you "do" rollback.
 
-- step 1 preflight: `du -sh` of `/var/lib/opencode` and `/var/lib/zot`, `python3 -c 'import docker'` on lab
-- step 2 pilot — **executed 2026-11-28** by the AI agent (branch `feat/migrate-cloudlab-docker-to-lab`):
-  - first run: `Init Portainer admin user` **changed** (200), Portainer **2.45.4**, `InstanceID` `fd037fd3-6827-4840-bc22-f569e07883a7` — a fresh database, not an adopted one
-  - re-run: **`changed=0`**, that task **ok** (409) — idempotent
-  - UI `GET /` on `127.0.0.1:9000` → **200**; container `Up`, published `127.0.0.1:9000->9000/tcp` only
-  - two fixes came out of the pilot: `playbook-docker.yml` (targeted entrypoint — `azure_arc` in the node playbook made `changed=0` unreachable) and `changed_when` on the compose tasks (`pull: always` reported a pull as a change every run)
-- step 3 stack — **executed 2026-11-28**: `playbook-docker.yml` with no `-e`, `ok=18 changed=9 failed=0`
-  - `portainer`, `caddy` and `hello` all `Up`; origin Caddy on `192.168.2.200:8080` answers `lab — cloud5.ovh`
-  - DOCKER-USER enforces the edge-only rule, verified from **both** sides: controller `192.168.2.228` → refused (`000`), `edge` `192.168.2.240` → `lab — cloud5.ovh`
-  - both rules persisted to `/etc/iptables/rules.v4`, so they survive a reboot
-  - `https://cloud5.ovh` still served by **cloudlab** — the public plane has not moved (step 7)
-- step 4 LAN names — **executed 2026-11-28**: Caddyfile backed up to `/home/fleetadm/Caddyfile.pre-47` first (2169 B, 5 sites — the step 6.1 rollback artefact), then `playbook-caddy.yml`, `ok=17 changed=2`
-  - `https://portainer.internal` → **HTTP/2 200**, leaf issued by `Homelab Intermediate CA` — the browser access path, so the step 2 tunnel workaround is no longer needed
-  - `https://hello.internal` → **200**, leaf `SAN: hello.internal`
-  - `zot.internal` and the `*-oc.internal` names → **502** at this point; their containers arrive in step 5 and step 6. The names, TLS and routing are already proven — only the upstreams were missing
-  - `edge:80` now listens (the public-zone blocks in the template), but `cloudflared` is **inactive**, so nothing routes to it and `https://cloud5.ovh` still answers from cloudlab
-- step 5 Zot — **executed 2026-11-28**: deployed empty, **0 bytes transferred** (`ok=12 changed=7`)
-  - `zot` `Up`, `127.0.0.1:5000->5000/tcp`; `/v2/` → **401**; storage starts with only its own scaffolding (`cache.db`, `meta.db`, `_sessions`, `_trivy`)
-  - pull-through proven: `docker pull 127.0.0.1:5000/dockerhub/library/alpine:3.24` succeeded (digest `sha256:f59abe65…`), and `/var/lib/zot/dockerhub` went to **30 MB** — matching cloudlab's, so `onDemand` + `preserveDigest` behave as configured
-  - `https://zot.internal/v2/` → **401** from `edge`, previously **502** — the route now has a live upstream
-  - second run **`changed=0`**
-  - `_trivy` (3.3 GB) and the `opencode/` image namespace (1.6 GB on disk, not the 11.5 GB `docker images` reports) were both **deliberately not migrated**; the caches regenerate and ADR 21 is dormant
-  - registered in Portainer as `zot-lab` → `zot:5000` with AKV credentials; `zot:5000` is the container-visible address because `https://zot.internal` fails from inside `homelab_net` (the container does not trust the fleet CA)
-- step 7 public: **new tunnel UUID**, `edge-check.cloud5.ovh` 200 before the flip, CNAMEs repointed, public URLs verified, old tunnel deleted in step 7
-- step 8 teardown: `docker compose down` on cloudlab, old tunnel deleted, `cloudlab-vps-key-priv` retired
-- step 6 OpenCode state — **deferred to a separate session** (operator decision, 2026-11-28); must complete before step 8
-- dates and the executor's name per section
+- **Pilot (step 2):** `sudo docker compose down` in `/opt/docker` on `lab` and remove the `portainer_data` volume — nothing left cloudlab in this step, so there is nothing to undo there.
+- **Stack (steps 3–5):** `sudo docker compose down` in `/opt/docker` on `lab`. Zot and the caches rebuild from step 5; Portainer's volume is the only thing worth removing explicitly.
+- **OpenCode (step 6):** the copy is read-only on cloudlab — `sudo docker start` the three instances and they resume as before. On `lab`, `docker compose down` in `/etc/opencode/ingress` plus the instance containers.
+- **Public plane (step 7):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running until step 8, so this is a DNS edit, not a rebuild. Only after step 8's tunnel deletion does rollback need the old tunnel recreated.
+- **IaC:** revert the merge of this branch.
 
 ## Related
 
