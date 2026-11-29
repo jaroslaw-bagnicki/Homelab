@@ -299,119 +299,80 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 
 ## 7. Teardown on cloudlab, and cancel the VPS
 
-**Steps 1–6 are signed off before this section starts** — the active stack runs on `lab` and its LAN names answer through `edge`. Nothing here depends on the public plane moving.
+Steps 1–6 signed off. **This takes `cloud5.ovh` offline** — cloudlab's connector is the only one serving it — so
+do §8 first if the public name must survive. Rollback ends with the Contabo cancellation.
 
-> ⚠️ **This section takes `cloud5.ovh` offline, permanently.** The public hostnames are still served **by cloudlab** — verified 2026-11-29, the response body reads `cloudlab — cloud5.ovh`. The `edge` tunnel does not exist yet (no `cloudflared-tunnel-token-edge` in AKV, `cloudflared` inactive on `edge`). So the moment the stack below comes down, the public names have no replacement.
->
-> **Accept that, or do §8 first.** Two valid readings of "the lab is LAN-only now":
->
-> | If you want… | Do |
-> |---|---|
-> | **LAN-only, and the public names are no longer wanted** — the VPS is being cancelled, so there is nothing to cut over *to* | this section, top to bottom. The names go dark and step 8 becomes a historical note |
-> | **Public access preserved on `edge`** | §8 **before** this section — it needs the tunnel to exist, and it needs cloudlab's connector alive while the DNS flips |
->
-> The rollback in this section is time-boxed by the Contabo cancellation: once the subscription ends there is no host to go back to.
+- [x] **`lab` stands alone** — `ssh fleetadm@192.168.2.200 'sudo docker ps'` → all eight containers up. Nothing on
+  `lab` may depend on cloudlab before you start.
 
-- [x] **Confirm `lab` survives on its own** — with cloudlab's stack down, nothing on `lab` should depend on it:
-  ```sh
-  ssh fleetadm@192.168.2.200 'sudo docker ps --format "{{.Names}} {{.Status}}"; systemctl is-active docker'
-  ```
-  All eight containers up (`portainer`, `caddy`, `hello`, `zot`, `caddy-opencode`, `opencode-homelab`, `opencode-prospera`, `opencode-test`). The three OpenCode instances are the ones that were stopped on cloudlab during §6.1 — they must be running here.
+- [x] **Three compose projects, not one.** `docker compose ls -a` finds `docker`, `ingress`, `zot`; `down` in
+  `/opt/docker` alone leaves two running. Run `down --volumes` in all three — it must be `--volumes`, because
+  `portainer_data` survives a plain `down`.
 
-- [x] **Stop the stack and drop its named volumes** on cloudlab. **There are three compose projects, not one** — enumerate them first, because `down` in `/opt/docker` alone leaves the other two running:
-  ```sh
-  ssh fleetadm@173.249.27.13 'sudo docker compose ls -a'
-  # docker   /opt/docker/docker-compose.yml
-  # ingress  /etc/opencode/ingress/docker-compose.yml
-  # zot      /etc/zot/docker-compose.yml
-  ```
-  ```sh
-  ssh fleetadm@173.249.27.13 'cd /opt/docker && sudo docker compose down --volumes
-                              cd /etc/opencode/ingress && sudo docker compose down --volumes
-                              cd /etc/zot && sudo docker compose down --volumes'
-  ```
-  `--volumes` is required: `down` alone leaves the named `portainer_data` volume behind. Then confirm nothing survived — `docker ps -a` and `docker volume ls` show no stack leftovers.
-
-- [x] **Remove containers Compose never created.** The three OpenCode instances are `docker_container` objects, not Compose services — no `down` in any project removes them:
+- [x] **Remove what Compose never created** — the three OpenCode instances are `docker_container` objects,
+  invisible to every `down`:
   ```sh
   ssh fleetadm@173.249.27.13 'sudo docker rm -f opencode-homelab opencode-prospera opencode-test
                               sudo docker network rm homelab_net opencode_net'
   ```
 
-- [x] **Prune the images and build cache** — `compose down` leaves both, and they dominate the disk:
+- [x] **Prune images and build cache** — `compose down` leaves both, and they dominate the disk:
   ```sh
   ssh fleetadm@173.249.27.13 'sudo docker image prune -a -f; sudo docker builder prune -a -f'
   ```
-  Here this reclaimed **9.49 GB** of images (39 of them, including every `oc-*` build §5 believed it had dropped — §5 removed the Zot *namespace*, not the local images) and **17.47 GB** of build cache.
+  Reclaimed **9.49 GB** of images (39, including every `oc-*` build §5 believed it had dropped — §5 removed the Zot
+  *namespace*, not the local images) and **17.47 GB** of cache.
 
-- [x] **Remove the OpenCode host tree by hand — `--volumes` does not touch it.** `/var/lib/opencode` is a bind mount, not a named volume, so it is still there after the steps above. Only delete it once §6 is signed off and the archive on `lab` is verified:
+- [x] **Delete the host trees — `--volumes` never touches them.** They are bind mounts, so they survive every step
+  above:
   ```sh
   ssh fleetadm@173.249.27.13 'sudo rm -rf /var/lib/opencode /var/lib/zot /tmp/opencode-migration.tgz
-                              sudo test -d /var/lib/opencode && echo "STILL THERE" || echo "gone"'   # expect: gone
+                              sudo test -d /var/lib/opencode && echo "STILL THERE" || echo "gone"'
   ```
-  Leaving it would be the worst of both worlds — the runbook says the state moved, while a full 3.2 GB copy lingers on a VPS that is about to disappear. `/var/lib/zot` (5.0 GB) is the registry's own tree and goes with it.
 
-- [x] **Archive on `lab` is the only remaining copy.** Before cancelling anything, confirm it exists and is intact — it is now copy 2 of nothing, so treat it as the sole rollback for §6:
+- [x] **The `lab` archive is now the only copy** — verify before cancelling anything:
   ```sh
-  ssh fleetadm@192.168.2.200 'sudo ls -lh /var/backups/opencode-migration.tgz && sudo sha256sum /var/backups/opencode-migration.tgz'
+  ssh fleetadm@192.168.2.200 'sudo sha256sum /var/backups/opencode-migration.tgz'
   ```
   → `bc0376bf6b51c12d2e61c929bed063c7b5c2eaa5b302f7b90f4f24a380d4e716`
 
-- [ ] **Delete cloudlab's tunnel in Zero Trust** — **NOT DONE.** Its connector stopped with the `docker` project, so `cloud5.ovh` returns 530, but the tunnel record, the `*.cfargotunnel.com` CNAMEs and a **Cloudflare Access** application on `portainer.cloud5.ovh` are all still live (`portainer.cloud5.ovh` → 302 to `icy-rice-12e2.cloudflareaccess.com`). The disclosed `TUNNEL_TOKEN` in `/opt/docker/.env` is only **revoked** when this tunnel is deleted — see §8.1, which is where the token rotation now lives.
-
-- [x] **Shred the credentials left on cloudlab** — it is being decommissioned and its disk may persist on the vendor's side:
+- [x] **Shred the credentials, then rotate them.** Shredding removes the copies; only rotation kills the values.
   ```sh
   ssh fleetadm@173.249.27.13 'sudo shred -u /opt/docker/.env /opt/docker/certs/origin.key /etc/zot/htpasswd'
-  ssh fleetadm@173.249.27.13 'sudo test -e /opt/docker/.env && echo LEAK || echo clean'   # expect: clean
   ```
-  `/opt/docker/.env` held the plaintext `TUNNEL_TOKEN`; `origin.key` is a Cloudflare Origin CA key valid to **2041**. Executed 2026-11-29 with `shred -u -z -n 3`; all three plus the orphaned `origin.pem` confirmed `gone`.
-
-- [x] **Rotate every credential that lived on cloudlab.** Shredding removes the copies; rotation kills the values. Anything the decommissioned host ever held is disclosed and must be replaced, **and each replacement verified against the running service** — a vault value nothing honours is worse than the old one.
   ```powershell
   ./scripts/New-OpencodePasswordInKV.ps1 -InstanceName prospera -Force
   ./scripts/New-OpencodePasswordInKV.ps1 -InstanceName test -Force
   ./scripts/New-HomelabZotRegistryCredential.ps1 -Force
   ```
-  Then apply and verify each:
+  Apply via the workload playbooks, then **verify against the running service** — a vault value nothing honours is
+  worse than the old one:
 
   | Secret | Apply | Verify |
   |---|---|---|
-  | Zot `zot-registry-password` | `zot-playbook.yml` → rewrites `htpasswd`, `Restart zot` | `curl -u zot-admin:<new> …:5000/v2/` → **200**; wrong cred → **401** |
-  | OpenCode `opencode-<inst>-server-password` | `opencode-playbook.yml` → `docker_container` env diff recreates | live env matches the vault value |
-  | Portainer `portainer-admin-password` | **not** via the role — `users/admin/init` returns **409** once an admin exists, so a rotated secret silently does nothing | `POST /api/auth` with the vault value → **200** |
+  | Zot | `zot-playbook.yml` → `htpasswd` + `Restart zot` | `curl -u zot-admin:<new> …:5000/v2/` → **200**, wrong → **401** |
+  | OpenCode | `opencode-playbook.yml` → env diff recreates | live env equals the vault value |
+  | Portainer | **not the role** — `users/admin/init` returns **409** against an existing database | `POST /api/auth` → **200** |
 
-  > ⚠️ **Portainer needs a manual or destructive step.** The role only calls `users/admin/init`, which is a no-op against an existing database — so rotating the AKV secret alone leaves the **live** password unchanged while the vault claims the new value. Either change it in the UI (which writes BoltDB directly and is what was done here) or recreate the volume, as §2 does: it holds one configuration database and no stacks.
+  > ⚠️ **Portainer's rotation cannot be done through the role.** `users/admin/init` is a no-op once an admin exists,
+  > so rotating the secret alone leaves the **live** password unchanged while the vault claims otherwise. Change it in
+  > the UI (writes BoltDB directly) or recreate the volume — it holds one config database and no stacks.
 
-  Verified 2026-11-29: Portainer `/api/auth` **200** with the vault value; Zot **200** new / **401** wrong / **401** unauthenticated; all three OpenCode live env values **match** their vault secrets, with `prospera` and `test` recreated at the rotation.
+- [ ] **Zero Trust cleanup — dashboard only, no API token exists for it.** Delete `cloudlab-tunnel`
+  (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account `b7208cffa068d8f825142ea9fd426558`). That deletion is what
+  **revokes** the disclosed token — the shred only removed the copy. Also delete the `cloud5.ovh` / `*.cloud5.ovh`
+  CNAMEs and the **Access application** on `portainer.cloud5.ovh`, which still serves a login page.
 
-- [x] **Cancel the Contabo subscription.** Submitted 2026-11-29 through the Contabo control panel — *Cancel VPS/VDS* on instance `vml33786858` (`173.249.27.13`), reason *Product not needed anymore*, **termination date 2026-12-16**. The VPS keeps running until then; data is permanently deleted at the end of the billing period and cannot be recovered, so ~17 days remain in which dashboard cleanup (§8.1 steps 4–5) and any last checks are still possible.
+- [x] **Cancel the Contabo subscription** — control panel, *Cancel VPS/VDS*, instance `vml33786858`. Submitted
+  2026-11-29, **termination 2026-12-16**: the host answers until then, after which its data is unrecoverable.
 
-- [ ] **Record the decommission.** `cloudlab` stays in `docs/overview.md` and `docs/hardware.md` marked 🪦 per the retirements convention — the state docs are a map with tombstones, not a diff. The `cloudlab-vps-key-priv` secret and `scripts/Import-HomelabCloudlabKey.ps1` retire with it; the `[vps]` inventory group and `ansible/host_vars/cloudlab.yml` go too, once nothing references them. **Deferred until the cancellation lands**, so the fleet key still opens the host if the cancellation needs revisiting.
+- [ ] **Record the decommission after 2026-12-16** — 🪦 in `docs/overview.md` and `docs/hardware.md`; retire the
+  `cloudlab-vps-key-priv` secret, `Import-HomelabCloudlabKey.ps1`, the `[vps]` inventory group and
+  `host_vars/cloudlab.yml`. Deferred so the fleet key still opens the host if the cancellation needs revisiting.
 
-> **What is lost and cannot be rebuilt.** The seven `oc-*` images in `/var/lib/zot/opencode/` were dropped in §5, and the Zot caches regenerate. Everything else on cloudlab was either stateless or migrated in §6. There is no second chance on anything left behind.
-
-> ✅ **Executed 2026-11-29 — teardown complete, Contabo cancellation outstanding.**
->
-> **Gate:** all eight containers up on `lab`, archive `bc0376bf…d4e716` verified at 695 MB. The run did not touch the public plane beyond stopping it — see the consequence below.
->
-> **Three compose projects, not one.** `docker compose ls` found `docker` (`/opt/docker`), `ingress` (`/etc/opencode/ingress`) and `zot` (`/etc/zot`) — so §7's `down --volumes` was run in each. `homelab_net` survived the first project because the other two still held it; it was removed once they were down.
->
-> **Three containers were outside every compose project** — `opencode-homelab`, `opencode-prospera`, `opencode-test` were created by `docker_container`, not Compose, so `down` never saw them. Removed by hand with `docker rm -f`, alongside the two orphan networks `homelab_net` and `opencode_net`.
->
-> **Host trees:** `/var/lib/opencode` **3.2 GB** and `/var/lib/zot` **5.0 GB** both removed; `test -d` confirms `gone`. The `/tmp/opencode-migration.tgz` staging copy was deleted too — the archive on `lab` is the only copy.
->
-> **Images were the surprise.** `docker compose down` leaves them, and 39 images totalling **14.56 GB** were still present — including every `oc-*` build that §5 claimed to have dropped. §5 dropped the **Zot namespace**, not the local images; they were never deleted. `docker image prune -a` reclaimed **9.49 GB**, and `docker builder prune -a` reclaimed the **17.47 GB** build cache.
->
-> **Disk: 37 G → 8.6 G used** (25% → 6% of 145 G).
->
-> **Base system intact:** `ssh` active and listening on :22, `docker` active, Arc agent **Connected** (`azcmagent show`), and `/opt/docker`, `/etc/opencode`, `/etc/zot` keep their compose files and configs (32 K / 16 K / 16 K) as the record of what ran.
->
-> **Public plane:** `cloudflared` is **stopped** — `cloud5.ovh` now returns nothing. This is the deliberate consequence flagged at the top of this section: the tunnel token was never created for `edge`, so there was no replacement. §8 is now unreachable unless a tunnel is created and the CNAMEs repointed from a host that still exists.
->
-> **Still to do, by hand — dashboard only, no API token exists for it.** The cloudlab tunnel (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account `b7208cffa068d8f825142ea9fd426558`, recovered from the token before it was shredded) must be **deleted in Zero Trust** — that deletion is what revokes the disclosed token server-side. Also delete the `cloud5.ovh` / `*.cloud5.ovh` CNAMEs and the **Access application** on `portainer.cloud5.ovh`, which still serves a login page. The Contabo subscription was **cancelled 2026-11-29 with termination 2026-12-16**, so the host answers until then.
->
-> **Credentials shredded on cloudlab** (`shred -u -z -n 3`): `/opt/docker/.env` (plaintext `TUNNEL_TOKEN`), `/opt/docker/certs/origin.key` (CF Origin CA, valid to 2041) and `/etc/zot/htpasswd` — all confirmed `gone`. The `generated-by-azure` key was removed from `labadmin`'s `authorized_keys`; `lenovo-slim` is kept deliberately.
-
+> ✅ **Executed 2026-11-29.** Disk **37 G → 8.6 G**. Base system intact (`ssh` on :22, `docker` active, Arc
+> **Connected**). Portainer `/api/auth` 200; Zot 200/401/401; all three OpenCode live envs match their vault
+> secrets. `generated-by-azure` removed from `labadmin`; `lenovo-slim` kept deliberately.
 ## 8. Public access — the edge appliance takes over (only if public names are wanted)
 
 > **This section is conditional, and it is now the *only* way back to a public plane.** §7 ran on 2026-11-29 and took `cloud5.ovh` offline deliberately: cloudlab's connector was the only one serving it, and the `edge` tunnel had never been created. The names are down (HTTP **530**), the DNS still points at a dead `*.cfargotunnel.com`, and a **Cloudflare Access** application for `portainer.cloud5.ovh` is still live and serving a login page for a backend that no longer exists.
