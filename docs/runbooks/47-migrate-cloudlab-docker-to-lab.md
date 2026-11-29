@@ -370,10 +370,10 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
   2. **✅ Delete the DNS records** in **DNS → Records** — `cloud5.ovh`, `*.cloud5.ovh`, `hello`, `portainer`, `zot`.
      This is what actually releases the domain: a CNAME left behind points at a deleted tunnel and renders a
      Cloudflare error page, which is worse than a clean NXDOMAIN.
-  3. **❌ Delete the Access application** on `portainer.cloud5.ovh` — **not done.** It still returns a **302** to
-     `icy-rice-12e2.cloudflareaccess.com`, a login page guarding a backend that no longer exists. The name now has
-     no DNS record, so nothing is reachable behind it, but a public login page for a service that is gone should
-     not outlive the service.
+  3. **✅ Delete the Access application** on `portainer.cloud5.ovh` — **done 2026-11-29.** The application
+     (“Portainer”, self-hosted, destination `portainer.cloud5.ovh`) is gone; the name now returns **no
+     connection** rather than the **302** it used to answer to `icy-rice-12e2.cloudflareaccess.com`. That was a
+     login page guarding a backend deleted in §7 — dead surface, since the DNS record had already been pruned.
 
   Confirm afterwards — everything should be gone except `hello`, which §8.3 recreates on `homelab-tunnel`:
   ```sh
@@ -442,10 +442,10 @@ No eMMC snapshot before this step: runbook 24 already produces a restorable imag
   (same `homelab-tunnel` as `-edge`, but no host named `homelab` exists, so nothing resolves it — the role reads
   `cloudflared-tunnel-token-{{ inventory_hostname }}`).
 - [x] `cloudlab-tunnel` is deleted — its four routes went with it, and the token it held is revoked
-- [ ] The `portainer.cloud5.ovh` Access application is deleted. **Still live** and still answering `302` to
-  `icy-rice-12e2.cloudflareaccess.com`; it now guards a name with no DNS record. Its backend was gone in §7, so
-  nothing is exposed — but it is a login page for a service that does not exist and must be removed by hand
-  (Zero Trust → Access → Applications).
+- [x] The `portainer.cloud5.ovh` Access application is deleted — the last Access object of the old public plane.
+  Verified 2026-11-29: the name has no DNS record (authoritative **Status 3**, NXDOMAIN) and returns **no
+  connection**, where before it answered `302` to `icy-rice-12e2.cloudflareaccess.com`. `hello.cloud5.ovh`
+  still answers **200**, so nothing else was caught in the deletion.
 - [x] No record points at `9558d789-….cfargotunnel.com` — the zone holds one record, `hello.cloud5.ovh`,
   type **Tunnel**, proxied
 
@@ -512,3 +512,4 @@ Not a step — an escape hatch, used only if a check fails. Kept out of the numb
 - [ADR 24 (2026-11-14 amendment) — Remote access: Cloudflare Tunnel on edge](../decisions/24-edge-ingress-appliance.md) · [ADR 22 — k3s + Arc](../decisions/22-k3s-arc-homelab.md) · [ADR 19 — tunnel HTTP origin](../decisions/19-cloudflare-tunnel-http-origin.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md) · [ADR 37 — LAN name space `.internal`](../decisions/37-lan-name-space-internal.md)
 - [ADR 49 — 3‑2‑1 backup strategy](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50 — Backblaze B2 off-site](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 48 — FreeIPA backup, the same NAS-share gap](48-freeipa-backup-restore.md)
 - [Runbook 16 — docker_services role](16-docker-services-ansible-role.md) · [Runbook 17 — OpenCode on lab](17-deploy-opencode-on-lab.md) · [Runbook 20 — Zot](20-deploy-zot.md) · [Runbook 24 — edge appliance](24-edge-appliance.md)
+- [Runbook 49 — the `oc` name space for the OpenCode instances](49-opencode-oc-name-space.md) — optional, separate from this migration
