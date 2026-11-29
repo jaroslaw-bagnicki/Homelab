@@ -103,8 +103,10 @@ Hosting follow-up ([research 42](../research/42-authentik-hosting.md)): [ADR 40]
 > below is implementation detail tracked in [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165).
 
 - **Single point of failure** — authentik down means every forward-auth service is down. What is
-  the break-glass path (Caddy site bypass, local Proxmox realm) and the acceptable RTO? Portainer/
-  Dockge, Caddy admin and the Proxmox UI must not sit behind SSO, or the fix needs the thing that broke.
+  the break-glass path (Caddy site bypass, local Proxmox realm) and the acceptable RTO? Management
+  planes — Portainer/Dockge, Caddy admin, the Proxmox UI — sit behind SSO **only with** that break-glass
+  path in place and documented, never without one ([ADR 44](../decisions/44-authentik-identity-provider.md)
+  decision #6).
 - **Backup** — the PostgreSQL dump and `AUTHENTIK_SECRET_KEY` must be backed up **together** (MFA
   secrets and encrypted fields depend on the key); where does that pair fit the NAS/restic plan?
 - **Outpost placement and the forward-auth hop** — an embedded outpost on the IdP host makes the
