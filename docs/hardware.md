@@ -131,7 +131,7 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Compute | 4 vCPU, 8 GB RAM |
 | Storage | 75 GB NVMe |
 | OS | Ubuntu 24.04 LTS (pre-installed by Contabo) |
-| Role | Staging / playground VPS — **being decommissioned**. The Docker stack (Portainer, Caddy, hello, Zot, the three OpenCode instances) moved to `lab` on 2026-11-29; it still serves `cloud5.ovh` through its own `cloudflared` connector, and [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md) §7 tears it down and cancels the Contabo subscription — taking the public names offline unless §8 runs first |
+| Role | 🪦 **Torn down 2026-11-29** — the Docker stack (Portainer, Caddy, hello, Zot, three OpenCode instances) moved to `lab`, and cloudlab was stripped to its base: no containers, volumes, images or host trees. `cloud5.ovh` went offline with its `cloudflared` connector. **Contabo cancellation outstanding** ([runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md) §7) |
 | Docs | [runbook 10](runbooks/10-vps-playground.md) · [ADR 13](decisions/13-cloudlab-staging.md) · [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md) |
 
 ## Network Appliances
