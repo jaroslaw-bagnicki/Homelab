@@ -1,0 +1,15 @@
+---
+# Sentinel rotation for the FreeIPA guest backup (runbook 48 §4, ADR 49).
+# Ensures the vzdump cluster job exists and installs a daily systemd timer that
+# verifies the newest artefact and moves the single `protected` flag to it.
+
+backup_sentinel_node: pve2
+backup_sentinel_storage: local
+backup_sentinel_vmid: "250"
+backup_sentinel_job_id: cb498751-e59c-4355-8636-912f1001cbbd
+backup_sentinel_schedule: "02:30"
+# Runs after the 02:30 job; Persistent=true catches up after a missed run
+# (same repeat-missed semantics as the backup job itself).
+backup_sentinel_timer_calendar: "*-*-* 03:15:00"
+backup_sentinel_script: /usr/local/sbin/freeipa-sentinel-rotate
+backup_sentinel_timer: freeipa-sentinel-rotate.timer

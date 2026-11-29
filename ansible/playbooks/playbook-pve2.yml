@@ -7,6 +7,9 @@
     - ca_trust
     - security
     - proxmox_cluster
+    # FreeIPA guest backup (runbook 48): ensures the vzdump job and automates the
+    # protected-sentinel rotation, so no backup step is manual.
+    - backup_sentinel
     - nut_client
     - netdata
     - fluentbit

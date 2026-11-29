@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑11
 
+- **(feat)** Automate the FreeIPA backup sentinel rotation on `pve2` — a daily timer verifies the newest artefact and moves the single protected flag to it, no manual step — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(docs)** Rescope ADR 43 for FreeIPA M3 and author runbook 49 — pilot client + passwordless operator via an Entra ID external IdP — [ADR 43](docs/decisions/43-freeipa-domain-realm.md) · [runbook 49](docs/runbooks/49-freeipa-pilot-client.md)
 - **(docs)** Capture the Entra ID ↔ FreeIPA ↔ Authentik thread — guest B2B federation, LDAPS as the only user source, and where it collides with ADR 44 — [research 59](docs/research/59-entra-id-freeipa-authentik-federation.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
