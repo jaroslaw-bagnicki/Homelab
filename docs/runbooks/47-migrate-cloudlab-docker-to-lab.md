@@ -366,7 +366,7 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
   ```
   `/opt/docker/.env` held the plaintext `TUNNEL_TOKEN`; `origin.key` is a Cloudflare Origin CA key valid to **2041**.
 
-- [ ] **Cancel the Contabo subscription.** This is the point of no return and it is outside Ansible — it happens in the Contabo control panel, and it invalidates every rollback in this runbook. **Not done — the VPS is still billable.**
+- [x] **Cancel the Contabo subscription.** Submitted 2026-11-29 through the Contabo control panel — *Cancel VPS/VDS* on instance `vml33786858` (`173.249.27.13`), reason *Product not needed anymore*, **termination date 2026-12-16**. The VPS keeps running until then; data is permanently deleted at the end of the billing period and cannot be recovered, so ~17 days remain in which dashboard cleanup (§8.1 steps 4–5) and any last checks are still possible.
 
 - [ ] **Record the decommission.** `cloudlab` stays in `docs/overview.md` and `docs/hardware.md` marked 🪦 per the retirements convention — the state docs are a map with tombstones, not a diff. The `cloudlab-vps-key-priv` secret and `scripts/Import-HomelabCloudlabKey.ps1` retire with it; the `[vps]` inventory group and `ansible/host_vars/cloudlab.yml` go too, once nothing references them. **Deferred until the cancellation lands**, so the fleet key still opens the host if the cancellation needs revisiting.
 
@@ -390,7 +390,9 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 >
 > **Public plane:** `cloudflared` is **stopped** — `cloud5.ovh` now returns nothing. This is the deliberate consequence flagged at the top of this section: the tunnel token was never created for `edge`, so there was no replacement. §8 is now unreachable unless a tunnel is created and the CNAMEs repointed from a host that still exists.
 >
-> **Still to do, by hand:** cancel the Contabo subscription in their control panel. Nothing here did that, and the VPS is still billable and reachable at `173.249.27.13`.
+> **Still to do, by hand — dashboard only, no API token exists for it.** The cloudlab tunnel (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account `b7208cffa068d8f825142ea9fd426558`, recovered from the token before it was shredded) must be **deleted in Zero Trust** — that deletion is what revokes the disclosed token server-side. Also delete the `cloud5.ovh` / `*.cloud5.ovh` CNAMEs and the **Access application** on `portainer.cloud5.ovh`, which still serves a login page. The Contabo subscription was **cancelled 2026-11-29 with termination 2026-12-16**, so the host answers until then.
+>
+> **Credentials shredded on cloudlab** (`shred -u -z -n 3`): `/opt/docker/.env` (plaintext `TUNNEL_TOKEN`), `/opt/docker/certs/origin.key` (CF Origin CA, valid to 2041) and `/etc/zot/htpasswd` — all confirmed `gone`. The `generated-by-azure` key was removed from `labadmin`'s `authorized_keys`; `lenovo-slim` is kept deliberately.
 
 ## 8. Public access — the edge appliance takes over (only if public names are wanted)
 
