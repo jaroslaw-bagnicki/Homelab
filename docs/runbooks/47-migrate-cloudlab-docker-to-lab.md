@@ -280,57 +280,6 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 
 **Why `lab` holds the archive:** it is the only host that must change in this run, so the archive cannot be orphaned mid-flight, and a failed extract re-runs locally with no second WAN transfer. `/var/backups` on `lab` is 3.2 GB against a 256 GB NVMe. It is a **rollback artefact, not copy 2 of [ADR 49](../decisions/49-backup-3-2-1-strategy.md)** — after step 8 the live tree and the archive share one NVMe, the same NAS-share gap as the FreeIPA backup ([runbook 48](48-freeipa-backup-restore.md)). Expected **12–15 min** at the measured ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab.
 
-## 6a. Add the `oc` name space (LAN only)
-
-Adds `<instance>.oc.internal` **alongside** the existing `<instance>-oc.internal`. It is purely additive — the `-oc` names keep working, so nothing in §6.5's acceptance criteria or step 7's public zone changes. **No ADR change:** [ADR 37](../decisions/37-lan-name-space-internal.md) settles the `.internal` name space and already plans services as `<service>.internal`, which is exactly this shape.
-
-Three config changes, no template logic:
-
-| Where | Change | Why |
-|---|---|---|
-| `ansible/roles/technitium/defaults/main.yml` | `- { name: "*.oc.internal", ip: "192.168.2.240" }` | Resolves every `*.oc.internal` name to `edge` |
-| `ansible/host_vars/edge.yml` | `caddy_workload_sites`: add `homelab.oc.internal`, `prospera.oc.internal`, `test.oc.internal` | One **explicit** block per name |
-| `ansible/roles/docker_services/templates/Caddyfile.j2` | one `@oc_oc` matcher + one `handle` branch | The origin routes `<inst>.oc.<zone>` to `opencode-<inst>:4096` |
-
-**Why three explicit `edge` blocks and not a wildcard.** The `caddy` role's ACME issuer sets `disable_http_challenge` and configures **no DNS-01 solver**, so TLS-ALPN-01 is the only challenge available — and neither TLS-ALPN-01 nor HTTP-01 can validate a **wildcard**. A `*.oc.internal` site block would fail issuance outright. So the `edge` `caddy_workload_sites` entries are enumerated, exactly as the `-oc` names already are; the **DNS** wildcard still absorbs any future instance, so adding a fourth costs one line, not a solver.
-
-**The origin hop captures the instance name from `Host`.** `docker_services_internal_domain` is `internal`, *not* `oc.internal`, so a suffix match is wrong — and a regex is used to pull out which instance was asked for:
-
-```caddyfile
-@oc_oc header_regexp ococ Host ^([a-z0-9-]+)\.oc\.{{ docker_services_internal_domain }}(:\d+)?$
-handle @oc_oc {
-    # No `http://` scheme: Caddy rejects a placeholder in an upstream that carries one.
-    reverse_proxy opencode-{re.ococ.1}:4096 {
-        header_up Host {http.request.host}
-        header_up X-Forwarded-Proto https
-        transport http {
-            dial_timeout 5s
-            response_header_timeout 30s
-        }
-    }
-}
-```
-
-`header_regexp` populates `{re.<name>.<group>}` ([Caddy matcher docs](https://caddyserver.com/docs/caddyfile/matchers)), so `{re.ococ.1}` is the instance name. This bypasses `caddy-opencode` and targets `opencode-<inst>:4096` directly — no ingress template change, and the group is a container name, not a path, so path traversal is not a concern. Verified with `caddy validate` against Caddy 2.11.9: the schemeless form adapts, and `http://opencode-{re.ococ.1}:4096` fails with *"placeholders are not allowed when an upstream address contains a scheme"*.
-
-**Run, in order** — DNS first, so names resolve before TLS is issued:
-
-```bash
-ansible-playbook ansible/playbooks/playbook-technitium.yml   # the *.oc.internal record
-ansible-playbook ansible/playbooks/playbook-caddy.yml        # edge: three explicit oc blocks
-ansible-playbook ansible/playbooks/playbook-docker.yml       # lab origin: the @oc_oc matcher
-```
-
-- [ ] `dig +short homelab.oc.internal` from a LAN host → `192.168.2.240`
-- [ ] `curl -sI https://homelab.oc.internal` → `200`, leaf SAN `homelab.oc.internal` issued by the fleet CA (a wildcard site block here would fail issuance — this proves it did not)
-- [ ] `curl -s https://homelab.oc.internal/global/health -u opencode:<password>` → `{"healthy":true,…}`
-- [ ] `https://homelab-oc.internal/global/health` still answers — the new name space is additive, not a rename
-- [ ] Re-run of `playbook-docker.yml` reports **`changed=0`**
-
-> **Public names are deliberately out of scope.** `<instance>.oc.cloud5.ovh` is **two labels** below the apex, and Cloudflare Universal SSL covers only the apex plus *one* wildcard level — so a public `oc` subdomain needs **Total TLS** (Pro plan) or **Advanced Certificate Manager**. That is a paid dependency and a step 7 gate, and this run frozen public access until last. If the `oc` name space is ever wanted publicly, it is a zero-cost addition **after** step 7 (`*.oc` DNS + `*.<instance>.oc` Caddyfile blocks), not a migration blocker.
-
----
-
 ## 7. Public access — the edge appliance takes over (last)
 
 > **Gate: steps 1–6 are signed off before this section starts.** The **active** stack runs on `lab`, its LAN names answer through `edge`, the workload playbooks report `changed=0`, and `https://cloud5.ovh` is still served by cloudlab. The deferred OpenCode state (final section) does not gate this. Until the gate is met this section does not begin — the tunnel is created here, not earlier, because the ordering rule is that public access moves last.
@@ -410,3 +359,4 @@ Not a step — an escape hatch, used only if a check fails. Kept out of the numb
 - [ADR 24 (2026-11-14 amendment) — Remote access: Cloudflare Tunnel on edge](../decisions/24-edge-ingress-appliance.md) · [ADR 22 — k3s + Arc](../decisions/22-k3s-arc-homelab.md) · [ADR 19 — tunnel HTTP origin](../decisions/19-cloudflare-tunnel-http-origin.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md) · [ADR 37 — LAN name space `.internal`](../decisions/37-lan-name-space-internal.md)
 - [ADR 49 — 3‑2‑1 backup strategy](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50 — Backblaze B2 off-site](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 48 — FreeIPA backup, the same NAS-share gap](48-freeipa-backup-restore.md)
 - [Runbook 16 — docker_services role](16-docker-services-ansible-role.md) · [Runbook 17 — OpenCode on lab](17-deploy-opencode-on-lab.md) · [Runbook 20 — Zot](20-deploy-zot.md) · [Runbook 24 — edge appliance](24-edge-appliance.md)
+- [Runbook 49 — the `oc` name space for the OpenCode instances](49-opencode-oc-name-space.md) — optional, separate from this migration
