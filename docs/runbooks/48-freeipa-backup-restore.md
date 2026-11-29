@@ -215,15 +215,14 @@ is one the retention will never delete, so protecting afresh each cycle without 
 makes the table above wrong within a week.
 
 > **Amended 2026-11-29 — the rotation is automated, no manual step.** The `backup_sentinel` role
-> (deployed by `playbook-pve2.yml`) installs `/usr/local/sbin/freeipa-sentinel-rotate` plus a systemd
-> timer (`freeipa-sentinel-rotate.timer`, daily 03:15, `Persistent=true`) on `pve2`. After each 02:30
-> `vzdump` run the script lists VM 250's artefacts, takes the newest, **verifies it before touching any
-> flag** (size floor 1 GiB — the measured artefact is ~1.71 GiB — plus `zstd -t` on `.zst` files), then
-> **protects the verified newest first and only then releases the previous sentinel**, so at least one
-> prune-exempt copy exists at every instant. On any verification failure the flags are left untouched and
-> the error lands in the journal under tag `freeipa-sentinel-rotate` (shipped to VictoriaLogs by Fluent
-> Bit). The rule of thumb holds: after each verified run, **the most recent artefact is the protected
-> sentinel**.
+> (deployed by `playbook-pve2.yml`) installs `/usr/local/sbin/freeipa-sentinel-rotate` and a
+> `/etc/cron.d` entry (daily **03:15**, after the 02:30 `vzdump` job) on `pve2`. The script takes the
+> newest VM 250 artefact, checks a 1 GiB size floor (the measured artefact is ~1.71 GiB) so a truncated
+> copy is never pinned, then unprotects all and protects the newest — safe because prune only runs
+> inside the 02:30 job, never at 03:15. A missed cron run (node off) just rotates the next day; the old
+> sentinel stays protected meanwhile. Errors land in the journal under tag `freeipa-sentinel-rotate`
+> (shipped to VictoriaLogs by Fluent Bit). The rule of thumb holds: after each verified run, **the most
+> recent artefact is the protected sentinel**.
 >
 > Manual fallback (troubleshooting only) — the same steps by hand:
 >

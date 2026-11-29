@@ -1,57 +1,19 @@
 ---
-# Sentinel rotation for the FreeIPA guest backup (runbook 48 §4). Two pieces:
-# the vzdump cluster job itself (idempotent ensure) and the daily timer that
-# verifies the newest artefact and moves the single protected flag to it.
+# Sentinel rotation for the FreeIPA guest backup (runbook 48 §4): one script,
+# one cron entry. The vzdump job itself is created per runbook 48 §2.
 
-- name: Check whether the FreeIPA backup job exists
-  ansible.builtin.command:
-    argv: [pvesh, get, "/cluster/backup/{{ backup_sentinel_job_id }}"]
-  register: backup_sentinel_job_check
-  changed_when: false
-  failed_when: false
-
-- name: Create the FreeIPA backup job
-  when: backup_sentinel_job_check.rc != 0
-  ansible.builtin.command:
-    argv:
-      - pvesh
-      - create
-      - /cluster/backup
-      - "--id={{ backup_sentinel_job_id }}"
-      - "--node={{ backup_sentinel_node }}"
-      - "--storage={{ backup_sentinel_storage }}"
-      - "--vmid={{ backup_sentinel_vmid }}"
-      - --enabled=1
-      - "--schedule={{ backup_sentinel_schedule }}"
-      - --mode=snapshot
-      - --compress=zstd
-      - --prune-backups=keep-daily=7
-      - --repeat-missed=1
-      - "--notes-template={{ '{{guestname}} {{node}}' }}"
-  changed_when: true
-
-- name: Install the rotation script
+- name: Install the sentinel rotation script
   ansible.builtin.copy:
     src: freeipa-sentinel-rotate
-    dest: "{{ backup_sentinel_script }}"
+    dest: /usr/local/sbin/freeipa-sentinel-rotate
     owner: root
     group: root
     mode: "0755"
 
-- name: Install the systemd unit and timer
+- name: Install the cron entry
   ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "/etc/systemd/system/{{ item }}"
+    src: freeipa-sentinel-rotate.cron
+    dest: /etc/cron.d/freeipa-sentinel-rotate
     owner: root
     group: root
     mode: "0644"
-  loop:
-    - freeipa-sentinel-rotate.service
-    - "{{ backup_sentinel_timer }}"
-
-- name: Reload systemd and enable the rotation timer
-  ansible.builtin.systemd_service:
-    name: "{{ backup_sentinel_timer }}"
-    state: started
-    enabled: true
-    daemon_reload: true

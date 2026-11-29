@@ -1,7 +1,0 @@
-[Unit]
-Description=Rotate the protected sentinel among VM 250 backup artefacts (runbook 48 §4)
-After=pvescheduler.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/freeipa-sentinel-rotate

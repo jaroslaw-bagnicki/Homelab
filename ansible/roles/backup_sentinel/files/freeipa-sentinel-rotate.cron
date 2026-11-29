@@ -1,0 +1,4 @@
+# Daily sentinel rotation for the FreeIPA guest backup (runbook 48 §4),
+# after the 02:30 vzdump job on pve2. A missed run (node off) simply
+# rotates the next day — the previous sentinel stays protected meanwhile.
+15 3 * * * root /usr/local/sbin/freeipa-sentinel-rotate
