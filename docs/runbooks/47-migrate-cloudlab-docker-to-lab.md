@@ -146,7 +146,7 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml     # edge: caddy role onl
 
 - [x] From a LAN client that trusts the fleet root (runbook 39): `curl -sI https://portainer.internal` → `200`
 - [x] `curl -s -o /dev/null -w '%{http_code}' https://zot.internal/v2/` → `401` (htpasswd challenge, not a proxy error)
-- [ ] `curl -s https://homelab-oc.internal/global/health` → `{"healthy":true,…}` — **still 502 here, and correct.** Only the *name, TLS and routing* are proven in §4; the container arrives in §6, so the `*-oc.internal` assertions move to §6.5 and §6a.
+- [ ] `curl -s https://homelab-oc.internal/global/health` -> `{"healthy":true,…}` — **still 502 here, and correct.** Only the *name, TLS and routing* are proven in §4; the container arrives in §6, so the `*-oc.internal` assertion moves to §6.5. The `<instance>.oc.internal` shape is a separate run — [runbook 49](49-opencode-oc-name-space.md).
 - [x] `https://cloud5.ovh` still answers from **cloudlab** — the public plane has not moved (step 7)
 
 
@@ -316,7 +316,7 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
   ```
   → `{"healthy":true,…}`
 - [ ] The WebUI lists the pre-migration sessions
-- [ ] `https://homelab-oc.internal/global/health` answers instead of 502 — **and the same for `https://homelab.oc.internal/global/health`** once §6a is applied
+- [ ] `https://homelab-oc.internal/global/health` answers instead of 502 — the container routes through `edge` for the first time here. The `<instance>.oc.internal` shape is optional and lives in [runbook 49](49-opencode-oc-name-space.md).
 
 **Measured for planning:** 3.2 GB payload, ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab, so roughly **12–15 min** streamed end-to-end. Same approach as the Zot estimate.
 
@@ -381,7 +381,7 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 - Workload rows in `docs/overview.md` show `lab` (stack) and `edge` (tunnel + public Caddy zone); the lab origin hop is ADR 34's temporary exception (edge→lab :8080, edge-IP-only DOCKER-USER rule).
 - Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca, the public zone on loopback), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
 - Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` — both flow to VictoriaLogs.
-- OpenCode names exist in **two** LAN shapes once §6a is applied: `<instance>-oc.internal` (the historical form, kept) and `<instance>.oc.internal` (the ADR 37 `<service>.internal` shape). Both route to the same container; `<instance>.oc.cloud5.ovh` is deliberately **not** published — a two-label name below the apex needs Cloudflare Total TLS or ACM.
+- OpenCode remains reachable on `<instance>-oc.internal` only. [Runbook 49](49-opencode-oc-name-space.md) optionally adds the ADR 37 `<service>.internal` shape (`<instance>.oc.internal`) alongside it; `<instance>.oc.cloud5.ovh` stays unpublished either way — a two-label name below the apex needs Cloudflare Total TLS or ACM.
 
 ---
 
