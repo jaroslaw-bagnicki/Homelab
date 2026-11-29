@@ -16,7 +16,7 @@ Each OpenCode instance is:
 - Authenticated via HTTP basic auth (`OPENCODE_SERVER_USERNAME` / `OPENCODE_SERVER_PASSWORD`); password is fetched from Azure Key Vault `homelab-bysxdb-kv` at playbook runtime. No credential written to the host filesystem.
 - Reachable publicly via `<instance>-oc.<domain>` through the dedicated `caddy-opencode` ingress.
 - Sandbox-isolated: no host Docker socket mounted, no host filesystem mounts beyond the workspace directory, container working directory is `/workspace`.
-- Persistent: per-instance data lives under `/var/lib/opencode/instances/<name>/{data,state,config,workspace}/` on the host, bind-mounted into the container at `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.config/opencode`, and `/workspace`.
+- Persistent: per-instance data lives under `/var/lib/opencode/<name>/{data,state,config,workspace}/` on the host, bind-mounted into the container at `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.config/opencode`, and `/workspace`.
 - Idempotent: re-running the playbook reports `changed=0` when no template / image / KV change exists.
 
 ## Services
