@@ -209,32 +209,19 @@ artefact. A backup that dies halfway because the target filled is the same outco
 Start with `keep-daily=7` and revisit when the real `S` is known. If 7 copies do not fit, reduce to
 `keep-daily=3` — a shorter window beats a full root filesystem.
 
-Protect the copy you mean to keep so no prune run can take it — but keep **exactly one** protected
-artefact. Protection is an exemption from `prune-backups`, not a copy of it: every newly protected artefact
-is one the retention will never delete, so protecting afresh each cycle without releasing the previous one
-makes the table above wrong within a week.
+Protect the copy you mean to keep so no prune run can take it — **Datacenter → Storage → local →
+Backups → select the artefact → Protect** — but keep **exactly one** protected artefact. Protection is an
+exemption from `prune-backups`, not a copy of it: every newly protected artefact is one the retention will
+never delete, so protecting afresh each cycle makes the table above wrong within a week. The rotation:
 
-> **Amended 2026-11-29 — the rotation is automated, no manual step.** The `backup_sentinel` role
-> (deployed by `playbook-pve2.yml`) installs `/usr/local/sbin/freeipa-sentinel-rotate` and a
-> `/etc/cron.d` entry (daily **03:15**, after the 02:30 `vzdump` job) on `pve2`. The script takes the
-> newest VM 250 artefact, checks a 1 GiB size floor (the measured artefact is ~1.71 GiB) so a truncated
-> copy is never pinned, then unprotects all and protects the newest — safe because prune only runs
-> inside the 02:30 job, never at 03:15. A missed cron run (node off) just rotates the next day; the old
-> sentinel stays protected meanwhile. Errors land in the journal under tag `freeipa-sentinel-rotate`
-> (shipped to VictoriaLogs by Fluent Bit). The rule of thumb holds: after each verified run, **the most
-> recent artefact is the protected sentinel**.
->
-> Manual fallback (troubleshooting only) — the same steps by hand:
->
-> ```sh
-> pvesm list local --content backup --vmid 250     # newest artefact + task log check (§3)
-> pvesh set /nodes/pve2/storage/local/content/<new-volid>  --protected 1
-> pvesh set /nodes/pve2/storage/local/content/<old-volid>  --protected 0   # only after the new one verifies
-> ```
->
-> That sentinel is the copy §5 restores from, so the order is not cosmetic: never leave zero protected
-> copies. Count it against free space as well — it sits *outside* the `keep-daily` window, so
-> `df -h /var/lib/vz` right after the first rotation is the number to trust.
+1. let the new artefact finish, and **check it before touching anything** — `pvesm list local --content
+   backup`, and the task log for that run (§3);
+2. **unprotect** the previous sentinel;
+3. **protect** the newest one.
+
+That sentinel is the copy §5 restores from, so the order is not cosmetic: never unprotect before its
+replacement exists and is readable. Count it against free space as well — it sits *outside* the
+`keep-daily` window, so `df -h /var/lib/vz` right after the first rotation is the number to trust.
 
 > **Executed 2026-11-28** — `S = 1.71 GiB`, so the planned footprint is `8S` (7 daily + the out-of-window
 > sentinel) ≈ **14 GB against 26 G free**: `keep-daily=7` stands, and the `keep-weekly=4` variant
@@ -433,7 +420,7 @@ repointed at it, and retention returns to [ADR 49](../decisions/49-backup-3-2-1-
 - [x] first artefact produced by hand; **size recorded** (1.71 GiB); `zstd -t` passes; freeze/thaw
       visible in the task log (§3)
 - [x] retention sized against the measured size, with headroom on `/` and room for the run itself (§4)
-- [x] one protected sentinel — rotated automatically after each verified run by the `backup_sentinel` timer on `pve2`; never zero protected copies (§4, amended 2026-11-29)
+- [x] one protected sentinel — rotated only after its replacement is verified, never before (§4)
 - [x] restore: VM 251, `--unique`, link **down** first, `qm cloudinit dump 251 network` confirms `.251`
       before the link comes up (§5a)
 - [x] `qm cloudinit update 251` run after `--ipconfig0` and before `qm start` (§5a)
