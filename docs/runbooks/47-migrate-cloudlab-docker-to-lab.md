@@ -208,100 +208,52 @@ At this point every **active** service runs on `lab` and is reachable from the L
 > _trivy (3.3 GB) and the opencode/ namespace (1.6 GB on disk — not the 11.5 GB docker images reports, which double-counts shared layers) were both **deliberately not migrated**: the caches regenerate, ADR 21 is dormant.
 ## 6. OpenCode instance state
 
-**What it is.** `/var/lib/opencode` on the cloudlab **host** — 3.2 GB across `data/`, `state/`, `config/`, `workspace/` for the `homelab`, `prospera` and `test` instances. This is **not** the `/var/lib/zot/opencode/` image namespace that step 5 drops; that is a registry namespace, this is the instances' own data.
+`/var/lib/opencode` on the cloudlab **host** — 3.2 GB, `data/ state/ config/ workspace/` for `homelab`, `prospera`, `test`. **No Docker volume is involved:** the role bind-mounts these host paths, so the entire subject is one directory.
 
-**There are no Docker volumes in it.** OpenCode keeps no named volume — `provision_instance.yml` bind-mounts host directories:
+**Optional.** The instances are dormant ([ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md)). Skipping leaves the `*-oc.internal` names at **502** — expected, not a fault.
 
-```yaml
-- "{{ opencode_instances_dir }}/{{ instance.name }}/data:/root/.local/share/opencode:rw"
-- ".../state:/root/.local/state/opencode:rw"
-- ".../config:/root/.config/opencode:rw"
-- ".../workspace:/workspace:rw"
-```
+**Deadline:** step 8's `rm -rf`. A bind mount is not a named volume, so `docker compose down --volumes` does **not** remove it.
 
-So `docker volume ls` has nothing of OpenCode's in it, and nothing is copied out of `/var/lib/docker`. The subject of this step is **one host path**:
+Session history lives in `data/` (`opencode.db`, `auth.json`); `config/` is small; `workspace/` is usually the bulk and may be pushed to a remote already. Container env, `/etc/opencode/ingress/` and Caddy's own volumes are re-created by the role — not migrated.
 
-| Path | What it is | In scope? |
-|---|---|---|
-| `data/` | session history (`opencode.db`) + `auth.json` provider keys | ✅ the only irreplaceable part |
-| `config/` | agent configuration | ✅ tiny |
-| `workspace/` | project working copies | ⚠️ probably the bulk of the 3.2 GB — see below |
-| `state/` | runtime state | ✅ small |
-| container env (passwords, SP, GH PAT) | Azure Key Vault | ➖ re-fetched by the role |
-| `/etc/opencode/ingress/` | Ansible template | ➖ re-rendered by the role |
-| `caddy_opencode_data` / `_config` | Caddy's own named volumes | ➖ Caddy internals, not instance data |
-
-**Why it is optional.** The instances are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md): nothing uses them, no public hostname depends on them, and no effort is going into the agent. Migrating them preserves session history and nothing else, so skip this step if that history is not wanted. If skipped, the `*-oc.internal` names stay **502** on `edge` — expected, not a fault.
-
-**Deadline: before step 8.** Step 8's `docker compose down --volumes` removes the containers and any **named** volumes — but it does **not** touch `/var/lib/opencode`, because a bind mount is a plain host path that Docker never owned. The tree survives teardown until it is deleted explicitly, which step 8 now does. So the real deadline is step 8's `rm -rf`, and this step has to have completed before that runs.
-
-**The shape of the move:** stop → archive → stream → restore → deploy. The containers are quiesced first so the SQLite databases are closed, and `PRAGMA integrity_check` on `lab` is the gate — **no separate SQLite snapshot is taken.** Stop-then-tar is already consistent, SQLite is crash-safe by design, and a `sqlite3`-module backup would leave a stray `backup-consistent.db` inside the live `data/` bind mount.
-
-### 6.1 Where the archive lives
-
-`lab:/var/backups/opencode/opencode-pre-migration-<date>.tgz`, written by **one hop** — cloudlab cannot push, so the stream passes through the controller without ever landing on its disk:
-
-```
-cloudlab ──tar cz──▶ (controller, streamed) ──▶ lab:/var/backups/opencode/*.tgz ──extract──▶ lab:/var/lib/opencode
-```
-
-`lab` is the only host that must change in this run, so the archive cannot be orphaned mid-flight; it is where the restored tree lives, so a failed extract re-runs from the local copy with no second WAN transfer; and 3.2 GB is nothing against its 256 GB NVMe.
-
-Rejected: the **controller's `/tmp`** (ephemeral — a dev container rebuild wipes it, and it must never land in the git repo under `/workspaces`), **cloudlab alone** (that is the host step 8 deletes), **Azure Blob `homelabcloud5/opencode-backups`** (the storage account was never deployed — #13 is dormant — and [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) supersedes Azure Blob with Backblaze B2), and the **Beetle NAS `md0`** (the right long-term home per [ADR 49](../decisions/49-backup-3-2-1-strategy.md), but the share is Phase 2 and blocked and [ADR 34](../decisions/34-lan-tls-only.md) requires `krb5p` or SMB encryption — not a detour to bolt on mid-migration).
-
-> **This archive is a migration rollback artefact, not copy 2 of [ADR 49](../decisions/49-backup-3-2-1-strategy.md).** During the run there are three copies (cloudlab live, `lab` live, `lab` archive), which covers the window. After step 8 deletes cloudlab, the live tree and its archive share **one NVMe — one failure domain**. That gap is the same outstanding NAS-share blocker already documented for the FreeIPA backup in [runbook 48](48-freeipa-backup-restore.md), and ADR 53 makes this data dormant, so accepting it for a few weeks is proportionate — but it is not 3-2-1, and the runbook should not read as though it were.
-
-> **Why bind mounts rather than Docker named volumes.** A named volume would be auto-included by [runbook 07](07-restic-backup.md)'s `restic backup /var/lib/docker/volumes …`, which reads like a simpler backup story. It is not: **nothing in that script quiesces the container**, so a file-level scan of a live SQLite database (`data/opencode.db`) and a live `state/` tree can capture a torn page — the snapshot looks successful and restores corrupt. Bind mounts carry the same hazard, but they are plain paths: they can be copied with the containers stopped, as above, and later snapshotted consistently with `restic backup --stdin-from-command tar` (which restic wraps in a quiesce window) without moving the data. The fix for Restic is a quiesce step, not a storage driver — and it applies to every stateful workload on `lab`, not just this one. [ADR 18](../decisions/18-opencode-sandbox.md) says "named volumes" in its consequences section; the shipped role has always used bind mounts, and this is the reason to keep doing so.
-
-### 6.2 Decide the scope, then run
-
-**Measure first** — `workspace/` may dominate the payload, and if those project repos are pushed to a remote, copying them buys nothing:
+### 6.1 Measure, then stop and archive on cloudlab
 
 ```sh
-du -sh /var/lib/opencode/*/* | sort -h    # on cloudlab
-```
+# workspace/ is usually the bulk — if those repos are pushed, data/state/config/ is enough
+sudo du -sh /var/lib/opencode/*/* | sort -h
 
-Copy the whole tree unless `workspace/` dominates; the session history is what this step exists for.
-
-### 6.3 Stop and archive, on cloudlab
-
-```sh
-# Stop before tarring: the DBs are closed, so the archive is consistent and
-# integrity_check on `lab` has something meaningful to verify.
+# Stop first: the DBs close cleanly, so the tar is consistent and integrity_check is meaningful
 sudo docker stop opencode-homelab opencode-prospera opencode-test
 
-sudo install -d -m 0700 /var/backups/opencode
-STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-sudo tar -C /var/lib -czf "/var/backups/opencode/opencode-$STAMP.tgz" opencode
-sudo sha256sum "/var/backups/opencode/opencode-$STAMP.tgz"
+# /tmp, not /var/lib: the archive must not sit inside the tree it archives
+sudo tar -C /var/lib -czf /tmp/opencode-migration.tgz opencode
+sudo sha256sum /tmp/opencode-migration.tgz
 ```
 
-### 6.4 Stream to `lab` — one hop, archive kept
+- [ ] The `sha256sum` is recorded — §6.3 compares against it
 
-On the **controller**, with the break-glass fleet key loaded (`Import-HomelabFleetKey.ps1` — both hosts need it; drop it with `ssh-add -D` when the copy is done, it is root-equivalent). Both commands run **in one session**, because the agent socket does not survive between tool calls.
+No SQLite snapshot step: a stopped SQLite file is already consistent, and `integrity_check` on `lab` is the real gate.
 
-**Stream the archive §6.3 already made** — do not re-run `tar` here. Re-tarring would repeat the whole read-and-compress pass and, worse, produce a *different* file: gzip embeds a timestamp, so its checksum would never match §6.3's and the check below would be meaningless. `STAMP` is the value printed by §6.3.
+### 6.2 Transfer to `lab`
+
+On the **controller**, with the break-glass fleet key loaded (`Import-HomelabFleetKey.ps1` — both hosts need it; drop it with `ssh-add -D` afterwards, it is root-equivalent). Both commands in **one session**: the agent socket does not survive between tool calls.
 
 ```sh
-STAMP=<the value §6.3 printed>
+ssh fleetadm@173.249.27.13 'sudo cat /tmp/opencode-migration.tgz' \
+  | ssh fleetadm@192.168.2.200 'sudo tee /var/backups/opencode-migration.tgz >/dev/null'
 
-ssh fleetadm@173.249.27.13 "sudo cat /var/backups/opencode/opencode-$STAMP.tgz" \
-  | ssh fleetadm@192.168.2.200 "sudo install -d -m 0700 /var/backups/opencode \
-      && sudo tee /var/backups/opencode/opencode-$STAMP.tgz >/dev/null"
-
-ssh fleetadm@192.168.2.200 "sudo sha256sum /var/backups/opencode/opencode-$STAMP.tgz"
+ssh fleetadm@192.168.2.200 'sudo sha256sum /var/backups/opencode-migration.tgz'
 ```
 
-- [ ] The `sha256sum` recorded here matches the one computed on cloudlab in §6.3 — if it does not, stop: the stream truncated.
+- [ ] The checksum matches §6.1 — if it does not, the stream truncated: stop
 
-`tee` is deliberate: `scp > file` lands in `fleetadm`'s home (wrong ownership), and `tee` under `sudo` writes the archive as root without the payload ever touching the controller's disk. The same filename travels end to end, so the checksum compares like with like.
+The archive is streamed, never written to the controller. `tee` under `sudo` leaves it root-owned in `/var/backups`; a plain `scp` would land it in `fleetadm`'s home with the wrong ownership.
 
-### 6.5 Restore on `lab`, then deploy
+### 6.3 Restore on `lab`, then deploy
 
 ```sh
-# on lab — extracted as root, which is the ownership the role expects
-STAMP=<the value §6.3 printed>
-sudo tar -C /var/lib -xzf /var/backups/opencode/opencode-$STAMP.tgz
+# on lab — as root, which is the ownership the role expects
+sudo tar -C /var/lib -xzf /var/backups/opencode-migration.tgz
 for i in homelab prospera test; do
   sudo python3 -c "
 import sqlite3
@@ -313,19 +265,20 @@ done
 ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 ```
 
-- [ ] Each migrated DB reports `ok`
-- [ ] `auth.json` (provider keys) travelled with `data/` — no re-login needed: `sudo ls /var/lib/opencode/*/data/auth.json`
-- [ ] **Health check — needs basic auth.** The role authenticates every health poll, so a bare request returns 401 and proves nothing. The password is `opencode-homelab-server-password` in `homelab-bysxdb-kv`:
+- [ ] Each DB reports `ok`
+- [ ] `auth.json` travelled with `data/` — no re-login needed: `sudo ls /var/lib/opencode/*/data/auth.json`
+- [ ] Health answers — **basic auth required**, a bare request is a 401 and proves nothing:
   ```sh
-  ssh fleetadm@192.168.2.200 'sudo docker exec caddy-opencode wget -qO- \
-    --header "Authorization: Basic $(printf %s "opencode:<password>" | base64)" \
-    http://opencode-homelab:4096/global/health'
+  PW=$(Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name opencode-homelab-server-password -AsPlainText)
+  ssh fleetadm@192.168.2.200 "sudo docker exec caddy-opencode wget -qO- \
+    --header 'Authorization: Basic $(printf %s \"opencode:$PW\" | base64)' \
+    http://opencode-homelab:4096/global/health"
   ```
   → `{"healthy":true,…}`
 - [ ] The WebUI lists the pre-migration sessions
-- [ ] `https://homelab-oc.internal/global/health` answers instead of 502 — the container routes through `edge` for the first time here
+- [ ] `https://homelab-oc.internal/global/health` answers instead of 502
 
-**Measured for planning:** 3.2 GB payload, ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab, so roughly **12–15 min** streamed end-to-end. Same approach as the Zot estimate.
+**Why `lab` holds the archive:** it is the only host that must change in this run, so the archive cannot be orphaned mid-flight, and a failed extract re-runs locally with no second WAN transfer. `/var/backups` on `lab` is 3.2 GB against a 256 GB NVMe. It is a **rollback artefact, not copy 2 of [ADR 49](../decisions/49-backup-3-2-1-strategy.md)** — after step 8 the live tree and the archive share one NVMe, the same NAS-share gap as the FreeIPA backup ([runbook 48](48-freeipa-backup-restore.md)). Expected **12–15 min** at the measured ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab.
 
 ## 6a. Add the `oc` name space (LAN only)
 
