@@ -14,7 +14,7 @@ Significant architectural and technology choices recorded in
 | # | Date | ADR | Status |
 |---|------|-----|--------|
 | 54 | 2026-11-08 | [VM Provisioning — Cloud Image + Cloud-Init, Never a Hand-Clicked Installer](54-vm-provisioning-cloud-image.md) | Accepted |
-| 53 | 2026-11-21 | [Retire OpenCode as the Agent Solution — Mistral Vibe Is the Supported Agent](53-retire-opencode-use-mistral-vibe.md) | Accepted — **amended 2026-11-29**: OpenCode reinstated as co-supported (Plan/Build modes) |
+| 53 | 2026-11-21 | [Adopt Mistral Vibe as the Homelab's AI Agent](53-adopt-mistral-vibe.md) | Accepted |
 | 52 | 2026-11-15 | [DevContainer Dependency Cadence — Weekly Dependabot for Features, Quarterly Review of Base and Pins](52-devcontainer-dependency-cadence.md) | Proposed |
 | 51 | 2026-11-14 | [AI Model Split — DeepSeek V4.1 Flash Daily via Mistral, Large 4 for Heavy Tasks](51-ai-model-split-deepseek-mistral.md) | Accepted |
 | 50 | 2026-11-11 | [Backblaze B2 as the Off-Site Cloud Backup Target (the "1 off-site" of 3‑2‑1)](50-backblaze-b2-offsite-backup.md) | Accepted |

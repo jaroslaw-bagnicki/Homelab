@@ -9,7 +9,7 @@
 **Status**: 🧠 **Idea** — nothing started; the three instances run OpenCode **1.19.6** on `lab`
 **Date**: 2026-11-29
 **Sources**: [The New Stack — OpenCode 2.0 puts its terminal, desktop and web apps on one shared service](https://thenewstack.io/opencode-2-shared-service/) (2026-10-12) · [Anomaly release notes](https://anoma.ly/notes/opencode-2-0/) · [v2 SDK docs](https://opencode.ai/v2/docs/build/sdk)
-**Related**: [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) (2026-11-29 amendment reinstates OpenCode) · [ADR 17](../decisions/17-adopt-opencode.md) · [ADR 18](../decisions/18-opencode-sandbox.md) · [ADR 21](../decisions/21-opencode-instance-images.md) · [runbook 47](../runbooks/47-migrate-cloudlab-docker-to-lab.md) · [runbook 17](../runbooks/17-deploy-opencode-on-lab.md)
+**Related**: [ADR 53](../decisions/53-adopt-mistral-vibe.md) (2026-11-29 amendment reinstates OpenCode) · [ADR 17](../decisions/17-adopt-opencode.md) · [ADR 18](../decisions/18-opencode-sandbox.md) · [ADR 21](../decisions/21-opencode-instance-images.md) · [runbook 47](../runbooks/47-migrate-cloudlab-docker-to-lab.md) · [runbook 17](../runbooks/17-deploy-opencode-on-lab.md)
 
 ---
 

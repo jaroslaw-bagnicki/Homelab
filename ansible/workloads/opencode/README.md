@@ -1,6 +1,6 @@
 # OpenCode workload
 
-> ♻️ **Reinstated 2026-11-29 ([ADR 53](../docs/decisions/53-retire-opencode-use-mistral-vibe.md) amendment):** OpenCode is a **co-supported** agent again — its explicit Plan/Build mode split is unavailable in Copilot or Vibe. The instances run on `lab` (runbook 47 §6) and are kept, but no new instances or projects until [idea 22](../docs/ideas/22-validate-opencode-plan-build.md) confirms the boundary is enforced rather than a prompt label.
+> ♻️ **Active 2026-11-29:** OpenCode is a co-supported agent — its explicit Plan/Build mode split is unavailable in Copilot or Vibe ([ADR 53](../decisions/53-adopt-mistral-vibe.md) adopts Vibe, and does not prohibit other agents). The instances run on `lab` (runbook 47 §6) and are kept, but no new instances or projects until [idea 22](../docs/ideas/22-validate-opencode-plan-build.md) confirms the boundary is enforced rather than a prompt label.
 
 ## Purpose
 
@@ -98,4 +98,5 @@ Both roles idempotently declare `opencode_net`. Whichever role runs first create
 ## Operational runbook
 
 For deployment steps, secret provisioning, and the verification checklist, see [`docs/runbooks/17-deploy-opencode-on-lab.md`](../../../docs/runbooks/17-deploy-opencode-on-lab.md).
+
 

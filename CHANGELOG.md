@@ -13,13 +13,13 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑11
 
-- **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-retire-opencode-use-mistral-vibe.md)
+- **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-adopt-mistral-vibe.md)
 - **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 49](docs/runbooks/49-opencode-oc-name-space.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(docs)** Correct ADR 44 — management planes join SSO behind a rehearsed break-glass path instead of staying permanently exempt — [ADR 44](docs/decisions/44-authentik-identity-provider.md)
 - **(fix)** Resolve the CA root at renewal run time so a moved path can't break host-certificate renewal — [runbook 40](docs/runbooks/40-deploy-ssh-certificates.md)
 - **(feat)** Stand up the FreeIPA server on `pve2` — the lab's Linux domain, realm `LAB.INTERNAL` under the fleet root — [runbook 41](docs/runbooks/41-deploy-freeipa-server.md)
-- **(docs)** Retire OpenCode as the agent solution — Mistral Vibe (VS Code extension + CLI) is the supported agent; cloudlab OpenCode instances are dormant, no new deployments — [ADR 53](docs/decisions/53-retire-opencode-use-mistral-vibe.md)
+- **(docs)** Adopt Mistral Vibe as the agent — one engine across the VS Code extension, web sandbox, CLI and desktop — [ADR 53](docs/decisions/53-adopt-mistral-vibe.md)
 - **(chore)** Modernize the devcontainer — Ubuntu 26.04 base, locked features, Ansible 2.22 venv — and set the weekly Dependabot / quarterly pin-review cadence — [runbook 12](docs/runbooks/12-codespaces-devcontainer.md) · [ADR 52](docs/decisions/52-devcontainer-dependency-cadence.md)
 - **(docs)** Provision VMs from a cloud image plus cloud-init, never a hand-clicked installer — [ADR 54](docs/decisions/54-vm-provisioning-cloud-image.md)
 - **(feat)** Move the Docker stack cloudlab → `lab` — LAN half live with the OpenCode session history intact; public cutover still pending — [runbook 47](docs/runbooks/47-migrate-cloudlab-docker-to-lab.md)

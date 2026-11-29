@@ -17,7 +17,7 @@
 
 With `homelab`, `prospera` and `test` configured, the new names are `homelab.oc.internal`, `prospera.oc.internal` and `test.oc.internal`.
 
-**No ADR change is needed.** ADR 37 settles `.internal` as the LAN name space and already plans services as `<service>.internal`; this is that shape applying to the OpenCode instances. What it deliberately does *not* do is rename the `-oc` names, which would be a decision about the agent's public surface — and [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) makes the agent dormant, so a rename would spend effort on a retiring surface.
+**No ADR change is needed.** ADR 37 settles `.internal` as the LAN name space and already plans services as `<service>.internal`; this is that shape applying to the OpenCode instances. What it deliberately does *not* do is rename the `-oc` names, which would be a decision about the agent's public surface — and [ADR 53](../decisions/53-adopt-mistral-vibe.md) makes the agent dormant, so a rename would spend effort on a retiring surface.
 
 ## Prerequisites
 
@@ -106,6 +106,6 @@ Cheap and complete, because nothing was renamed:
 ## Related
 
 - [Runbook 47 — migrate the Docker workload stack cloudlab → lab](47-migrate-cloudlab-docker-to-lab.md) — deploys the OpenCode instances this name space addresses (its §6)
-- [ADR 37 — LAN name space `.internal`](../decisions/37-lan-name-space-internal.md) · [ADR 53 — retire OpenCode](../decisions/53-retire-opencode-use-mistral-vibe.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md) · [ADR 24 (2026-11-14 amendment) — edge ingress](../decisions/24-edge-ingress-appliance.md)
+- [ADR 37 — LAN name space `.internal`](../decisions/37-lan-name-space-internal.md) · [ADR 53 — retire OpenCode](../decisions/53-adopt-mistral-vibe.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md) · [ADR 24 (2026-11-14 amendment) — edge ingress](../decisions/24-edge-ingress-appliance.md)
 - [Runbook 37 — internal access stack](37-deploy-internal-access-stack.md) — the `edge` Caddy zones this extends · [Runbook 39 — trust the private CA](39-trust-private-ca.md) — a LAN client needs it before any `https://*.internal` check passes
 - [Runbook 17 — OpenCode on lab](17-deploy-opencode-on-lab.md)

@@ -176,7 +176,7 @@ The three caches are declared `onDemand: true` with `preserveDigest: true`, so a
 
 **Two different things are called "OpenCode" here — keep them apart:**
 
-- **`/var/lib/zot/opencode/`** (this section) — an OCI **namespace in the registry**, holding seven built images (`oc-base`, `oc-homelab`, `oc-prospera`, plus four test images). It is **not** migrated. ADR 21 is dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) ("no new images or tooling investment"), and nothing ran from these images — the containers pulled `ghcr.io/anomalyco/opencode:latest` directly, never a Zot-hosted build. Dropping them is consistent with the retire decision and is what §5 makes final.
+- **`/var/lib/zot/opencode/`** (this section) — an OCI **namespace in the registry**, holding seven built images (`oc-base`, `oc-homelab`, `oc-prospera`, plus four test images). It is **not** migrated. ADR 21 is dormant per [ADR 53](../decisions/53-adopt-mistral-vibe.md) ("no new images or tooling investment"), and nothing ran from these images — the containers pulled `ghcr.io/anomalyco/opencode:latest` directly, never a Zot-hosted build. Dropping them is consistent with the retire decision and is what §5 makes final.
 - **`/var/lib/opencode/`** on the **host** (not in Zot) — the three dormant *instance* data trees, 3.2 GB of `data/`, `state/`, `config/`, `workspace/`. These are a different thing entirely, and they are §3c.
 
 Note on sizing: `docker images` reports ~11.5 GB for the `oc-*` tags, but that double-counts the shared parent layers. On disk in Zot the namespace is **1.6 GB**.
@@ -194,7 +194,7 @@ The role creates `/var/lib/zot` and `/etc/zot`, templates `config.json` with the
 - [x] Second run reports **`changed=0`**
 - [x] `https://zot.internal/v2/` from a LAN client that trusts the fleet root → `401`, not `502`
 
-> **Point of no return, deliberately.** Once step 8 removes cloudlab, the seven `oc-*` images are gone and would have to be rebuilt — base image over the WAN plus build time. [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) says not to invest there, and nothing referenced them, so this is the intended outcome rather than an accident. If that judgement ever changes, the images must be rescued **before** step 8, not after.
+> **Point of no return, deliberately.** Once step 8 removes cloudlab, the seven `oc-*` images are gone and would have to be rebuilt — base image over the WAN plus build time. [ADR 53](../decisions/53-adopt-mistral-vibe.md) says not to invest there, and nothing referenced them, so this is the intended outcome rather than an accident. If that judgement ever changes, the images must be rescued **before** step 8, not after.
 
 At this point every **active** service runs on `lab` and is reachable from the LAN. **The public plane has not moved yet** — `cloud5.ovh` still answers from cloudlab, and nothing on `lab` is exposed beyond `192.168.2.240`.
 
@@ -210,7 +210,7 @@ At this point every **active** service runs on `lab` and is reachable from the L
 
 `/var/lib/opencode` on the cloudlab **host** — 3.2 GB, `data/ state/ config/ workspace/` for `homelab`, `prospera`, `test`. **No Docker volume is involved:** the role bind-mounts these host paths, so the entire subject is one directory.
 
-**Optional, but now wanted.** The instances are **co-supported** again per the [ADR 53 2026-11-29 amendment](../decisions/53-retire-opencode-use-mistral-vibe.md) — OpenCode's explicit Plan/Build mode split is unavailable in Copilot or Vibe. Skipping still leaves the `*-oc.internal` names at **502**, which is a valid choice only if that capability is not wanted.
+**Optional, but now wanted.** The instances are **co-supported** again per the [ADR 53 2026-11-29 amendment](../decisions/53-adopt-mistral-vibe.md) — OpenCode's explicit Plan/Build mode split is unavailable in Copilot or Vibe. Skipping still leaves the `*-oc.internal` names at **502**, which is a valid choice only if that capability is not wanted.
 
 **Deadline:** step 8's `rm -rf`. A bind mount is not a named volume, so `docker compose down --volumes` does **not** remove it.
 
