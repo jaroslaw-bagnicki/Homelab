@@ -7,9 +7,9 @@
 > **Two ordering rules govern the run:**
 >
 > 1. **Portainer is the pilot.** It is the smallest workload on the host and the only one with no state worth carrying — its volume holds one BoltDB file of configuration and an empty `compose/` directory — so it is redeployed from scratch rather than cloned. That makes it a pure test of the deploy path: the base roles, `docker_host`, and a single-service `docker_services` subset on a host that has never run a workload. Nothing else starts on `lab` until step 2's checks pass.
-> 2. **Public access comes last.** `lab` runs the whole stack on the LAN first (steps 2–6), and only then does the edge appliance take over the public plane (step 7). Until then `cloud5.ovh` keeps answering from cloudlab, so every intermediate state is a working state rather than an outage.
+> 2. **Teardown comes before the public cutover, or replaces it.** The stack runs on `lab` first (steps 2–6), then cloudlab is torn down (§7) and the VPS cancelled. The edge cutover (§8) is **conditional** — it runs *before* §7 if the public hostnames must survive, and is skipped entirely if the lab is going LAN-only and the VPS is being cancelled.
 >
-> **What happens to cloudlab, and when:** nothing on it is stopped before step 6 and nothing is deleted before step 8. It keeps serving the public hostnames until step 7, and its data stays the rollback source right through the cutover. The only intended public gap is the few seconds of the dashboard edit in step 7.
+> **What happens to cloudlab, and when:** nothing on it is stopped before §6.1 and nothing is deleted before §7. It keeps serving the public hostnames until either §8 moves them or §7 takes them offline on purpose.
 
 
 The IaC side is already repointed in the repo:
@@ -29,7 +29,7 @@ The IaC side is already repointed in the repo:
 
 > ⚠️ **Still outstanding.** Nothing in steps 1–5 depends on it — those workloads carry no data, and Zot's content regenerates (step 5). The only data at risk is the **OpenCode instance tree** in step 6. Get it into the 3‑2‑1 backup **before step 8**, because step 8 is what deletes cloudlab.
 
-**Not a prerequisite — the step 7 gate.** The **new Cloudflare Tunnel for `edge`** (Zero Trust → Networks → Tunnels → Create, public hostnames `cloud5.ovh` and `*.cloud5.ovh` → `http://127.0.0.1:80`, token in AKV as `cloudflared-tunnel-token-edge`) is needed **only by step 7**, and step 7 is the last step of this run. Since the whole point of the ordering is that public access moves last, a missing tunnel must not hold up steps 1–6: **do not create it before step 6 is signed off**, and do not treat its absence as a reason the run cannot start. Keep its UUID for step 7.3.
+**Not a prerequisite — the §8 gate.** The **new Cloudflare Tunnel for `edge`** (Zero Trust → Networks → Tunnels → Create, public hostnames `cloud5.ovh` and `*.cloud5.ovh` → `http://127.0.0.1:80`, token in AKV as `cloudflared-tunnel-token-edge`) is needed **only by step 7**, and step 7 is the last step of this run. Since the whole point of the ordering is that public access moves last, a missing tunnel must not hold up steps 1–6: **do not create it before step 6 is signed off**, and do not treat its absence as a reason the run cannot start. Keep its UUID for step 7.3.
 
 ## 1. Preflight — read cloudlab before touching lab
 
@@ -129,7 +129,7 @@ ansible-playbook ansible/playbooks/playbook-docker.yml
 
 The names live on `edge`, but only its Caddy role — the caddy-only playbook stops short of `cloudflared`, so no public traffic can move until §4. Note that this run also introduces the Caddyfile's `http://cloud5.ovh` public-zone blocks on `edge`: a listener appears on `edge:80`, but nothing routes to it because `cloudflared` is not installed yet, and `cloud5.ovh` still answers from cloudlab.
 
-Take a copy of the Caddyfile first — it is the rollback artefact step 7.1 leans on, and the role overwrites it in place:
+Take a copy of the Caddyfile first — it is the rollback artefact §8.1 leans on, and the role overwrites it in place:
 
 ```bash
 ssh fleetadm@192.168.2.240 'sudo cp /etc/caddy/Caddyfile /home/fleetadm/Caddyfile.pre-47'
@@ -147,10 +147,10 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml     # edge: caddy role onl
 - [x] From a LAN client that trusts the fleet root (runbook 39): `curl -sI https://portainer.internal` → `200`
 - [x] `curl -s -o /dev/null -w '%{http_code}' https://zot.internal/v2/` → `401` (htpasswd challenge, not a proxy error)
 - [ ] `curl -s https://homelab-oc.internal/global/health` → `{"healthy":true,…}` — **still 502 here, and correct.** Only the *name, TLS and routing* are proven in §4; the container arrives in §6, so the assertion moves to §6.5.
-- [x] `https://cloud5.ovh` still answers from **cloudlab** — the public plane has not moved (step 7)
+- [x] `https://cloud5.ovh` still answers from **cloudlab** — the public plane has not moved (§8)
 
 
-> **Executed 2026-11-28** — Caddyfile backed up to /home/fleetadm/Caddyfile.pre-47 first (2169 B, 5 sites — the step 7.1 rollback artefact), then playbook-caddy.yml: ok=17 changed=2.
+> **Executed 2026-11-28** — Caddyfile backed up to /home/fleetadm/Caddyfile.pre-47 first (2169 B, 5 sites — the §8.1 rollback artefact), then playbook-caddy.yml: ok=17 changed=2.
 >
 > https://portainer.internal → **HTTP/2 200**, leaf issued by Homelab Intermediate CA — the browser access path, so the step 2 tunnel workaround is no longer needed. https://hello.internal → **200**, leaf SAN: hello.internal.
 >
@@ -194,7 +194,7 @@ The role creates `/var/lib/zot` and `/etc/zot`, templates `config.json` with the
 - [x] Second run reports **`changed=0`**
 - [x] `https://zot.internal/v2/` from a LAN client that trusts the fleet root → `401`, not `502`
 
-> **Point of no return, deliberately.** Once step 8 removes cloudlab, the seven `oc-*` images are gone and would have to be rebuilt — base image over the WAN plus build time. [ADR 53](../decisions/53-adopt-mistral-vibe.md) says not to invest there, and nothing referenced them, so this is the intended outcome rather than an accident. If that judgement ever changes, the images must be rescued **before** step 8, not after.
+> **Point of no return, deliberately.** Once §7 removes cloudlab, the seven `oc-*` images are gone and would have to be rebuilt — base image over the WAN plus build time. [ADR 53](../decisions/53-adopt-mistral-vibe.md) says not to invest there, and nothing referenced them, so this is the intended outcome rather than an accident. If that judgement ever changes, the images must be rescued **before** step 8, not after.
 
 At this point every **active** service runs on `lab` and is reachable from the LAN. **The public plane has not moved yet** — `cloud5.ovh` still answers from cloudlab, and nothing on `lab` is exposed beyond `192.168.2.240`.
 
@@ -212,7 +212,7 @@ At this point every **active** service runs on `lab` and is reachable from the L
 
 **Optional, but now wanted.** The instances are **co-supported** again per the [ADR 53 2026-11-29 amendment](../decisions/53-adopt-mistral-vibe.md) — OpenCode's explicit Plan/Build mode split is unavailable in Copilot or Vibe. Skipping still leaves the `*-oc.internal` names at **502**, which is a valid choice only if that capability is not wanted.
 
-**Deadline:** step 8's `rm -rf`. A bind mount is not a named volume, so `docker compose down --volumes` does **not** remove it.
+**Deadline:** §7's `rm -rf`. A bind mount is not a named volume, so `docker compose down --volumes` does **not** remove it.
 
 Session history lives in `data/` (`opencode.db`, `auth.json`); `config/` is small; `workspace/` is usually the bulk and may be pushed to a remote already. Container env, `/etc/opencode/ingress/` and Caddy's own volumes are re-created by the role — not migrated.
 
@@ -297,17 +297,66 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 > **Not reproducible from the repo yet:** the 3.12 venv and the env aliases exist only in the executing container. Both are controller-side defects worth their own change — see [ADR 52](../decisions/52-devcontainer-dependency-cadence.md) for the Python/SDK conflict, and `Initialize-HomelabFleetSession.ps1` for the variable names.
 
 
-## 7. Public access — the edge appliance takes over (last)
+## 7. Teardown on cloudlab, and cancel the VPS
 
-> **Gate: steps 1–6 are signed off before this section starts.** The **active** stack runs on `lab`, its LAN names answer through `edge`, the workload playbooks report `changed=0`, and `https://cloud5.ovh` is still served by cloudlab. The deferred OpenCode state (final section) does not gate this. Until the gate is met this section does not begin — the tunnel is created here, not earlier, because the ordering rule is that public access moves last.
+**Steps 1–6 are signed off before this section starts** — the active stack runs on `lab` and its LAN names answer through `edge`. Nothing here depends on the public plane moving.
 
-### 7.1 Prepare the edge box
+> ⚠️ **This section takes `cloud5.ovh` offline, permanently.** The public hostnames are still served **by cloudlab** — verified 2026-11-29, the response body reads `cloudlab — cloud5.ovh`. The `edge` tunnel does not exist yet (no `cloudflared-tunnel-token-edge` in AKV, `cloudflared` inactive on `edge`). So the moment the stack below comes down, the public names have no replacement.
+>
+> **Accept that, or do §8 first.** Two valid readings of "the lab is LAN-only now":
+>
+> | If you want… | Do |
+> |---|---|
+> | **LAN-only, and the public names are no longer wanted** — the VPS is being cancelled, so there is nothing to cut over *to* | this section, top to bottom. The names go dark and step 8 becomes a historical note |
+> | **Public access preserved on `edge`** | §8 **before** this section — it needs the tunnel to exist, and it needs cloudlab's connector alive while the DNS flips |
+>
+> The rollback in this section is time-boxed by the Contabo cancellation: once the subscription ends there is no host to go back to.
 
-No eMMC snapshot before this step: runbook 24 already produces a restorable image, and the change here is additive (a package, a config dir and a new Caddy listener) with a clean reverse — stop `cloudflared`, drop its unit and restore `/etc/caddy/Caddyfile` from the copy taken in §3a-bis.
+- [ ] **Confirm `lab` survives on its own** — with cloudlab's stack down, nothing on `lab` should depend on it:
+  ```sh
+  ssh fleetadm@192.168.2.200 'sudo docker ps --format "{{.Names}} {{.Status}}"; systemctl is-active docker'
+  ```
+  All eight containers up (`portainer`, `caddy`, `hello`, `zot`, `caddy-opencode`, `opencode-homelab`, `opencode-prospera`, `opencode-test`). The three OpenCode instances are the ones that were stopped on cloudlab during §6.1 — they must be running here.
 
-- [ ] The `edge` tunnel exists in the Zero Trust dashboard, its public hostnames are set on **it** (`cloud5.ovh`, `*.cloud5.ovh` → `http://127.0.0.1:80`), and its token is in AKV as `cloudflared-tunnel-token-edge` (Prerequisites)
+- [ ] **Stop the stack and drop its named volumes** on cloudlab:
+  ```sh
+  ssh fleetadm@173.249.27.13 'cd /opt/docker && sudo docker compose down --volumes'
+  ```
+  `--volumes` is required: `down` alone leaves the named `portainer_data` volume behind. Then confirm nothing survived — `docker ps -a` and `docker volume ls` show no stack leftovers.
 
-### 7.2 Bring the new tunnel up and prove it before any DNS change
+- [ ] **Remove the OpenCode host tree by hand — `--volumes` does not touch it.** `/var/lib/opencode` is a bind mount, not a named volume, so it is still there after the step above. Only delete it once §6 is signed off and the archive on `lab` is verified:
+  ```sh
+  ssh fleetadm@173.249.27.13 'sudo rm -rf /var/lib/opencode && (sudo test -d /var/lib/opencode && echo "STILL THERE" || echo "gone")'   # expect: gone
+  ```
+  Leaving it would be the worst of both worlds — the runbook says the state moved, while a full 3.2 GB copy lingers on a VPS that is about to disappear.
+
+- [ ] **Archive on `lab` is the only remaining copy.** Before cancelling anything, confirm it exists and is intact — it is now copy 2 of nothing, so treat it as the sole rollback for §6:
+  ```sh
+  ssh fleetadm@192.168.2.200 'sudo ls -lh /var/backups/opencode-migration.tgz && sudo sha256sum /var/backups/opencode-migration.tgz'
+  ```
+  → `bc0376bf6b51c12d2e61c929bed063c7b5c2eaa5b302f7b90f4f24a380d4e716`
+
+- [ ] **Delete cloudlab's tunnel in Zero Trust** — with the VPS going away the connector is dead weight, and a leaked connector would keep retrying. Its `cloudflared` service stops with the stack above.
+
+- [ ] **Cancel the Contabo subscription.** This is the point of no return and it is outside Ansible — it happens in the Contabo control panel, and it invalidates every rollback in this runbook.
+
+- [ ] **Record the decommission.** `cloudlab` stays in `docs/overview.md` and `docs/hardware.md` marked 🪦 per the retirements convention — the state docs are a map with tombstones, not a diff. The `cloudlab-vps-key-priv` secret and `scripts/Import-HomelabCloudlabKey.ps1` retire with it; the `[vps]` inventory group and `ansible/host_vars/cloudlab.yml` go too, once nothing references them.
+
+> **What is lost and cannot be rebuilt.** The seven `oc-*` images in `/var/lib/zot/opencode/` were dropped in §5, and the Zot caches regenerate. Everything else on cloudlab was either stateless or migrated in §6. There is no second chance on anything left behind.
+
+## 8. Public access — the edge appliance takes over (only if public names are wanted)
+
+> **This section is now conditional.** It applies only if the public hostnames must survive — otherwise §7 has already taken them offline deliberately and this is dead documentation kept for the day a public plane is wanted again.
+>
+> **It must run before §7**, because it needs cloudlab's connector alive while the DNS flips, and it needs the `edge` tunnel to exist first.
+
+### 8.1 Prepare the edge box
+
+No eMMC snapshot before this step: runbook 24 already produces a restorable image, and the change here is additive (a package, a config dir and a new Caddy listener) with a clean reverse — stop `cloudflared`, drop its unit and restore `/etc/caddy/Caddyfile` from the copy taken in §4.
+
+- [ ] The `edge` tunnel exists in the Zero Trust dashboard, its public hostnames are set on **it** (`cloud5.ovh`, `*.cloud5.ovh` → `http://127.0.0.1:80`), and its token is in AKV as `cloudflared-tunnel-token-edge` — **verified absent 2026-11-29**
+
+### 8.2 Bring the new tunnel up and prove it before any DNS change
 
 The two tunnels are independent, so nothing here disturbs cloudlab: its connector keeps serving `cloud5.ovh` from the old tunnel while the new one is verified. That is the whole reason for building a dedicated tunnel instead of reusing the UUID — a shared tunnel would put both connectors behind one service target, and the half of the traffic that landed on `edge` would fail until the target changed.
 
@@ -315,7 +364,7 @@ The two tunnels are independent, so nothing here disturbs cloudlab: its connecto
 ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (idempotent) → cloudflared
 ```
 
-The `caddy` role is already converged from step 4, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles.
+The `caddy` role is already converged from §4, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles.
 
 - [ ] `systemctl is-active cloudflared` → `active`; `journalctl -u cloudflared | grep -i 'connection.*registered'`
 - [ ] Zero Trust → Tunnels → the **`edge`** tunnel → Connectors shows `edge` **Active**
@@ -329,33 +378,19 @@ curl -sI https://edge-check.cloud5.ovh    # 200, body `lab — cloud5.ovh`
 
 - [ ] The check hostname answers 200 through the new tunnel, and `https://cloud5.ovh` is still served by cloudlab
 
-### 7.3 Cut the DNS over — and keep the old tunnel for rollback
+### 8.3 Cut the DNS over — and keep the old tunnel for rollback
 
 1. Repoint `cloud5.ovh` and `*.cloud5.ovh` from `<old-uuid>.cfargotunnel.com` to `<new-uuid>.cfargotunnel.com` (the apex is a flattened CNAME, as it is today).
 2. Delete the temporary `edge-check` record and its hostname on the new tunnel.
 3. Verify from the internet: `curl -sI https://cloud5.ovh` → 200 (`lab — …` body), `https://portainer.cloud5.ovh`, `https://homelab-oc.cloud5.ovh/global/health` (basic auth), `https://zot.cloud5.ovh/v2/` → 401. The edge Caddy access log shows the proxied requests; the lab origin Caddy logs the `Host`-routed hops.
 
-DNS propagation is the only gap, and cloudlab's tunnel stays up (with its containers) until step 8 — so rollback is a second DNS flip, not a rebuild.
-
-## 8. Teardown on cloudlab
-
-**Only after step 7.3 is verified**, not before: until then cloudlab's containers and volumes are the rollback target, and it is the copy that makes step 8 real rather than theoretical.
-
-- [ ] `cd /opt/docker && sudo docker compose down --volumes` on cloudlab — `--volumes` is required: `down` alone leaves the named `portainer_data` volume behind. Then confirm nothing survived: `docker ps -a` and `docker volume ls` show no stack leftovers.
-- [ ] **Remove the OpenCode host tree by hand — `--volumes` does not touch it.** `/var/lib/opencode` is a bind mount, not a named volume, so it is still there after the step above. Only delete it once §6.5 is signed off and the archive on `lab` has been verified:
-  ```sh
-  sudo rm -rf /var/lib/opencode
-  sudo test -d /var/lib/opencode && echo 'STILL THERE' || echo 'gone'   # expect: gone
-  ```
-  Leaving it would be the worst of both worlds — the runbook says the state moved, while a full 3.2 GB copy lingers on a VPS that is being decommissioned.
-- [ ] Once the public hostnames have answered from `edge` for a day and nothing needed flipping back: delete cloudlab's tunnel in Zero Trust and stop its `cloudflared` service — the old tunnel is dead weight and its leaked connector would keep trying
-- [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on. The `cloudlab-vps-key-priv` secret and its `scripts/Import-HomelabCloudlabKey.ps1` loader retire **with that decommission**, not here: until the VPS is gone, the fleet key is what opens it (§Prerequisites) and the loader is only dead weight, not a security gap.
+DNS propagation is the only gap, and cloudlab's tunnel stays up (with its containers) until §7 — so rollback is a second DNS flip, not a rebuild.
 
 ## 9. Post-migration state
 
-- Workload rows in `docs/overview.md` show `lab` (stack) and `edge` (tunnel + public Caddy zone); the lab origin hop is ADR 34's temporary exception (edge→lab :8080, edge-IP-only DOCKER-USER rule).
-- Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca, the public zone on loopback), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
-- Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` — both flow to VictoriaLogs.
+- Workload rows in `docs/overview.md` show `lab` (the stack), and `edge` only for the LAN zones — the public plane is either gone with the VPS (§7 taken as read) or moved to `edge` (§8).
+- Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
+- Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` when the tunnel exists — both flow to VictoriaLogs.
 - OpenCode is reachable on `<instance>-oc.internal`; the name space is unchanged by this migration.
 
 ---
@@ -366,8 +401,9 @@ Not a step — an escape hatch, used only if a check fails. Kept out of the numb
 
 - **Pilot (step 2):** `sudo docker compose down` in `/opt/docker` on `lab` and remove the `portainer_data` volume — nothing left cloudlab in this step, so there is nothing to undo there.
 - **Stack (steps 3–5):** `sudo docker compose down` in `/opt/docker` on `lab`. Zot and the caches rebuild from step 5; Portainer's volume is the only thing worth removing explicitly.
-- **OpenCode (step 6):** the copy is read-only on cloudlab — `sudo docker start` the three instances and they resume as before. On `lab`, `docker compose down` in `/etc/opencode/ingress` plus the instance containers, then `sudo rm -rf /var/lib/opencode` — the restore in §6.5 wrote over the host tree, and unlike a named volume it is not cleaned up by `compose down --volumes`.
-- **Public plane (step 7):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running until step 8, so this is a DNS edit, not a rebuild. Only after step 8's tunnel deletion does rollback need the old tunnel recreated.
+- **OpenCode (step 6):** the copy is read-only on cloudlab — `sudo docker start` the three instances and they resume as before. On `lab`, `docker compose down` in `/etc/opencode/ingress` plus the instance containers, then `sudo rm -rf /var/lib/opencode` — the restore in §6.3 wrote over the host tree, and unlike a named volume it is not cleaned up by `compose down --volumes`.
+- **Teardown (§7):** there is **no rollback once the stack is down** — `--volumes` and the `rm -rf` are destructive, and the Contabo cancellation makes the host itself unrecoverable. Before cancelling, the only way back is rebuilding from `/var/backups/opencode-migration.tgz` on `lab` (§6.1) plus the Compose files in the repo. That archive is the whole rollback for OpenCode once cloudlab is gone.
+- **Public plane (§8):** repoint the two CNAMEs back to `<old-uuid>.cfargotunnel.com` — cloudlab's tunnel and containers are still running, so this is a DNS edit, not a rebuild. **This only works if §8 ran before §7**; after teardown there is no old tunnel to point at.
 - **IaC:** revert the merge of this branch.
 
 ## Related
