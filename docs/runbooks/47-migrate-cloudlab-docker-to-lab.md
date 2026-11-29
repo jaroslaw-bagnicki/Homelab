@@ -268,12 +268,13 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 - [x] Each DB reports `ok`
 - [x] `auth.json` travelled with `data/` — no re-login needed: `sudo ls /var/lib/opencode/*/data/auth.json`
 - [x] Health answers — **basic auth required**, a bare request is a 401 and proves nothing:
-  ```sh
-  PW=$(Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name opencode-homelab-server-password -AsPlainText)
-  ssh fleetadm@192.168.2.200 "sudo docker exec caddy-opencode wget -qO- \
-    --header 'Authorization: Basic $(printf %s \"opencode:$PW\" | base64)' \
-    http://opencode-homelab:4096/global/health"
+  ```powershell
+  $pw = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name opencode-homelab-server-password -AsPlainText
+  $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("opencode:$pw"))
+  ssh fleetadm@192.168.2.200 "sudo docker exec caddy-opencode wget -qO- --header 'Authorization: Basic $auth' http://opencode-homelab:4096/global/health"
   ```
+  Run from the controller, which is PowerShell (`pwsh`) — the repo's primary shell. The mixed
+  `PW=…` + `Get-AzKeyVaultSecret` form this replaced could not run in either shell.
   → `{"healthy":true,…}`
 - [x] The WebUI lists the pre-migration sessions — 82 sessions, 9 610 messages in `homelab`
 - [x] `https://homelab-oc.internal/global/health` answers instead of 502
@@ -312,8 +313,7 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
 - [x] **Remove what Compose never created** — the three OpenCode instances are `docker_container` objects,
   invisible to every `down`:
   ```sh
-  ssh fleetadm@173.249.27.13 'sudo docker rm -f opencode-homelab opencode-prospera opencode-test
-                              sudo docker network rm homelab_net opencode_net'
+  ssh fleetadm@173.249.27.13 'sudo docker rm -f opencode-homelab opencode-prospera opencode-test; sudo docker network rm homelab_net opencode_net'
   ```
 
 - [x] **Prune images and build cache** — `compose down` leaves both, and they dominate the disk:
@@ -326,8 +326,7 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
 - [x] **Delete the host trees — `--volumes` never touches them.** They are bind mounts, so they survive every step
   above:
   ```sh
-  ssh fleetadm@173.249.27.13 'sudo rm -rf /var/lib/opencode /var/lib/zot /tmp/opencode-migration.tgz
-                              sudo test -d /var/lib/opencode && echo "STILL THERE" || echo "gone"'
+  ssh fleetadm@173.249.27.13 'sudo rm -rf /var/lib/opencode /var/lib/zot /tmp/opencode-migration.tgz; sudo test -d /var/lib/opencode && echo "STILL THERE" || echo "gone"'
   ```
 
 - [x] **The `lab` archive is now the only copy** — verify before cancelling anything:
@@ -358,8 +357,8 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
   > so rotating the secret alone leaves the **live** password unchanged while the vault claims otherwise. Change it in
   > the UI (writes BoltDB directly) or recreate the volume — it holds one config database and no stacks.
 
-- [x] **Zero Trust cleanup — dashboard only, no API token exists for it.** Three separate objects; steps 1 and 2
-  ran on 2026-11-29, step 3 did not:
+- [x] **Zero Trust cleanup — dashboard only, no API token exists for it.** All three objects are gone as of
+  2026-11-29:
 
   1. **✅ Delete `cloudlab-tunnel`** (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account
      `b7208cffa068d8f825142ea9fd426558`) → **this is the credential revocation.** The shred removed the copy of
@@ -408,7 +407,7 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
 >
 > So this is not "run before §7" any more — §7 has happened. This section is how you rebuild a public plane on `edge` from scratch, and it starts by **rotating the tunnel token** rather than reusing the disclosed one.
 >
-> **What "restore" now costs:** a tunnel with **one route**, a token in Key Vault, `cloudflared` on `edge` (§8.2), one CNAME, and deleting the dead cloudlab tunnel and its Access application. Nothing here can be undone by reverting a commit; it is dashboard state.
+> **What "restore" now costs:** a tunnel with **one route**, a token in Key Vault, `cloudflared` on `edge` (§8.2), one DNS record, and deleting the dead cloudlab tunnel and its Access application. Nothing here can be undone by reverting a commit; it is dashboard state.
 >
 > 🎯 **Scope: `hello` only.** [ADR 24's 2026-11-29 amendment](../decisions/24-edge-ingress-appliance.md) shrinks the public plane to a single name. Portainer, the OpenCode instances and Zot are **LAN-only** and reach a remote client through the **WireGuard VPN** on the OPNsense router — never a public hostname. Do not re-add the wildcard: a wildcard publishes every future service by accident, which is exactly what this amendment exists to prevent.
 
@@ -430,7 +429,11 @@ No eMMC snapshot before this step: runbook 24 already produces a restorable imag
    Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name cloudflared-tunnel-token-edge `
      -SecretValue (ConvertTo-SecureString -AsPlainText '<token from the homelab-tunnel page>' -Force)
    ```
-   The `cloudflared` role fetches it at run time — never written to `edge` as a file, which is the failure mode that leaked the old one.
+   **The role does write it to `edge`** — `/etc/cloudflared/.env`, mode `0600`, root-owned, consumed by the
+   systemd unit's `EnvironmentFile`. `no_log: true` keeps it out of the playbook output and off the controller, but
+   it is on the host's disk. Verified 2026-11-29: the file is 198 B and contains `TUNNEL_TOKEN`. This is a
+   narrower exposure than cloudlab's `/opt/docker/.env` (world-readable on a decommissioned host), not the absence
+   of one — and it means **rotating the token means rewriting that file**, which the next playbook run does.
 3. **Delete the retired tunnel and its dead surface** — this is what revokes the disclosed cloudlab token:
    - Zero Trust → Networks → Tunnels → **`cloudlab-tunnel`** → Delete (it still holds 4 routes: `cloud5.ovh`, `*.cloud5.ovh`, `zot.cloud5.ovh`, `portainer.cloud5.ovh`)
    - Access → Applications → delete the app for `portainer.cloud5.ovh`; it guards a name that will no longer exist
@@ -468,7 +471,9 @@ ansible-playbook ansible/playbooks/playbook-edge.yml
   done   # all four: 0 bytes
   ```
   `grep -n cloud5 /etc/caddy/Caddyfile` shows a single block, `http://hello.cloud5.ovh {`.
-- [ ] Zero Trust → Tunnels → `homelab-tunnel` → Connectors shows the `edge` replica **Active** (dashboard only; the local unit and the `hello` 200 both confirm the connector is registered)
+- [x] The `edge` connector is registered — `systemctl is-active cloudflared` reports `active`, and the journal holds
+  four `Registered tunnel connection` entries (`connIndex` 0–3, locations `waw03`/`waw06`, QUIC, `event=0`), which is
+  the local proof that the Zero Trust Connectors view shows the replica **Active**
 
 ### 8.3 Point DNS at the new tunnel — and verify the surface is minimal
 
@@ -487,8 +492,8 @@ ansible-playbook ansible/playbooks/playbook-edge.yml
 
 ## 9. Post-migration state
 
-- Workload rows in `docs/overview.md` show `lab` (the stack), and `edge` only for the LAN zones. The public plane is **offline**: §7 stopped the only connector and the `edge` tunnel was never provisioned, so §8 is a rebuild-from-scratch path, not a cutover.
-- **Tunnel credentials are one-shot.** The cloudlab token was disclosed (plaintext in `/opt/docker/.env` on a decommissioned host), so §8 **creates a new tunnel** rather than reusing the UUID — a new tunnel means a new token, and deleting the old one revokes the disclosed credential. No tunnel token is ever written to a host filesystem; the `cloudflared` role reads it from Key Vault.
+- Workload rows in `docs/overview.md` show `lab` (the stack), and `edge` for the LAN zones **and** the public zone. The public plane is **up, and deliberately minimal**: `homelab-tunnel` on `edge` routes exactly one name, `hello.cloud5.ovh` → `http://127.0.0.1:80`, which answered **200** from the internet on 2026-11-29. `cloud5.ovh`, `*.cloud5.ovh`, `portainer` and `zot` are NXDOMAIN — the wildcard is retired on purpose ([ADR 24](../decisions/24-edge-ingress-appliance.md)'s 2026-11-29 amendment), so a future service is never published by accident.
+- **Tunnel credentials are one-shot.** The cloudlab token was disclosed (plaintext in `/opt/docker/.env` on a decommissioned host), so §8 **creates a new tunnel** rather than reusing the UUID — a new tunnel means a new token, and deleting the old one revokes the disclosed credential. The `cloudflared` role reads the live token from Key Vault at run time and renders it into `/etc/cloudflared/.env` (mode `0600`, root-owned) for the systemd unit; rotating it therefore means updating the AKV secret **and** re-running the role.
 - Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
 - Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` when the tunnel exists — both flow to VictoriaLogs.
 - OpenCode is reachable on `<instance>-oc.internal`; the name space is unchanged by this migration.
@@ -512,4 +517,3 @@ Not a step — an escape hatch, used only if a check fails. Kept out of the numb
 - [ADR 24 (2026-11-14 amendment) — Remote access: Cloudflare Tunnel on edge](../decisions/24-edge-ingress-appliance.md) · [ADR 22 — k3s + Arc](../decisions/22-k3s-arc-homelab.md) · [ADR 19 — tunnel HTTP origin](../decisions/19-cloudflare-tunnel-http-origin.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md) · [ADR 37 — LAN name space `.internal`](../decisions/37-lan-name-space-internal.md)
 - [ADR 49 — 3‑2‑1 backup strategy](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50 — Backblaze B2 off-site](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 48 — FreeIPA backup, the same NAS-share gap](48-freeipa-backup-restore.md)
 - [Runbook 16 — docker_services role](16-docker-services-ansible-role.md) · [Runbook 17 — OpenCode on lab](17-deploy-opencode-on-lab.md) · [Runbook 20 — Zot](20-deploy-zot.md) · [Runbook 24 — edge appliance](24-edge-appliance.md)
-- [Runbook 49 — the `oc` name space for the OpenCode instances](49-opencode-oc-name-space.md) — optional, separate from this migration

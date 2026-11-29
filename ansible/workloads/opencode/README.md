@@ -1,6 +1,6 @@
 # OpenCode workload
 
-> ♻️ **Active 2026-11-29:** OpenCode is a co-supported agent — its explicit Plan/Build mode split is unavailable in Copilot or Vibe ([ADR 53](../decisions/53-adopt-mistral-vibe.md) adopts Vibe, and does not prohibit other agents). The instances run on `lab` (runbook 47 §6) and are kept, but no new instances or projects until [idea 22](../docs/ideas/22-validate-opencode-plan-build.md) confirms the boundary is enforced rather than a prompt label.
+> ♻️ **Co-supported 2026-11-29:** OpenCode is a co-supported agent — its explicit Plan/Build mode split is unavailable in Copilot or Vibe ([ADR 53](../../../docs/decisions/53-adopt-mistral-vibe.md) adopts Vibe and does not prohibit other agents). The instances run on `lab` (runbook 47 §6) and are kept, but no new instances or projects until [idea 22](../../../docs/ideas/22-validate-opencode-2.md) settles whether the boundary survives OpenCode 2.0.
 
 ## Purpose
 

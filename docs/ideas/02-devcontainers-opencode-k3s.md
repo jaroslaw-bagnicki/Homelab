@@ -1,6 +1,6 @@
 # Idea 02 - DevContainers for OpenCode with DevPod
 
-**Status**: ⛔ Retired per [ADR 53](../decisions/53-adopt-mistral-vibe.md) (2026-11-21) — previously 🚧 On Hold; OpenCode is no longer the agent, use Mistral Vibe
+**Status**: ⛔ Retired (2026-11-21) — previously 🚧 On Hold. This *DevContainer/DevPod* delivery idea is retired; OpenCode itself remains a co-supported agent ([ADR 53](../decisions/53-adopt-mistral-vibe.md)'s 2026-11-29 amendment), served from `lab` rather than per-project containers
 **Date**: 2026-08-07
 **Sources**:
 - [Gemini thread 1](https://share.gemini.google/H5JtxyWxJVTl) - Dev Container standard and K3s orchestration

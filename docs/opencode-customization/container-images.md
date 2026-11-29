@@ -1,6 +1,6 @@
 # Per-Project OpenCode Container Images
 
-> ♻️ **Active again 2026-11-29** (was dormant per [ADR 53](../decisions/53-adopt-mistral-vibe.md):** historical record only — no new images; the existing `docker/opencode-*` builds serve the dormant cloudlab instances.
+> 📜 **Historical record only** — no new images. The existing `docker/opencode-*` builds serve the instances now running on `lab`; OpenCode is co-supported per [ADR 53](../decisions/53-adopt-mistral-vibe.md)'s 2026-11-29 amendment.
 
 > Container image hierarchy for per-project OpenCode instances — base image + project-specific tooling baked into layers, not installed at startup. Per ADR 21.
 

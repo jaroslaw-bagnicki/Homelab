@@ -55,3 +55,30 @@ a desktop app, all able to reach OpenAI-compatible endpoints. The Dev Container 
   the reason the model split works away from the workstation.
 - **A different OpenAI-compatible agent** — deferred rather than rejected: Vibe's four surfaces on one engine
   are the differentiator, and swapping the agent is a smaller decision than swapping the substrate.
+
+---
+
+## Amendment — 2026-11-29 (OpenCode stays as a co-supported agent)
+
+**OpenCode is not retired.** The original decision is an *adoption* of Mistral Vibe, and adopting one agent does
+not remove the others: `AGENTS.md`, the Dev Container and the fleet never restricted which agent may run. OpenCode
+therefore remains a **co-supported** agent alongside Vibe, and the per-project server instances continue to run —
+now on `lab`, after the migration in [runbook 47](../runbooks/47-migrate-cloudlab-docker-to-lab.md).
+
+**Why OpenCode is worth keeping.** It is the only one of the three agents with an **explicit Plan/Build mode split**
+— a hard mode gate the operator switches, not a prompt instruction the model may drift from. Copilot and Vibe
+both leave planning and building in one continuous context. That is a capability difference, not a preference, and
+it is why the instances were migrated rather than deleted with the VPS.
+
+**What this amendment does not do.** It does not revive OpenCode as the *default*. Vibe remains the adoption target
+for daily work ([ADR 51](51-ai-model-split-deepseek-mistral.md) splits the models across it), and no new OpenCode
+instances or projects are created until [idea 22](../ideas/22-validate-opencode-2.md) settles whether OpenCode 2.0
+still provides that boundary and whether its SQLite schema migrates reversibly on a copy.
+
+**Consequences:**
+
+- `ansible/workloads/opencode/` is **active**, not dormant — its status banners say co-supported.
+- The instances hold provider API keys and a shell, so they stay **LAN-only** and are reached over the VPN, never a
+  public hostname ([ADR 24](24-edge-ingress-appliance.md)'s 2026-11-29 amendment).
+- Documents that previously read "retired per ADR 53" keep that history as a dated note; the operative status is
+  co-supported.

@@ -1,6 +1,6 @@
 # Azure Service Principal for OpenCode Instances
 
-> ♻️ **Active again 2026-11-29** (dormant between 2026-11-21 and the reinstatement):** OpenCode is retired — this SP pattern is kept for the existing cloudlab instances only; new workloads use the ADR 16 pattern with their own identity.
+> ♻️ **Co-supported 2026-11-29** (dormant between 2026-11-21 and the reinstatement) — OpenCode is a co-supported agent per [ADR 53](../decisions/53-adopt-mistral-vibe.md)'s amendment, and the three instances now run on **`lab`**. This service-principal pattern is kept for them; note the SP is not installed in the Dev Container, and new workloads should use the [ADR 16](../decisions/16-agent-identity-pattern.md) pattern with their own identity.
 
 > One-time bootstrap + ongoing rotation: a Service Principal dedicated to the `homelab-oc` OpenCode instance, stored in `homelab-bysxdb-kv` Key Vault and injected by Ansible as container env vars (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`). The Azure SDK + Azure MCP server read these via `DefaultAzureCredential` → `EnvironmentCredential`.
 
