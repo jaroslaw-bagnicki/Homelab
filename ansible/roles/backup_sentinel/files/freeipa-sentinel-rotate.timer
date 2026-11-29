@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily sentinel rotation after the 02:30 vzdump job on pve2
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

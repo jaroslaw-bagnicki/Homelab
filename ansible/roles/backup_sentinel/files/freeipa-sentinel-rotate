@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# freeipa-sentinel-rotate — keep exactly one VERIFIED artefact of VM 250's vzdump
+# backups on pve2 'local' protected (protected = exempt from prune-backups).
+#
+# Run daily by freeipa-sentinel-rotate.timer after the 02:30 vzdump job
+# (runbook 48 §4). Invariants:
+#   * at least one protected copy exists at every instant — protect the
+#     verified newest BEFORE releasing any previous sentinel;
+#   * the newest is verified (size floor + zstd container test) before it may
+#     become the sentinel — a corrupt artefact must never be pinned as the
+#     only prune-exempt copy.
+set -euo pipefail
+
+NODE="pve2"
+STORAGE="local"
+VMID="250"
+MIN_SIZE=$((1024 * 1024 * 1024))   # 1 GiB floor; the measured artefact is ~1.71 GiB
+TAG="freeipa-sentinel-rotate"
+
+log() { logger -t "$TAG" -- "$*"; }
+
+# volid <TAB> ctime <TAB> size <TAB> protected — oldest first.
+mapfile -t rows < <(pvesh get "/nodes/${NODE}/storage/${STORAGE}/content" \
+    --content backup --vmid "${VMID}" --output-format json | python3 -c '
+import json, sys
+rows = sorted(json.load(sys.stdin), key=lambda e: e.get("ctime", 0))
+for e in rows:
+    print(e["volid"], e.get("ctime", 0), e.get("size", 0),
+          1 if e.get("protected") else 0, sep="\t")
+')
+
+if [ "${#rows[@]}" -eq 0 ]; then
+    log "ERROR: no backup artefacts for vmid ${VMID} on ${NODE}/${STORAGE}"
+    exit 1
+fi
+
+newest="${rows[-1]}"
+n_volid="$(cut -f1 <<<"${newest}")"
+n_size="$(cut -f3 <<<"${newest}")"
+n_prot="$(cut -f4 <<<"${newest}")"
+
+if [ "${n_size}" -lt "${MIN_SIZE}" ]; then
+    log "ERROR: newest artefact ${n_volid} is only ${n_size} bytes (< ${MIN_SIZE}); not rotating"
+    exit 1
+fi
+if [[ "${n_volid}" == *.zst ]]; then
+    zstd -q -t "$(pvesm path "${n_volid}")" \
+        || { log "ERROR: zstd integrity test failed for ${n_volid}; not rotating"; exit 1; }
+fi
+
+if [ "${n_prot}" -eq 1 ]; then
+    log "newest artefact ${n_volid} is already the protected sentinel; nothing to do"
+    exit 0
+fi
+
+pvesh set "/nodes/${NODE}/storage/${STORAGE}/content/${n_volid}" --protected 1
+log "protected verified newest artefact ${n_volid}"
+
+while IFS=$'\t' read -r volid _ctime _size prot; do
+    if [ "${prot}" -eq 1 ] && [ "${volid}" != "${n_volid}" ]; then
+        pvesh set "/nodes/${NODE}/storage/${STORAGE}/content/${volid}" --protected 0
+        log "released previous sentinel ${volid}"
+    fi
+done <<<"$(printf '%s\n' "${rows[@]}")"
