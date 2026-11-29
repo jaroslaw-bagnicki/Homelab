@@ -385,13 +385,21 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
 - [x] **Cancel the Contabo subscription** — control panel, *Cancel VPS/VDS*, instance `vml33786858`. Submitted
   2026-11-29, **termination 2026-12-16**: the host answers until then, after which its data is unrecoverable.
 
+- [x] **Power the VPS off** — control panel → the instance → **Power Off**. The subscription bill runs to the
+  termination date either way, but a powered-off host cannot be reached, cannot run anything, and cannot be
+  compromised; the fleet key that still opens it is only useful for a revisit before the host is deleted. Powering
+  off is therefore the point where the host stops being part of the fleet, ahead of the billing end date.
+
 - [ ] **Record the decommission after 2026-12-16** — 🪦 in `docs/overview.md` and `docs/hardware.md`; retire the
   `cloudlab-vps-key-priv` secret, `Import-HomelabCloudlabKey.ps1`, the `[vps]` inventory group and
-  `host_vars/cloudlab.yml`. Deferred so the fleet key still opens the host if the cancellation needs revisiting.
+  `host_vars/cloudlab.yml`. Deferred until the host is actually deleted, so the key still opens it if anything
+  needs a final look.
 
 > ✅ **Executed 2026-11-29.** Disk **37 G → 8.6 G**. Base system intact (`ssh` on :22, `docker` active, Arc
-> **Connected**). Portainer `/api/auth` 200; Zot 200/401/401; all three OpenCode live envs match their vault
-> secrets. `generated-by-azure` removed from `labadmin`; `lenovo-slim` kept deliberately.
+> **Connected**) at the time of teardown. Subscription cancelled with termination **2026-12-16**, and the instance
+> **powered off** the same day — so `173.249.27.13` no longer answers. Portainer `/api/auth` 200; Zot 200/401/401;
+> all three OpenCode live envs match their vault secrets. `generated-by-azure` removed from `labadmin`;
+> `lenovo-slim` kept deliberately.
 ## 8. Public access — the edge appliance takes over (only if public names are wanted)
 
 > **This section is conditional, and it is now the *only* way back to a public plane.** §7 ran on 2026-11-29 and took `cloud5.ovh` offline deliberately: cloudlab's connector was the only one serving it, and the `edge` tunnel had never been created. The names are down (HTTP **530**), the DNS still points at a dead `*.cfargotunnel.com`, and a **Cloudflare Access** application for `portainer.cloud5.ovh` is still live and serving a login page for a backend that no longer exists.
