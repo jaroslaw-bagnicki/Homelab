@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑11
 
+- **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 49](docs/runbooks/49-opencode-oc-name-space.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(docs)** Correct ADR 44 — management planes join SSO behind a rehearsed break-glass path instead of staying permanently exempt — [ADR 44](docs/decisions/44-authentik-identity-provider.md)
 - **(fix)** Resolve the CA root at renewal run time so a moved path can't break host-certificate renewal — [runbook 40](docs/runbooks/40-deploy-ssh-certificates.md)
