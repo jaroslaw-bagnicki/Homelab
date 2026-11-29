@@ -1,7 +1,7 @@
 # Per-Project OpenCode Container Images
 
 **Date:** 2026-07-16
-**Status:** Accepted — dormant / on hold per [ADR 53](53-retire-opencode-use-mistral-vibe.md) (2026-11-21): existing images keep serving the running instances, but no new images or tooling investment
+**Status:** Accepted — images serve the running instances; no new images or tooling investment until [idea 22](../ideas/22-validate-opencode-2.md) concludes
 
 ---
 
