@@ -358,22 +358,24 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
   > so rotating the secret alone leaves the **live** password unchanged while the vault claims otherwise. Change it in
   > the UI (writes BoltDB directly) or recreate the volume — it holds one config database and no stacks.
 
-- [ ] **Zero Trust cleanup — dashboard only, no API token exists for it.** Three separate objects, and **only the
-  third releases the domain**:
+- [x] **Zero Trust cleanup — dashboard only, no API token exists for it.** Three separate objects; steps 1 and 2
+  ran on 2026-11-29, step 3 did not:
 
-  1. **Delete `cloudlab-tunnel`** (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account
+  1. **✅ Delete `cloudlab-tunnel`** (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account
      `b7208cffa068d8f825142ea9fd426558`) → **this is the credential revocation.** The shred removed the copy of
      `TUNNEL_TOKEN`; only deleting the tunnel makes it inert.
      > ⚠️ Its dialog is explicit: *"The associated DNS records **will not** be removed and must be deleted
      > manually."* Deleting a tunnel removes its routes and connectors, **not** the DNS records those routes
      > generated — so steps 2 and 3 are not optional follow-ups.
-  2. **Delete the DNS records** in **DNS → Records** — `cloud5.ovh`, `*.cloud5.ovh`, `hello`, `portainer`, `zot`.
+  2. **✅ Delete the DNS records** in **DNS → Records** — `cloud5.ovh`, `*.cloud5.ovh`, `hello`, `portainer`, `zot`.
      This is what actually releases the domain: a CNAME left behind points at a deleted tunnel and renders a
      Cloudflare error page, which is worse than a clean NXDOMAIN.
-  3. **Delete the Access application** on `portainer.cloud5.ovh` — it still returns a **302** to
-     `icy-rice-12e2.cloudflareaccess.com`, a login page guarding a backend that no longer exists.
+  3. **❌ Delete the Access application** on `portainer.cloud5.ovh` — **not done.** It still returns a **302** to
+     `icy-rice-12e2.cloudflareaccess.com`, a login page guarding a backend that no longer exists. The name now has
+     no DNS record, so nothing is reachable behind it, but a public login page for a service that is gone should
+     not outlive the service.
 
-  Confirm afterwards — everything should be gone except nothing, since `hello` is recreated on `homelab-tunnel` in §8.3:
+  Confirm afterwards — everything should be gone except `hello`, which §8.3 recreates on `homelab-tunnel`:
   ```sh
   for n in cloud5.ovh hello.cloud5.ovh portainer.cloud5.ovh zot.cloud5.ovh; do
     printf '%-26s ' "$n"; getent hosts "$n" | awk '{print $1; exit}' || echo "(gone)"
@@ -410,6 +412,8 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
 >
 > 🎯 **Scope: `hello` only.** [ADR 24's 2026-11-29 amendment](../decisions/24-edge-ingress-appliance.md) shrinks the public plane to a single name. Portainer, the OpenCode instances and Zot are **LAN-only** and reach a remote client through the **WireGuard VPN** on the OPNsense router — never a public hostname. Do not re-add the wildcard: a wildcard publishes every future service by accident, which is exactly what this amendment exists to prevent.
 
+> ✅ **Executed 2026-11-29.** `hello.cloud5.ovh` → **200** from the internet; `portainer` / `zot` / apex / random names → **NXDOMAIN** at the authoritative nameserver. The public plane is one name. Two instructions below were wrong and are corrected inline: the route creates its own DNS record, and Caddy does **not** answer 404.
+
 ### 8.1 Prepare the edge box — and rotate the tunnel token
 
 No eMMC snapshot before this step: runbook 24 already produces a restorable image, and the change here is additive (a package, a config dir and a new Caddy listener) with a clean reverse — stop `cloudflared`, drop its unit and restore `/etc/caddy/Caddyfile` from the copy taken in §4.
@@ -418,8 +422,9 @@ No eMMC snapshot before this step: runbook 24 already produces a restorable imag
 
 **The tunnel already exists.** `homelab-tunnel` (`cf10cc97-581a-4621-8be9-e0ff4c0c02d6`) was created with **no routes**; the retired `cloudlab-tunnel` is `9558d789-1623-4b9e-ac67-3a1170ec9c0b`. Both show **Down / 0 replicas**, which is expected — no connector is installed anywhere.
 
-1. **Give `homelab-tunnel` exactly one route** — Zero Trust → Networks → Tunnels → `homelab-tunnel` → **Public hostname** → Subdomain `hello`, Domain `cloud5.ovh` → Service `http://127.0.0.1:80` (plain HTTP on loopback; TLS terminates at the CF edge, [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)).
+1. **Give `homelab-tunnel` exactly one route** — Zero Trust → Networks → Tunnels → `homelab-tunnel` → **Public hostname** → Subdomain `hello`, Domain `cloud5.ovh` → Service `http://127.0.0.1:80` (plain HTTP on loopback; TLS terminates at the CF edge, [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)). Leave **Path** empty and ignore the greyed `^/blog` / `https://localhost:8080` text — those are placeholders, and the form's *Add route* button stays disabled until a Service URL is typed.
    **Nothing else gets a route.** Not `portainer`, not `*-oc`, not `zot`, and not an empty subdomain — the apex and wildcard stay unpublished.
+   **The route creates the DNS record.** The success dialog reports *DNS record created* for `hello.cloud5.ovh`, type **Tunnel** (not a CNAME — Cloudflare manages the target as `<uuid>.cfargotunnel.com` behind a tunnel-type record). §8.3 therefore prunes records instead of adding one; adding a CNAME by hand duplicates it.
 2. **Store its token in Key Vault** under the name the role already reads (`cloudflared-tunnel-token-{{ inventory_hostname }}` → `cloudflared-tunnel-token-edge`):
    ```powershell
    Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name cloudflared-tunnel-token-edge `
@@ -431,34 +436,53 @@ No eMMC snapshot before this step: runbook 24 already produces a restorable imag
    - Access → Applications → delete the app for `portainer.cloud5.ovh`; it guards a name that will no longer exist
    - DNS → Records → any CNAME still pointing at `9558d789-….cfargotunnel.com`
 
-- [ ] `homelab-tunnel` carries **one** route — `hello.cloud5.ovh` → `http://127.0.0.1:80` — and no wildcard
-- [ ] The token is in AKV as `cloudflared-tunnel-token-edge` and exists **nowhere** on disk, on any host
-- [ ] `cloudlab-tunnel` is deleted, along with the `portainer.cloud5.ovh` Access application
-- [ ] No CNAME points at `9558d789-….cfargotunnel.com`
+- [x] `homelab-tunnel` carries **one** route — `hello.cloud5.ovh` → `http://127.0.0.1:80` — and no wildcard
+- [x] The token is in AKV as `cloudflared-tunnel-token-edge` and exists **nowhere** on disk, on any host. The
+  two stale sibling secrets were deleted: `-cloudlab` (pointed at the retired `9558d789-…` tunnel) and `-homelab`
+  (same `homelab-tunnel` as `-edge`, but no host named `homelab` exists, so nothing resolves it — the role reads
+  `cloudflared-tunnel-token-{{ inventory_hostname }}`).
+- [x] `cloudlab-tunnel` is deleted — its four routes went with it, and the token it held is revoked
+- [ ] The `portainer.cloud5.ovh` Access application is deleted. **Still live** and still answering `302` to
+  `icy-rice-12e2.cloudflareaccess.com`; it now guards a name with no DNS record. Its backend was gone in §7, so
+  nothing is exposed — but it is a login page for a service that does not exist and must be removed by hand
+  (Zero Trust → Access → Applications).
+- [x] No record points at `9558d789-….cfargotunnel.com` — the zone holds one record, `hello.cloud5.ovh`,
+  type **Tunnel**, proxied
 
 ### 8.2 Bring the new tunnel up and prove it
 
 ```bash
-ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (idempotent) → cloudflared
+ansible-playbook ansible/playbooks/playbook-edge.yml
 ```
 
-The `caddy` role is already converged from §4, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles. `caddy_public_sites` in `host_vars/edge.yml` renders **one** public block — `hello.cloud5.ovh` — so the edge Caddy cannot serve a name the tunnel does not route.
+> ⚠️ **This runs all twelve edge roles, not just the tunnel.** There is no `playbook-cloudflared.yml`, so the documented one-liner is coarse: on 2026-11-29 it reported `changed=11`, of which six were wanted (`caddy : Deploy the Caddyfile`, `cloudflared : …` ×5) and five were not — `ca_trust : Install the fleet CA root certificate`, `security : Install the host certificate renewal script`, `security : Install UFW` and `technitium : Add the internal DNS records`. All converged (a second run was `changed=0`), but a tunnel bring-up should not be able to re-install the firewall. Add a scoped playbook before the next such change.
 
-- [ ] `systemctl is-active cloudflared` → `active`; `journalctl -u cloudflared | grep -i 'connection.*registered'`
-- [ ] Zero Trust → Tunnels → `homelab-tunnel` → Connectors shows the `edge` replica **Active**
-- [ ] The edge Caddy answers the one public name locally: `curl -s -H 'Host: hello.cloud5.ovh' http://127.0.0.1:80` → the hello body
-- [ ] The edge Caddy does **not** serve the others: `curl -s -o /dev/null -w '%{http_code}' -H 'Host: portainer.cloud5.ovh' http://127.0.0.1:80` → **404** (`unknown host`), proving the public zone has no block for it
+`caddy_public_sites` in `host_vars/edge.yml` renders **one** public block — `hello.cloud5.ovh` — so the edge Caddy cannot serve a name the tunnel does not route.
+
+- [x] `systemctl is-active cloudflared` → `active` and `enabled`
+- [x] The edge Caddy answers the one public name locally: `curl -s -H 'Host: hello.cloud5.ovh' http://127.0.0.1:80` → the hello body
+- [x] **The edge Caddy serves no other name — but the status code proves nothing.** An unmatched `Host` gets Caddy's built-in empty response: **HTTP 200 with a 0-byte body**, not 404. Judge by body length:
+  ```sh
+  for h in portainer.cloud5.ovh zot.cloud5.ovh homelab-oc.cloud5.ovh nonsense.cloud5.ovh; do
+    printf '%-24s %s bytes\n' "$h" "$(curl -s --max-time 5 -H "Host: $h" http://127.0.0.1:80 | wc -c)"
+  done   # all four: 0 bytes
+  ```
+  `grep -n cloud5 /etc/caddy/Caddyfile` shows a single block, `http://hello.cloud5.ovh {`.
+- [ ] Zero Trust → Tunnels → `homelab-tunnel` → Connectors shows the `edge` replica **Active** (dashboard only; the local unit and the `hello` 200 both confirm the connector is registered)
 
 ### 8.3 Point DNS at the new tunnel — and verify the surface is minimal
 
-1. Create a proxied `hello` CNAME → `cf10cc97-581a-4621-8be9-e0ff4c0c02d6.cfargotunnel.com`. **Do not** recreate the apex or `*.cloud5.ovh` records — they are retired with the wildcard.
-2. Verify from the internet: `curl -sI https://hello.cloud5.ovh` → 200 with the hello body.
-3. Verify the exclusions hold — these must **not** resolve to a live origin:
+1. **Prune, do not create.** The route in §8.1 created the `hello` record. Delete the four leftovers that CNAME to the retired `9558d789-….cfargotunnel.com` — `*.cloud5.ovh`, `cloud5.ovh`, `portainer.cloud5.ovh`, `zot.cloud5.ovh` — leaving one record, `hello.cloud5.ovh`, type **Tunnel**, proxied. **Do not** recreate the apex or the wildcard; the wildcard is what makes a future service public by accident.
+2. Verify from the internet: `curl -sI https://hello.cloud5.ovh` → 200, `server: cloudflare`, hello body.
+3. Verify the exclusions at the **authoritative** nameserver, not through a resolver cache — a pruned name can linger at the edge for the `Auto` TTL and keep answering 530/302:
    ```bash
-   for n in portainer.cloud5.ovh zot.cloud5.ovh homelab-oc.cloud5.ovh; do
-     printf '%-26s ' "$n"; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 "https://$n"
-   done   # expect no 200 — a dead CNAME, NXDOMAIN, or 404
+   for n in portainer.cloud5.ovh zot.cloud5.ovh zz$RANDOM.cloud5.ovh; do
+     printf '%-26s ' "$n"
+     curl -s -H 'accept: application/dns-json' \
+       "https://cloudflare-dns.com/dns-query?name=$n&type=A" | grep -o '"Status":[0-9]*'
+   done   # expect Status:3 (NXDOMAIN) for every one
    ```
+   `cloud5.ovh` (apex) answers **Status:0 with no A data** — NODATA, not an error: the zone still exists for `hello`, the apex simply has no record.
 4. Record the VPN gap: Portainer, the OpenCode instances and Zot are now reachable **only** on the LAN until the WireGuard endpoint lands ([idea 07](../ideas/07-opnsense-futro-s930.md)). That is the trade ADR 24's amendment accepts, not a fault to work around by re-publishing them.
 
 ## 9. Post-migration state

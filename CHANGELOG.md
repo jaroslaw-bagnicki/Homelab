@@ -23,7 +23,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 - **(chore)** Modernize the devcontainer — Ubuntu 26.04 base, locked features, Ansible 2.22 venv — and set the weekly Dependabot / quarterly pin-review cadence — [runbook 12](docs/runbooks/12-codespaces-devcontainer.md) · [ADR 52](docs/decisions/52-devcontainer-dependency-cadence.md)
 - **(docs)** Provision VMs from a cloud image plus cloud-init, never a hand-clicked installer — [ADR 54](docs/decisions/54-vm-provisioning-cloud-image.md)
 - **(docs)** Shrink the public plane to `hello` only — Portainer, OpenCode and Zot become LAN-only and reach remote clients over the WireGuard VPN instead — [ADR 24 amendment](docs/decisions/24-edge-ingress-appliance.md)
-- **(feat)** Move the Docker stack cloudlab → `lab` and cancel the VPS — the whole stack runs on `lab`, public plane shrunk to `hello` only — [runbook 47](docs/runbooks/47-migrate-cloudlab-docker-to-lab.md)
+- **(feat)** Move the Docker stack cloudlab → `lab` and cancel the VPS — the whole stack runs on `lab`, and the public plane is a single `hello.cloud5.ovh` name on the `edge` tunnel — [runbook 47](docs/runbooks/47-migrate-cloudlab-docker-to-lab.md)
 - **(fix)** Renew SSH host certificates again — `step ssh renew` rejected `-f` before its positional paths, so no certificate ever renewed — [runbook 40](docs/runbooks/40-deploy-ssh-certificates.md)
 - **(docs)** Adopt the two-model split on one Pro account — DS4.1 stays daily via Mistral, ML4 via Vibe — [ADR 51](docs/decisions/51-ai-model-split-deepseek-mistral.md)
 - **(docs)** Adopt the 3‑2‑1 backup rule with Backblaze B2 as the off-site target, superseding ADR 02's Azure Blob — [ADR 49](docs/decisions/49-backup-3-2-1-strategy.md)
