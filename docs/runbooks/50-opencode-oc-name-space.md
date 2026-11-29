@@ -17,13 +17,13 @@
 
 With `homelab`, `prospera` and `test` configured, the new names are `homelab.oc.internal`, `prospera.oc.internal` and `test.oc.internal`.
 
-**No ADR change is needed.** ADR 37 settles `.internal` as the LAN name space and already plans services as `<service>.internal`; this is that shape applying to the OpenCode instances. What it deliberately does *not* do is rename the `-oc` names, which would be a decision about the agent's public surface — and [ADR 53](../decisions/53-adopt-mistral-vibe.md) makes the agent dormant, so a rename would spend effort on a retiring surface.
+**No ADR change is needed.** ADR 37 settles `.internal` as the LAN name space and already plans services as `<service>.internal`; this is that shape applying to the OpenCode instances. What it deliberately does *not* do is rename the `-oc` names, which would be a decision about the agent's public surface — the `-oc` forms are the historical names and stay working, so nothing an operator or the ingress template already relies on changes.
 
 ## Prerequisites
 
-- [ ] The OpenCode instances are deployed on `lab` — either by [runbook 47](47-migrate-cloudlab-docker-to-lab.md) §6, or already running there. `docker ps` on `lab` lists `opencode-homelab`, and `caddy-opencode` is up.
-- [ ] `ansible/host_vars/lab.yml` carries the instance list under `opencode_instances` — the origin matcher does **not** read it, but the `edge` site blocks are enumerated from it, so a name missing there is a name missing here.
-- [ ] The automation certificate for the `edge` and `lab` runs: `./scripts/Initialize-HomelabFleetSession.ps1`, or the `fleet-connect` skill by hand. Both playbooks need `AZURE_*` for their CA-root and Key Vault lookups.
+- [x] The OpenCode instances are deployed on `lab` — either by [runbook 47](47-migrate-cloudlab-docker-to-lab.md) §6, or already running there. `docker ps` on `lab` lists `opencode-homelab`, and `caddy-opencode` is up.
+- [x] `ansible/host_vars/lab.yml` carries the instance list under `opencode_instances` — the origin matcher does **not** read it, but the `edge` site blocks are enumerated from it, so a name missing there is a name missing here.
+- [x] The automation certificate for the `edge` and `lab` runs: `./scripts/Initialize-HomelabFleetSession.ps1`, or the `fleet-connect` skill by hand. Both playbooks need `AZURE_*` for their CA-root and Key Vault lookups.
 
 ## The change — three layers
 
@@ -76,16 +76,58 @@ The order matters only for diagnosis: if the last check fails, a name that never
 
 ## Checks
 
-- [ ] `dig +short homelab.oc.internal` from a LAN host → `192.168.2.240`
-- [ ] `curl -sI https://homelab.oc.internal` → `200`, with the leaf's SAN showing `homelab.oc.internal` issued by the fleet CA — a wildcard site block here would have failed issuance, so this proves it did not
+- [x] `dig +short homelab.oc.internal` from a LAN host → `192.168.2.240`
+- [x] `curl -sI https://homelab.oc.internal` → **`401`**, not 200 — the origin requires basic auth, so a bare
+  request proves only that TLS and routing work. What matters here is the **leaf's SAN showing
+  `homelab.oc.internal`** issued by the fleet CA: a wildcard site block would have failed issuance, so an explicit
+  SAN proves it did not. Verified on the host: `DNS:homelab.oc.internal`.
   ```sh
   openssl s_client -connect homelab.oc.internal:443 -servername homelab.oc.internal \
     </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName
   ```
-- [ ] `curl -s https://homelab.oc.internal/global/health -u opencode:<password>` → `{"healthy":true,…}` — the password is `opencode-homelab-server-password` in `homelab-bysxdb-kv`
-- [ ] `https://homelab-oc.internal/global/health` still answers — the new name space is additive, not a rename
-- [ ] `https://homelab.oc.internal` and `https://homelab-oc.internal` reach the **same** container: `docker logs caddy-opencode` shows both hostnames, or compare the WebUI's instance identity
-- [ ] Re-run of `playbook-docker.yml` reports **`changed=0`**
+- [x] `curl -s https://homelab.oc.internal/global/health -u opencode:<password>` → `{"healthy":true,…}` — the password is `opencode-homelab-server-password` in `homelab-bysxdb-kv`
+- [x] `https://homelab-oc.internal/global/health` still answers — the new name space is additive, not a rename
+- [x] Each `.oc.` name reaches its **own** instance. The two name forms do **not** share a path: `-oc.` goes through
+  `caddy-opencode` (the ingress), `.oc.` hops straight to `opencode-<inst>:4096`. So check this by credential, not
+  by log: every instance has its own password, and only the matching one may succeed.
+  ```powershell
+  # cross-credential matrix — the diagonal must be 200 and every off-diagonal 401
+  $c = @{}; foreach ($i in 'homelab','prospera','test') {
+    $c[$i] = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name "opencode-$i-server-password" -AsPlainText }
+  foreach ($h in 'homelab','prospera','test') { foreach ($u in 'homelab','prospera','test') {
+    ssh fleetadm@192.168.2.240 "curl -s -o /dev/null -w '%{http_code}' -u 'opencode:$($c[$u])' https://$h.oc.internal/global/health" } }
+  ```
+  Observed: **200 on the diagonal, 401 everywhere else**, which is what proves `{re.ococ.1}` captured the instance
+  rather than routing everything to one container.
+- [x] Re-run of `playbook-docker.yml` reports **`changed=0`**
+
+> ✅ **Executed 2026-11-29.** All three layers applied and the six checks pass.
+>
+> **Run order and results.** `playbook-technitium.yml` → `ok=31 changed=0` (the record was already in the zone
+> from runbook 47 §8.2's edge run); `playbook-caddy.yml` → `ok=16 changed=0` (the three site blocks were
+> already deployed for the same reason); `playbook-docker.yml` → **`ok=14 changed=2`** — the origin Caddyfile
+> and `Restart Caddy`. That last run was the missing layer: until it ran, `homelab.oc.internal` resolved, got a
+> valid certificate and then answered **404** from the origin's `unknown host` handler.
+>
+> **Live config on `edge`:** three explicit blocks at lines 179/192/205 — `homelab.oc.internal`,
+> `prospera.oc.internal`, `test.oc.internal`.
+>
+> **Leaf SAN is explicit:** `DNS:homelab.oc.internal` for `homelab.oc.internal`. A `*.oc.internal` site block would
+> have failed TLS-ALPN-01 issuance outright, so the explicit SAN is the proof that the enumeration was necessary and
+> correct.
+>
+> **All six names healthy:** `homelab`, `prospera` and `test` each answer `{"healthy":true,"version":"1.19.6"}` on
+> **both** `<inst>.oc.internal` and `<inst>-oc.internal` — six names, all 200 through the full chain
+> `edge → lab:8080 → opencode-<inst>:4096`.
+>
+> **Idempotent:** the second `playbook-docker.yml` run reports **`changed=0`**.
+>
+> **Two runbook instructions were wrong and are corrected above.** The `curl -sI` check claimed **200**; it is
+> **401**, because the origin requires basic auth — a bare request proves TLS and routing, not that the app answers.
+> And the "same container" check told the reader to look for both hostnames in `docker logs caddy-opencode`, which
+> cannot work: the dot form deliberately **bypasses** `caddy-opencode`, so it never appears in that container's log.
+> The credential matrix replaces it and is a stronger proof, since it distinguishes the three instances from each
+> other rather than merely showing a request arrived.
 
 ## Public names are deliberately out of scope
 
