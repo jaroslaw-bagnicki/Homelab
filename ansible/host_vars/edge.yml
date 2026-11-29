@@ -48,7 +48,7 @@ caddy_workload_sites:
   - name: test-oc.internal
     upstream: "http://192.168.2.200:8080"
   # `<instance>.oc.internal` — the ADR 37 service shape, alongside the historical
-  # `-oc` names (runbook 49). Enumerated rather than a `*.oc.internal` block:
+  # `-oc` names (runbook 50). Enumerated rather than a `*.oc.internal` block:
   # wildcard certificates need DNS-01, and the role configures no solver.
   - name: homelab.oc.internal
     upstream: "http://192.168.2.200:8080"

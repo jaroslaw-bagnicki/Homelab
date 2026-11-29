@@ -36,7 +36,7 @@ technitium_records:
   - { name: "netdata.internal", ip: "192.168.2.240" }
   - { name: "*.internal", ip: "192.168.2.240" }
   # `<instance>.oc.internal` — the ADR 37 `<service>.internal` shape for the OpenCode
-  # instances (runbook 49). The DNS wildcard is fine; the certificate is not — Caddy
+  # instances (runbook 50). The DNS wildcard is fine; the certificate is not — Caddy
   # has no DNS-01 solver here, so `edge` carries one explicit site block per instance.
   - { name: "*.oc.internal", ip: "192.168.2.240" }
 
