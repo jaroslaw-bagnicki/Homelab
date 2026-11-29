@@ -1,9 +1,8 @@
 # Migrate the Docker Workload Stack from cloudlab to lab — stateless workloads first, public access last
 
-> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)). **The work is split in two, and only the first half is executed here:**
+> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)).
 >
-> - **Stateless migration — steps 1–5, executed.** `docker_services` (Portainer, origin Caddy, hello) and Zot are redeployed on `lab` from their Compose files and the same AKV secrets. Neither carries data worth moving: Portainer's volume is configuration the role recreates from scratch (step 2), and Zot's storage is pull-through caches that regenerate on demand with identical digests (step 5).
-> - **Stateful migration — step 6, deferred to a separate session.** The OpenCode *instance* trees under `/var/lib/opencode` (3.2 GB of session history) are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) and are **not** on this run's critical path. Nothing in steps 1–5 or 7–9 depends on them, and they do not gate the public cutover.
+> **Only step 6 moves data.** Portainer, origin Caddy, hello and Zot all rebuild on `lab` from their Compose files and the same AKV secrets — Portainer's volume is configuration the role recreates (step 2), and Zot's storage is pull-through caches that regenerate with identical digests (step 5). The OpenCode *instance* trees in step 6 are the one payload worth copying, and skipping them is a valid choice (see that step).
 >
 > **The steps run in order; Rollback does not.** Rollback is an unnumbered section at the end: the run either completes or is undone, so there is no point at which you "do" it. Use it only if a check fails.
 >
@@ -30,7 +29,7 @@ The IaC side is already repointed in the repo:
 - [x] `cloudlab` reachable with the **break-glass fleet key** (`Import-HomelabFleetKey.ps1`) — it is outside the SSH CA (ADR 41: it has no LAN route), so no certificate opens it. The older per-host loader `Import-HomelabCloudlabKey.ps1` (`cloudlab-vps-key-priv`) is **rejected** by the VPS: that key is no longer in `~/.ssh/authorized_keys`. The script and the secret retire with the decommission (§5) rather than here.
 - [ ] A restic-compatible copy of the stateful data per [ADR 49](../decisions/49-backup-3-2-1-strategy.md). The tarballs in §2/§3 are the working copies for the move, not the standing backup.
 
-> ⚠️ **Still outstanding, and now narrower.** Nothing in steps 1–5 depends on it — the stateless workloads carry no data, and Zot's content regenerates (step 5). The only data still at risk is the **OpenCode instance tree** (`/var/lib/opencode`, 3.2 GB), whose migration is deferred to the final section. Get it into the 3‑2‑1 backup **before step 7**, because step 7 is what deletes cloudlab.
+> ⚠️ **Still outstanding.** Nothing in steps 1–5 depends on it — those workloads carry no data, and Zot's content regenerates (step 5). The only data at risk is the **OpenCode instance tree** in step 6. Get it into the 3‑2‑1 backup **before step 8**, because step 8 is what deletes cloudlab.
 
 **Not a prerequisite — the step 7 gate.** The **new Cloudflare Tunnel for `edge`** (Zero Trust → Networks → Tunnels → Create, public hostnames `cloud5.ovh` and `*.cloud5.ovh` → `http://127.0.0.1:80`, token in AKV as `cloudflared-tunnel-token-edge`) is needed **only by step 7**, and step 7 is the last step of this run. Since the whole point of the ordering is that public access moves last, a missing tunnel must not hold up steps 1–6: **do not create it before step 6 is signed off**, and do not treat its absence as a reason the run cannot start. Keep its UUID for step 7.3.
 
@@ -202,17 +201,15 @@ At this point every **active** service runs on `lab` and is reachable from the L
 > Registered in Portainer as zot-lab → **zot:5000** with the AKV credential. zot:5000 is the container-visible address: https://zot.internal fails from inside homelab_net because the container does not trust the fleet CA (see [runbook 20](20-deploy-zot.md) step 3).
 >
 > _trivy (3.3 GB) and the opencode/ namespace (1.6 GB on disk — not the 11.5 GB docker images reports, which double-counts shared layers) were both **deliberately not migrated**: the caches regenerate, ADR 21 is dormant.
-## 6. OpenCode instance state (deferred, separate session)
-
-**Not executed, and deliberately between the stateless steps and the public cutover.** Everything above migrates *stateless* workloads — Portainer, Caddy, hello and Zot all rebuild from Compose plus Key Vault, so nothing in this run waits on the block below. This section is the *stateful* remainder: the OpenCode **instance** trees, and it gets its own session so the stateless cutover can land first.
+## 6. OpenCode instance state
 
 **What it is.** `/var/lib/opencode` on the cloudlab **host** — 3.2 GB across `data/`, `state/`, `config/`, `workspace/` for the `homelab`, `prospera` and `test` instances. This is **not** the `/var/lib/zot/opencode/` image namespace that step 5 drops; that is a registry namespace, this is the instances' own data.
 
-**Why it is deferred.** The instances are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md): nothing uses them, no public hostname depends on them, and no effort is going into the agent. The `*-oc.internal` names therefore stay **502** on `edge` until this lands — expected, not a fault.
+**Why it is optional.** The instances are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md): nothing uses them, no public hostname depends on them, and no effort is going into the agent. Migrating them preserves session history and nothing else, so skip this step if that history is not wanted. If skipped, the `*-oc.internal` names stay **502** on `edge` — expected, not a fault.
 
 **Deadline: before step 8.** `docker compose down` on cloudlab removes the containers, and the teardown drops the volumes. Once that has run, this data is gone and only a rebuild can replace it.
 
-The procedure, if the session decides the session history is worth carrying:
+The procedure:
 
 ```sh
 # on cloudlab — quiesce so the SQLite DBs are consistent
