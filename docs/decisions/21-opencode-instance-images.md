@@ -1,7 +1,7 @@
 # Per-Project OpenCode Container Images
 
 **Date:** 2026-07-16
-**Status:** Accepted — no longer dormant: the [ADR 53](53-retire-opencode-use-mistral-vibe.md) 2026-11-29 amendment reinstated OpenCode, but no new images or tooling investment until [idea 22](../ideas/22-validate-opencode-plan-build.md) validates the feature
+**Status:** Accepted — no longer dormant: the [ADR 53](53-retire-opencode-use-mistral-vibe.md) 2026-11-29 amendment reinstated OpenCode, but no new images or tooling investment until [idea 22](../ideas/22-validate-opencode-2.md) validates the feature
 
 ---
 

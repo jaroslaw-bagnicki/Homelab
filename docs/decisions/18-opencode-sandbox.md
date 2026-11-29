@@ -1,7 +1,7 @@
 # Host OpenCode Server Instances on Homelab
 
 **Date:** 2026-07-11
-**Status:** Accepted — no longer dormant: the [ADR 53](53-retire-opencode-use-mistral-vibe.md) 2026-11-29 amendment reinstated OpenCode as a co-supported agent. Instances keep running on `lab`; new instances are gated on [idea 22](../ideas/22-validate-opencode-plan-build.md)
+**Status:** Accepted — no longer dormant: the [ADR 53](53-retire-opencode-use-mistral-vibe.md) 2026-11-29 amendment reinstated OpenCode as a co-supported agent. Instances keep running on `lab`; new instances are gated on [idea 22](../ideas/22-validate-opencode-2.md)
 
 ---
 
@@ -90,3 +90,4 @@ The host-side decision (homelab) is independent of the substrate (Docker Compose
 - [Issue #40 — Provision per-instance Azure service principals](https://github.com/jaroslaw-bagnicki/Homelab/issues/40) (in flight)
 - [Issue #41 — Configure MCP servers per instance](https://github.com/jaroslaw-bagnicki/Homelab/issues/41)
 - [Issue #43 — Adopt GitHub App as OpenCode identity for GitHub MCP](https://github.com/jaroslaw-bagnicki/Homelab/issues/43)
+

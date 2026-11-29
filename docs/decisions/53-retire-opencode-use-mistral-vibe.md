@@ -106,8 +106,10 @@ rule this repo already wants to guarantee.
 - **It does not refute this ADR's cost argument.** The sprawl named above — two credential stores, two MCP
   configs, two session formats, two sets of runbooks — all returns. That cost is *outweighed*, not dismissed.
 - **It does not prove the feature.** That the Plan/Build split is *enforced* rather than a prompt label is a
-  claim still to be tested: [idea 22](../ideas/22-validate-opencode-plan-build.md). A negative result reopens
-  this ADR's reasoning rather than leaving the reinstatement self-justifying.
+  claim still to be tested — and the agent that has it is about to be replaced: [idea 22](../ideas/22-validate-opencode-2.md)
+  evaluates OpenCode 2.0, which the instances do **not** yet run (they are on `1.19.6`). If 2.0 drops the mode
+  boundary, or the upgrade would cost the session history, this amendment's reasoning reopens rather than
+  leaving the reinstatement self-justifying.
 - **It does not re-wire the Dev Container.** `opencode.json` / `.opencode/` stay inert; the container still
   ships Vibe.
 
@@ -118,3 +120,4 @@ rule this repo already wants to guarantee.
   row in [overview](../overview.md).
 - [ADR 18](18-opencode-sandbox.md) and [ADR 21](21-opencode-instance-images.md) revert from "dormant/on hold" —
   that status came from this ADR, not from their own reasoning.
+
