@@ -97,7 +97,7 @@ That keeps it out of [runbook 47](47-migrate-cloudlab-docker-to-lab.md) entirely
 
 Cheap and complete, because nothing was renamed:
 
-1. Remove the three `*.oc.internal` blocks from `host_vars/edge.yml`, the `@oc_oc` matcher from the origin template and the Technitium record.
+1. Remove the three `.oc.internal` entries (`homelab.oc.internal`, `prospera.oc.internal`, `test.oc.internal`) from `host_vars/edge.yml`, the `@oc_oc` matcher from the origin template and the `*.oc.internal` Technitium record.
 2. Re-run the three playbooks above in the same order.
 3. The `-oc` names never stopped working, so there is nothing to restore for them.
 
