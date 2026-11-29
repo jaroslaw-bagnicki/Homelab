@@ -400,64 +400,60 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 >
 > So this is not "run before §7" any more — §7 has happened. This section is how you rebuild a public plane on `edge` from scratch, and it starts by **rotating the tunnel token** rather than reusing the disclosed one.
 >
-> **What "restore" now costs:** create a fresh tunnel and token (§8.1), bring `cloudflared` up on `edge` (§8.2), repoint the CNAMEs at the *new* UUID — they currently name the old, dead one (§8.3), and clean the stale Access application out of Zero Trust. Nothing here can be undone by reverting a commit; it is dashboard state.
+> **What "restore" now costs:** a tunnel with **one route**, a token in Key Vault, `cloudflared` on `edge` (§8.2), one CNAME, and deleting the dead cloudlab tunnel and its Access application. Nothing here can be undone by reverting a commit; it is dashboard state.
+>
+> 🎯 **Scope: `hello` only.** [ADR 24's 2026-11-29 amendment](../decisions/24-edge-ingress-appliance.md) shrinks the public plane to a single name. Portainer, the OpenCode instances and Zot are **LAN-only** and reach a remote client through the **WireGuard VPN** on the OPNsense router — never a public hostname. Do not re-add the wildcard: a wildcard publishes every future service by accident, which is exactly what this amendment exists to prevent.
 
 ### 8.1 Prepare the edge box — and rotate the tunnel token
 
 No eMMC snapshot before this step: runbook 24 already produces a restorable image, and the change here is additive (a package, a config dir and a new Caddy listener) with a clean reverse — stop `cloudflared`, drop its unit and restore `/etc/caddy/Caddyfile` from the copy taken in §4.
 
-> 🔑 **Rotate the token; do not reuse one.** The cloudlab tunnel's token sat in plaintext at `/opt/docker/.env` (`TUNNEL_TOKEN=`) on a host that was decommissioned and whose disk may persist on the vendor's side. Any token that ever lived there must be treated as disclosed. Creating a **new tunnel** (rather than reusing the old UUID) generates a **new token**, which is the rotation — the old one becomes inert, and deleting the old tunnel revokes it outright.
->
-> This is also why §8's tunnel is a separate tunnel rather than the cloudlab UUID re-pointed: a shared tunnel shares one credential and one service target, so the two connectors would fight over the same routing.
+> 🔑 **Rotate the token; do not reuse one.** The cloudlab tunnel's token sat in plaintext at `/opt/docker/.env` (`TUNNEL_TOKEN=`) on a decommissioned host whose disk may persist on the vendor's side. Any token that lived there must be treated as disclosed. Deleting the old tunnel is what revokes it — that is the rotation, and it is why this section creates a **new** tunnel rather than re-pointing the old UUID.
 
-1. **Create the `edge` tunnel** — Zero Trust → Networks → Tunnels → **Create a tunnel** → Cloudflared → name it `edge`. Keep the UUID for §8.3, and **do not** copy the token into a file on any host.
-2. **Set its public hostnames** on the new tunnel: `cloud5.ovh` and `*.cloud5.ovh` → **Public hostname** → Service `http://127.0.0.1:80` (plain HTTP on loopback — TLS terminates at the Cloudflare edge, [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)).
-3. **Store the token in Key Vault** under the name the role already reads:
+**The tunnel already exists.** `homelab-tunnel` (`cf10cc97-581a-4621-8be9-e0ff4c0c02d6`) was created with **no routes**; the retired `cloudlab-tunnel` is `9558d789-1623-4b9e-ac67-3a1170ec9c0b`. Both show **Down / 0 replicas**, which is expected — no connector is installed anywhere.
+
+1. **Give `homelab-tunnel` exactly one route** — Zero Trust → Networks → Tunnels → `homelab-tunnel` → **Public hostname** → Subdomain `hello`, Domain `cloud5.ovh` → Service `http://127.0.0.1:80` (plain HTTP on loopback; TLS terminates at the CF edge, [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)).
+   **Nothing else gets a route.** Not `portainer`, not `*-oc`, not `zot`, and not an empty subdomain — the apex and wildcard stay unpublished.
+2. **Store its token in Key Vault** under the name the role already reads (`cloudflared-tunnel-token-{{ inventory_hostname }}` → `cloudflared-tunnel-token-edge`):
    ```powershell
    Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name cloudflared-tunnel-token-edge `
-     -SecretValue (ConvertTo-SecureString -AsPlainText '<token from the dashboard>' -Force)
+     -SecretValue (ConvertTo-SecureString -AsPlainText '<token from the homelab-tunnel page>' -Force)
    ```
-   The `cloudflared` role fetches it at run time — it is never written to `edge` as a file, which is the failure mode that leaked the old one.
-4. **Revoke the old credential** — delete the **cloudlab** tunnel in Zero Trust once this one is proven (§8.2), and delete the `cloud5.ovh` / `*.cloud5.ovh` CNAMEs' old target. The old token stops working the moment its tunnel is deleted.
-5. **Purge the leaked copies** while cloudlab still exists — the `.env` token and the Origin CA key:
-   ```sh
-   ssh fleetadm@173.249.27.13 'sudo shred -u /opt/docker/.env /opt/docker/certs/origin.key /etc/zot/htpasswd'
-   ```
+   The `cloudflared` role fetches it at run time — never written to `edge` as a file, which is the failure mode that leaked the old one.
+3. **Delete the retired tunnel and its dead surface** — this is what revokes the disclosed cloudlab token:
+   - Zero Trust → Networks → Tunnels → **`cloudlab-tunnel`** → Delete (it still holds 4 routes: `cloud5.ovh`, `*.cloud5.ovh`, `zot.cloud5.ovh`, `portainer.cloud5.ovh`)
+   - Access → Applications → delete the app for `portainer.cloud5.ovh`; it guards a name that will no longer exist
+   - DNS → Records → any CNAME still pointing at `9558d789-….cfargotunnel.com`
 
-- [ ] A **new** tunnel exists in Zero Trust with its own UUID and its own token — not the cloudlab one or its UUID
+- [ ] `homelab-tunnel` carries **one** route — `hello.cloud5.ovh` → `http://127.0.0.1:80` — and no wildcard
 - [ ] The token is in AKV as `cloudflared-tunnel-token-edge` and exists **nowhere** on disk, on any host
-- [ ] The cloudlab tunnel is deleted in Zero Trust (revokes the disclosed token)
-- [ ] The leaked files are shredded on cloudlab — `sudo test -e /opt/docker/.env && echo LEAK || echo clean`
+- [ ] `cloudlab-tunnel` is deleted, along with the `portainer.cloud5.ovh` Access application
+- [ ] No CNAME points at `9558d789-….cfargotunnel.com`
 
-### 8.2 Bring the new tunnel up and prove it before any DNS change
-
-The two tunnels are independent, so nothing here disturbs cloudlab: its connector keeps serving `cloud5.ovh` from the old tunnel while the new one is verified. That is the whole reason for building a dedicated tunnel instead of reusing the UUID — a shared tunnel would put both connectors behind one service target, and the half of the traffic that landed on `edge` would fail until the target changed.
+### 8.2 Bring the new tunnel up and prove it
 
 ```bash
 ansible-playbook ansible/playbooks/playbook-edge.yml   # technitium → caddy (idempotent) → cloudflared
 ```
 
-The `caddy` role is already converged from §4, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles.
+The `caddy` role is already converged from §4, so this run re-applies it and adds the DNS, tunnel, NUT, Netdata and Fluent Bit roles. `caddy_public_sites` in `host_vars/edge.yml` renders **one** public block — `hello.cloud5.ovh` — so the edge Caddy cannot serve a name the tunnel does not route.
 
 - [ ] `systemctl is-active cloudflared` → `active`; `journalctl -u cloudflared | grep -i 'connection.*registered'`
-- [ ] Zero Trust → Tunnels → the **`edge`** tunnel → Connectors shows `edge` **Active**
-- [ ] The edge Caddy reaches the lab origin: `curl -s -H 'Host: cloud5.ovh' http://127.0.0.1:80` → `lab — …` — a real 200, not the 502 an empty origin would give, because §3 is already done
+- [ ] Zero Trust → Tunnels → `homelab-tunnel` → Connectors shows the `edge` replica **Active**
+- [ ] The edge Caddy answers the one public name locally: `curl -s -H 'Host: hello.cloud5.ovh' http://127.0.0.1:80` → the hello body
+- [ ] The edge Caddy does **not** serve the others: `curl -s -o /dev/null -w '%{http_code}' -H 'Host: portainer.cloud5.ovh' http://127.0.0.1:80` → **404** (`unknown host`), proving the public zone has no block for it
 
-Prove the new tunnel end-to-end while production DNS still points at cloudlab: add a hostname to the **`edge`** tunnel (`edge-check.cloud5.ovh` → `http://127.0.0.1:80`) and a proxied `edge-check` CNAME to `<new-uuid>.cfargotunnel.com`, then
+### 8.3 Point DNS at the new tunnel — and verify the surface is minimal
 
-```bash
-curl -sI https://edge-check.cloud5.ovh    # 200, body `lab — cloud5.ovh`
-```
-
-- [ ] The check hostname answers 200 through the new tunnel, and `https://cloud5.ovh` is still served by cloudlab
-
-### 8.3 Cut the DNS over — and keep the old tunnel for rollback
-
-1. Repoint `cloud5.ovh` and `*.cloud5.ovh` from `<old-uuid>.cfargotunnel.com` to `<new-uuid>.cfargotunnel.com` (the apex is a flattened CNAME, as it is today).
-2. Delete the temporary `edge-check` record and its hostname on the new tunnel.
-3. Verify from the internet: `curl -sI https://cloud5.ovh` → 200 (`lab — …` body), `https://portainer.cloud5.ovh`, `https://homelab-oc.cloud5.ovh/global/health` (basic auth), `https://zot.cloud5.ovh/v2/` → 401. The edge Caddy access log shows the proxied requests; the lab origin Caddy logs the `Host`-routed hops.
-
-DNS propagation is the only gap, and cloudlab's tunnel stays up (with its containers) until §7 — so rollback is a second DNS flip, not a rebuild.
+1. Create a proxied `hello` CNAME → `cf10cc97-581a-4621-8be9-e0ff4c0c02d6.cfargotunnel.com`. **Do not** recreate the apex or `*.cloud5.ovh` records — they are retired with the wildcard.
+2. Verify from the internet: `curl -sI https://hello.cloud5.ovh` → 200 with the hello body.
+3. Verify the exclusions hold — these must **not** resolve to a live origin:
+   ```bash
+   for n in portainer.cloud5.ovh zot.cloud5.ovh homelab-oc.cloud5.ovh; do
+     printf '%-26s ' "$n"; curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 "https://$n"
+   done   # expect no 200 — a dead CNAME, NXDOMAIN, or 404
+   ```
+4. Record the VPN gap: Portainer, the OpenCode instances and Zot are now reachable **only** on the LAN until the WireGuard endpoint lands ([idea 07](../ideas/07-opnsense-futro-s930.md)). That is the trade ADR 24's amendment accepts, not a fault to work around by re-publishing them.
 
 ## 9. Post-migration state
 
