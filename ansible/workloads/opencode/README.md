@@ -35,8 +35,8 @@ All OpenCode containers attach only to `opencode_net`.
 ├── Caddyfile
 └── docker-compose.yml
 
-/var/lib/opencode/instances/            # data tree root (role default: opencode_instances_dir)
-└── <name>/                             # per instance
+/var/lib/opencode/                      # data tree root (role default: opencode_instances_dir)
+└── <name>/                             # per instance — no `instances/` level
     ├── data/                           # bind-mounted → /root/.local/share/opencode
     ├── state/                          # bind-mounted → /root/.local/state/opencode
     ├── config/                         # bind-mounted → /root/.config/opencode

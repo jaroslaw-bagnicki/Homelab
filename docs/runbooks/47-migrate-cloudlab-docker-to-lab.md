@@ -41,9 +41,14 @@ On **cloudlab**:
 sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'   # the three stacks, and what is running
 sudo docker volume ls | grep -i portainer                             # confirms the volume name — see the note below
 sudo du -sh /var/lib/opencode /var/lib/zot /var/lib/docker/volumes/*portainer*
+sudo du -sh /var/lib/opencode/*/* | sort -h                           # what is inside the tree — §6.2 scope call
+sudo ls -la /var/lib/opencode/*/data/ | grep -i '\.db'                 # confirm the DB filename, not just opencode.db
+sudo docker inspect ghcr.io/anomalyco/opencode:latest \
+  --format '{{index .RepoDigests 0}}'                                 # the digest running here — §6.5
 ```
 
 - [ ] The two stateful data sets are sized and recorded: `/var/lib/opencode` (bind-mounted per instance) and `/var/lib/zot` (bind-mounted registry data). These are the only things this run copies.
+- [ ] The OpenCode image **digest** is recorded. `docker_opencode_instances` runs `pull: true` on `:latest`, so if `ghcr.io` serves a newer image on `lab` the agent may migrate the SQLite schema forward on first start — leaving the archived sessions readable only by the old image. If the digest differs from what the playbook will pull, pin it in `provision_instance.yml` for the first start.
 
 > **What is and is not migrated.** Only `opencode` and `zot` carry data worth moving. Portainer's volume is **not** copied: it holds `portainer.db` (configuration — users, endpoints, settings) and an empty `compose/` ln -s directory, and §2 rebuilds it from scratch instead. The volume's actual name (`docker_portainer_data`, not `portainer_data` — Compose prefixes with the project name) matters only for the `du` above; the `lab` side creates its own `portainer_data`.
 
@@ -51,10 +56,12 @@ On **lab**:
 
 ```sh
 docker --version && free -h && df -h /var/lib/docker
+df -h /var/lib        # §6 restores a 3.2 GB tree plus its archive here — want >= 10 GB free
 python3 -c 'import docker; print(docker.__version__)'   # the SDK community.docker needs on the target
 ```
 
 - [ ] `python3 -c 'import docker'` prints a version. `docker_host` installs `python3-docker` — the SDK `community.docker.docker_network` needs — so this only fails before the base role has run; it precedes `docker_services` in the same playbook.
+- [ ] `/var/lib` has room for **both** the extracted tree and the archive. Skipping this fails the extract *after* the full WAN transfer.
 
 
 > **Executed 2026-11-29** — du -sh on cloudlab: /var/lib/opencode **3.2 GB**, /var/lib/zot **5.0 GB** (3.3 GB of which is the trivy cache and 1.6 GB the oc-* namespace — see step 5, nothing needs moving). On lab: python3-docker **5.0.3**, installed by docker_host on the first run.
@@ -139,7 +146,7 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml     # edge: caddy role onl
 
 - [x] From a LAN client that trusts the fleet root (runbook 39): `curl -sI https://portainer.internal` → `200`
 - [x] `curl -s -o /dev/null -w '%{http_code}' https://zot.internal/v2/` → `401` (htpasswd challenge, not a proxy error)
-- [x] `curl -s https://homelab-oc.internal/global/health` → `{"healthy":true,…}`
+- [ ] `curl -s https://homelab-oc.internal/global/health` → `{"healthy":true,…}` — **still 502 here, and correct.** Only the *name, TLS and routing* are proven in §4; the container arrives in §6, so the `*-oc.internal` assertions move to §6.5 and §6a.
 - [x] `https://cloud5.ovh` still answers from **cloudlab** — the public plane has not moved (step 7)
 
 
@@ -203,43 +210,91 @@ At this point every **active** service runs on `lab` and is reachable from the L
 
 **What it is.** `/var/lib/opencode` on the cloudlab **host** — 3.2 GB across `data/`, `state/`, `config/`, `workspace/` for the `homelab`, `prospera` and `test` instances. This is **not** the `/var/lib/zot/opencode/` image namespace that step 5 drops; that is a registry namespace, this is the instances' own data.
 
+**There are no Docker volumes in it.** OpenCode keeps no named volume — `provision_instance.yml` bind-mounts host directories:
+
+```yaml
+- "{{ opencode_instances_dir }}/{{ instance.name }}/data:/root/.local/share/opencode:rw"
+- ".../state:/root/.local/state/opencode:rw"
+- ".../config:/root/.config/opencode:rw"
+- ".../workspace:/workspace:rw"
+```
+
+So `docker volume ls` has nothing of OpenCode's in it, and nothing is copied out of `/var/lib/docker`. The subject of this step is **one host path**:
+
+| Path | What it is | In scope? |
+|---|---|---|
+| `data/` | session history (`opencode.db`) + `auth.json` provider keys | ✅ the only irreplaceable part |
+| `config/` | agent configuration | ✅ tiny |
+| `workspace/` | project working copies | ⚠️ probably the bulk of the 3.2 GB — see below |
+| `state/` | runtime state | ✅ small |
+| container env (passwords, SP, GH PAT) | Azure Key Vault | ➖ re-fetched by the role |
+| `/etc/opencode/ingress/` | Ansible template | ➖ re-rendered by the role |
+| `caddy_opencode_data` / `_config` | Caddy's own named volumes | ➖ Caddy internals, not instance data |
+
 **Why it is optional.** The instances are dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md): nothing uses them, no public hostname depends on them, and no effort is going into the agent. Migrating them preserves session history and nothing else, so skip this step if that history is not wanted. If skipped, the `*-oc.internal` names stay **502** on `edge` — expected, not a fault.
 
 **Deadline: before step 8.** `docker compose down` on cloudlab removes the containers, and the teardown drops the volumes. Once that has run, this data is gone and only a rebuild can replace it.
 
-The procedure:
+**The shape of the move:** stop → archive → stream → restore → deploy. The containers are quiesced first so the SQLite databases are closed, and `PRAGMA integrity_check` on `lab` is the gate — **no separate SQLite snapshot is taken.** Stop-then-tar is already consistent, SQLite is crash-safe by design, and a `sqlite3`-module backup would leave a stray `backup-consistent.db` inside the live `data/` bind mount.
+
+### 6.1 Where the archive lives
+
+`lab:/var/backups/opencode/opencode-pre-migration-<date>.tgz`, written by **one hop** — cloudlab cannot push, so the stream passes through the controller without ever landing on its disk:
+
+```
+cloudlab ──tar cz──▶ (controller, streamed) ──▶ lab:/var/backups/opencode/*.tgz ──extract──▶ lab:/var/lib/opencode
+```
+
+`lab` is the only host that must change in this run, so the archive cannot be orphaned mid-flight; it is where the restored tree lives, so a failed extract re-runs from the local copy with no second WAN transfer; and 3.2 GB is nothing against its 256 GB NVMe.
+
+Rejected: the **controller's `/tmp`** (ephemeral — a dev container rebuild wipes it, and it must never land in the git repo under `/workspaces`), **cloudlab alone** (that is the host step 8 deletes), **Azure Blob `homelabcloud5/opencode-backups`** (the storage account was never deployed — #13 is dormant — and [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) supersedes Azure Blob with Backblaze B2), and the **Beetle NAS `md0`** (the right long-term home per [ADR 49](../decisions/49-backup-3-2-1-strategy.md), but the share is Phase 2 and blocked and [ADR 34](../decisions/34-lan-tls-only.md) requires `krb5p` or SMB encryption — not a detour to bolt on mid-migration).
+
+> **This archive is a migration rollback artefact, not copy 2 of [ADR 49](../decisions/49-backup-3-2-1-strategy.md).** During the run there are three copies (cloudlab live, `lab` live, `lab` archive), which covers the window. After step 8 deletes cloudlab, the live tree and its archive share **one NVMe — one failure domain**. That gap is the same outstanding NAS-share blocker already documented for the FreeIPA backup in [runbook 48](48-freeipa-backup-restore.md), and ADR 53 makes this data dormant, so accepting it for a few weeks is proportionate — but it is not 3-2-1, and the runbook should not read as though it were.
+
+### 6.2 Decide the scope, then run
+
+**Measure first** — `workspace/` may dominate the payload, and if those project repos are pushed to a remote, copying them buys nothing:
 
 ```sh
-# on cloudlab — quiesce so the SQLite DBs are consistent
+du -sh /var/lib/opencode/*/* | sort -h    # on cloudlab
+```
+
+Copy the whole tree unless `workspace/` dominates; the session history is what this step exists for.
+
+### 6.3 Stop and archive, on cloudlab
+
+```sh
+# Stop before tarring: the DBs are closed, so the archive is consistent and
+# integrity_check on `lab` has something meaningful to verify.
 sudo docker stop opencode-homelab opencode-prospera opencode-test
 
-# Consistent copies. There is no `instances/` level: the tree is
-# /var/lib/opencode/<instance>/{data,state,config,workspace}, and the DB lives in
-# data/. `sqlite3` is not installed, so Python's sqlite3 module does the backup —
-# it folds the -wal file into the snapshot.
-for i in homelab prospera test; do
-  sudo python3 -c "
-import sqlite3
-src = sqlite3.connect('/var/lib/opencode/$i/data/opencode.db')
-dst = sqlite3.connect('/var/lib/opencode/$i/data/backup-consistent.db')
-src.backup(dst); dst.close(); src.close()
-print('$i: backup written')"
-done
-
-# Stage in fleetadm's home so it can be pulled (cloudlab cannot push itself).
-sudo tar -C /var/lib -czf /home/fleetadm/opencode.tgz opencode
-sudo chown fleetadm:fleetadm /home/fleetadm/opencode.tgz
+sudo install -d -m 0700 /var/backups/opencode
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+sudo tar -C /var/lib -czf "/var/backups/opencode/opencode-$STAMP.tgz" opencode
+sudo sha256sum "/var/backups/opencode/opencode-$STAMP.tgz"
 ```
+
+### 6.4 Stream to `lab` — one hop, archive kept
+
+On the **controller**, with the break-glass fleet key loaded (`Import-HomelabFleetKey.ps1` — both hosts need it; drop it with `ssh-add -D` when the copy is done, it is root-equivalent). Both commands run **in one session**, because the agent socket does not survive between tool calls:
 
 ```sh
-# on the LAN-side host
-scp fleetadm@173.249.27.13:/home/fleetadm/opencode.tgz /tmp/
-scp /tmp/opencode.tgz fleetadm@192.168.2.200:/tmp/
+ssh fleetadm@173.249.27.13 'sudo tar -C /var/lib -czf - opencode' \
+  | ssh fleetadm@192.168.2.200 'sudo install -d -m 0700 /var/backups/opencode \
+      && sudo tee /var/backups/opencode/opencode-pre-migration-2026-11-29.tgz >/dev/null'
+
+ssh fleetadm@192.168.2.200 'sudo sha256sum /var/backups/opencode/opencode-pre-migration-2026-11-29.tgz'
 ```
+
+- [ ] The `sha256sum` recorded here matches the one computed on cloudlab in §6.3 — if it does not, stop: the stream truncated.
+
+`tee` is deliberate: `scp > file` lands in `fleetadm`'s home (wrong ownership), and `tee` under `sudo` writes the archive as root without the payload ever touching the controller's disk.
+
+### 6.5 Restore on `lab`, then deploy
 
 ```sh
 # on lab — extracted as root, which is the ownership the role expects
-sudo tar -C /var/lib -xzf /tmp/opencode.tgz
+sudo tar -C /var/lib -xzf /var/backups/opencode/opencode-pre-migration-2026-11-29.tgz
 for i in homelab prospera test; do
   sudo python3 -c "
 import sqlite3
@@ -252,12 +307,66 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 ```
 
 - [ ] Each migrated DB reports `ok`
-- [ ] `auth.json` (provider keys) travelled with `data/` — no re-login needed
-- [ ] `sudo docker exec caddy-opencode wget -qO- http://opencode-homelab:4096/global/health` → `{"healthy":true,…}`
+- [ ] `auth.json` (provider keys) travelled with `data/` — no re-login needed: `sudo ls /var/lib/opencode/*/data/auth.json`
+- [ ] **Health check — needs basic auth.** The role authenticates every health poll, so a bare request returns 401 and proves nothing. The password is `opencode-homelab-server-password` in `homelab-bysxdb-kv`:
+  ```sh
+  ssh fleetadm@192.168.2.200 'sudo docker exec caddy-opencode wget -qO- \
+    --header "Authorization: Basic $(printf %s "opencode:<password>" | base64)" \
+    http://opencode-homelab:4096/global/health'
+  ```
+  → `{"healthy":true,…}`
 - [ ] The WebUI lists the pre-migration sessions
-- [ ] `https://homelab-oc.internal/global/health` answers instead of 502
+- [ ] `https://homelab-oc.internal/global/health` answers instead of 502 — **and the same for `https://homelab.oc.internal/global/health`** once §6a is applied
 
-**Measured for planning:** 3.2 GB payload, ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab, so roughly **12–15 min** streamed end-to-end (`ssh cloudlab 'tar' | ssh lab 'tar'`). Same approach as the Zot estimate.
+**Measured for planning:** 3.2 GB payload, ~4.7 MB/s cloudlab→controller and ~3.3 MB/s controller→lab, so roughly **12–15 min** streamed end-to-end. Same approach as the Zot estimate.
+
+## 6a. Add the `oc` name space (LAN only)
+
+Adds `<instance>.oc.internal` **alongside** the existing `<instance>-oc.internal`. It is purely additive — the `-oc` names keep working, so nothing in §6.5's acceptance criteria or step 7's public zone changes. **No ADR change:** [ADR 37](../decisions/37-lan-name-space-internal.md) settles the `.internal` name space and already plans services as `<service>.internal`, which is exactly this shape.
+
+Three config changes, no template logic:
+
+| Where | Change | Why |
+|---|---|---|
+| `ansible/roles/technitium/defaults/main.yml` | `- { name: "*.oc.internal", ip: "192.168.2.240" }` | Resolves every `*.oc.internal` name to `edge` |
+| `ansible/host_vars/edge.yml` | `caddy_workload_sites`: add `homelab.oc.internal`, `prospera.oc.internal`, `test.oc.internal` | One **explicit** block per name |
+| `ansible/roles/docker_services/templates/Caddyfile.j2` | one `@oc_oc` matcher + one `handle` branch | The origin routes `<inst>.oc.<zone>` to `opencode-<inst>:4096` |
+
+**Why three explicit `edge` blocks and not a wildcard.** The `caddy` role's ACME issuer sets `disable_http_challenge` and configures **no DNS-01 solver**, so TLS-ALPN-01 is the only challenge available — and neither TLS-ALPN-01 nor HTTP-01 can validate a **wildcard**. A `*.oc.internal` site block would fail issuance outright. So the `edge` `caddy_workload_sites` entries are enumerated, exactly as the `-oc` names already are; the **DNS** wildcard still absorbs any future instance, so adding a fourth costs one line, not a solver.
+
+**The origin hop captures the instance name from `Host`.** `docker_services_internal_domain` is `internal`, *not* `oc.internal`, so a suffix match is wrong — and a regex is used to pull out which instance was asked for:
+
+```caddyfile
+@oc_oc header_regexp ococ Host ^([a-z0-9-]+)\.oc\.{{ docker_services_internal_domain }}(:\d+)?$
+handle @oc_oc {
+    reverse_proxy http://opencode-{re.ococ.1}:4096 {
+        header_up Host {http.request.host}
+        header_up X-Forwarded-Proto https
+        transport http {
+            dial_timeout 5s
+            response_header_timeout 30s
+        }
+    }
+}
+```
+
+`header_regexp` populates `{re.<name>.<group>}` ([Caddy matcher docs](https://caddyserver.com/docs/caddyfile/matchers)), so `{re.ococ.1}` is the instance name. This bypasses `caddy-opencode` and targets `opencode-<inst>:4096` directly — no ingress template change, and the group is a container name, not a path, so path traversal is not a concern.
+
+**Run, in order** — DNS first, so names resolve before TLS is issued:
+
+```bash
+ansible-playbook ansible/playbooks/playbook-technitium.yml   # the *.oc.internal record
+ansible-playbook ansible/playbooks/playbook-caddy.yml        # edge: three explicit oc blocks
+ansible-playbook ansible/playbooks/playbook-docker.yml       # lab origin: the @oc_oc matcher
+```
+
+- [ ] `dig +short homelab.oc.internal` from a LAN host → `192.168.2.240`
+- [ ] `curl -sI https://homelab.oc.internal` → `200`, leaf SAN `homelab.oc.internal` issued by the fleet CA (a wildcard site block here would fail issuance — this proves it did not)
+- [ ] `curl -s https://homelab.oc.internal/global/health -u opencode:<password>` → `{"healthy":true,…}`
+- [ ] `https://homelab-oc.internal/global/health` still answers — the new name space is additive, not a rename
+- [ ] Re-run of `playbook-docker.yml` reports **`changed=0`**
+
+> **Public names are deliberately out of scope.** `<instance>.oc.cloud5.ovh` is **two labels** below the apex, and Cloudflare Universal SSL covers only the apex plus *one* wildcard level — so a public `oc` subdomain needs **Total TLS** (Pro plan) or **Advanced Certificate Manager**. That is a paid dependency and a step 7 gate, and this run frozen public access until last. If the `oc` name space is ever wanted publicly, it is a zero-cost addition **after** step 7 (`*.oc` DNS + `*.<instance>.oc` Caddyfile blocks), not a migration blocker.
 
 ---
 
@@ -314,6 +423,7 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 - Workload rows in `docs/overview.md` show `lab` (stack) and `edge` (tunnel + public Caddy zone); the lab origin hop is ADR 34's temporary exception (edge→lab :8080, edge-IP-only DOCKER-USER rule).
 - Routing splits on ownership: `edge` owns **zones and TLS** (`*.internal` from step-ca, the public zone on loopback), the stack's own Caddy owns **service routing** inside the workload. Migrating the stack therefore reads as one upstream IP in `caddy_workload_sites` — nothing else on `edge` names a lab service.
 - Fluent Bit on `lab` ships Docker json-file logs (`fluentbit_collect_docker: true`); `edge` ships journald logs of `cloudflared.service` — both flow to VictoriaLogs.
+- OpenCode names exist in **two** LAN shapes once §6a is applied: `<instance>-oc.internal` (the historical form, kept) and `<instance>.oc.internal` (the ADR 37 `<service>.internal` shape). Both route to the same container; `<instance>.oc.cloud5.ovh` is deliberately **not** published — a two-label name below the apex needs Cloudflare Total TLS or ACM.
 
 ---
 
@@ -330,5 +440,6 @@ Not a step — an escape hatch, used only if a check fails. Kept out of the numb
 ## Related
 
 - [#44 — Migrate the Docker workload stack from cloudlab to lab as-is (this runbook)](https://github.com/jaroslaw-bagnicki/Homelab/issues/44) · [#199 — Kubernetes on lab: research/design from scratch](https://github.com/jaroslaw-bagnicki/Homelab/issues/199) · [#81 — move public ingress to edge](https://github.com/jaroslaw-bagnicki/Homelab/issues/81)
-- [ADR 24 (2026-11-14 amendment) — Remote access: Cloudflare Tunnel on edge](../decisions/24-edge-ingress-appliance.md) · [ADR 22 — k3s + Arc](../decisions/22-k3s-arc-homelab.md) · [ADR 19 — tunnel HTTP origin](../decisions/19-cloudflare-tunnel-http-origin.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md)
+- [ADR 24 (2026-11-14 amendment) — Remote access: Cloudflare Tunnel on edge](../decisions/24-edge-ingress-appliance.md) · [ADR 22 — k3s + Arc](../decisions/22-k3s-arc-homelab.md) · [ADR 19 — tunnel HTTP origin](../decisions/19-cloudflare-tunnel-http-origin.md) · [ADR 34 — LAN TLS only](../decisions/34-lan-tls-only.md) · [ADR 37 — LAN name space `.internal`](../decisions/37-lan-name-space-internal.md)
+- [ADR 49 — 3‑2‑1 backup strategy](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50 — Backblaze B2 off-site](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 48 — FreeIPA backup, the same NAS-share gap](48-freeipa-backup-restore.md)
 - [Runbook 16 — docker_services role](16-docker-services-ansible-role.md) · [Runbook 17 — OpenCode on lab](17-deploy-opencode-on-lab.md) · [Runbook 20 — Zot](20-deploy-zot.md) · [Runbook 24 — edge appliance](24-edge-appliance.md)
