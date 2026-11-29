@@ -134,8 +134,10 @@ remote access?) is answered first, and if adopted the guest must land on the exi
 user (email matching is unproven upstream — research 59 §4), sit in a guests group, and never reach a
 management plane or SSH-certificate issuance.
 
-Guards from idea 11 stand: management planes (Proxmox UI, Caddy admin, Portainer) never sit behind SSO
-alone; the outpost hop across the LAN is TLS or earns an [ADR 34](../decisions/34-lan-tls-only.md)
+Guards from idea 11 stand: management planes (Proxmox UI, Caddy admin, Portainer) sit behind SSO only
+with a rehearsed break-glass path — a login that does not depend on the IdP, documented before the plane
+is gated ([ADR 44](../decisions/44-authentik-identity-provider.md) decision #6); the outpost hop across
+the LAN is TLS or earns an [ADR 34](../decisions/34-lan-tls-only.md)
 exception row; Authentik's audit stdout ships through the existing Fluent Bit
 ([ADR 36](../decisions/36-log-collector-fluentbit.md)) into VictoriaLogs
 ([ADR 35](../decisions/35-log-store-victorialogs.md)).

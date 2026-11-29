@@ -86,3 +86,10 @@
     project_src: "{{ zot_dir }}"
     state: present
     pull: always
+  register: zot_deploy
+  # `pull: always` reports the pull as an action, so the task claimed `changed` every run
+  # even when nothing was recreated. Only container-level actions are a real change
+  # (runbook 47 §3c gate).
+  changed_when: >-
+    zot_deploy.actions | default([])
+    | selectattr('what', 'ne', 'image') | list | length > 0

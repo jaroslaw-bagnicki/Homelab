@@ -1,8 +1,11 @@
-# Authentik as the Fleet Identity Provider — an LXC on `pve2`, FreeIPA Source, SSO-Exempt Management Planes
+# Authentik as the Fleet Identity Provider — an LXC on `pve2`, FreeIPA Source, Management Planes on Break-Glass
 
 **Date:** 2026-10-27
 **Status:** Accepted
 **Amended:** 2026-11-07 — the guest moves from `pve1` to `pve2`, following the domain ([ADR 43](43-freeipa-domain-realm.md) amendment). See the amendment note below.
+**Corrected:** 2026-11-28 — decision #6 was wrong when written and is corrected in place; the blanket SSO
+exemption is replaced by a break-glass condition. No separate ADR: the decision never should have said
+this, so the log corrects it rather than layering a successor over a false original.
 
 ---
 
@@ -21,7 +24,8 @@ through, and [idea 11](../ideas/11-authentik-idp.md) carries the product compari
 ## Decision
 
 **Adopt Authentik as the fleet's identity provider — a guest on `pve2`, reached at `auth.internal` over a
-`step-ca` leaf, with FreeIPA as its only user source and management planes permanently outside SSO.**
+`step-ca` leaf, with FreeIPA as its only user source and every service, management planes included, a
+candidate for SSO behind a rehearsed break-glass path.**
 
 1. **Host `pve2`**, as an unprivileged LXC running the Compose stack (server, worker and PostgreSQL inside
    the guest). It sits beside the domain ([ADR 43](43-freeipa-domain-realm.md)) — the identity tier shares
@@ -48,8 +52,10 @@ through, and [idea 11](../ideas/11-authentik-idp.md) carries the product compari
 5. **Two integration patterns, never both for one service.** `forward_auth` to the proxy outpost for
    services with no login of their own; plain proxying for services that speak OIDC and redirect
    themselves. Stacking `forward_auth` in front of an app that already authenticates buys a double login.
-6. **Management planes never sit behind SSO** — the Proxmox UI, Caddy admin, Portainer and SSH stay on
-   their own credentials. The IdP must not be the thing that locks the operator out of fixing the IdP.
+6. **Management planes join SSO behind a rehearsed break-glass path, not by exemption.** Proxmox UI, Caddy
+   admin, Portainer and SSH each need a login that does not depend on the IdP, documented before gating,
+   with its local credential kept break-glass in Key Vault. A plane that cannot provide one stays local
+   or is replaced.
 7. **State is recovered as a pair.** The PostgreSQL dump and `AUTHENTIK_SECRET_KEY` are backed up and
    restored **together** to the NAS target ([ADR 29](29-nas-backup-target-beetle-m3-omv.md)) — MFA secrets
    and encrypted fields are unreadable without the key. The restore is rehearsed before the first service
@@ -136,7 +142,7 @@ lose the same login.
 
 What changes: the host (`pve2`), the guest block (`25x`, [ADR 31](31-static-address-scheme.md)), and the
 `edge` → IdP hop. What does not: `auth.internal`, the `step-ca` leaf, FreeIPA over LDAPS as the only user
-source, the SSO-exempt management planes, the backup pair and the LAN-only scope.
+source, the break-glass rule for management planes (decision #6), the backup pair and the LAN-only scope.
 
 ## References
 

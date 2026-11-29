@@ -17,7 +17,7 @@ hardware detail see [Hardware Inventory](hardware.md); for change history see
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 · Proxmox VE 9.2.26 | `pve1` | `192.168.2.201` · guests `.210`–`.212`, `.214`–`.215` | ✅ |
 | **Proxmox VE (second node)** | second virtualisation host — `homelab` cluster member with the `edge` QDevice | Dell OptiPlex 7050 MFF · Proxmox VE 9.2.26 | `pve2` | `192.168.2.202` · guests `.250`–`.254` | ✅ |
 | **LLM server** | local LLM inference | Minisforum X1 Lite | — | TBD | 🧠 |
-| **Cloudlab VPS** | staging for Lab (Ansible + Docker/k3s workloads) — **decommission planned, no new workloads** | Contabo VPS 10 · Ubuntu 24.04 | `cloudlab` | `173.249.27.13` | ✅ |
+| **Cloudlab VPS** | 🪦 former Docker workload host — stack migrated to `lab`, host stripped, powered off and cancelled 2026-11-29 (termination 2026-12-16) ([runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)); **no new workloads** | Contabo VPS 10 · Ubuntu 24.04 | `cloudlab` | `173.249.27.13` | 🪦 |
 
 ### Guests on the `pve1` node
 
@@ -46,11 +46,11 @@ Current state — what's running or in progress. Planned work is under [What's N
 
 | Workload | Runs on | Purpose | Refs | Status |
 |---|---|---|---|---|
-| **Portainer CE** | `cloudlab` | Docker GUI | [runbook 16](runbooks/16-docker-services-ansible-role.md) | ✅ |
-| **Caddy** | `cloudlab` | reverse proxy + auto-TLS | [ADR 20](decisions/20-caddy-single-routing-layer.md) · [runbook 16](runbooks/16-docker-services-ansible-role.md) | ✅ |
-| **cloudflared** | `cloudlab` | Cloudflare Tunnel public HTTPS | [ADR 19](decisions/19-cloudflare-tunnel-http-origin.md) · [runbook 16](runbooks/16-docker-services-ansible-role.md) | ✅ |
-| **OpenCode instances** (`homelab`, `prospera`) | `cloudlab` | per-project agentic dev servers — ⏸ dormant per [ADR 53](decisions/53-retire-opencode-use-mistral-vibe.md), no new instances | [ADR 17](decisions/17-adopt-opencode.md) · [runbook 17](runbooks/17-deploy-opencode-on-cloudlab.md) | ✅ |
-| **Zot** | `cloudlab` | self-hosted OCI registry + pull-through cache | [runbook 20](runbooks/20-deploy-zot.md) | ✅ |
+| **Portainer CE** | `lab` | Docker GUI | [runbook 16](runbooks/16-docker-services-ansible-role.md) | ✅ |
+| **Caddy** | `edge` (public + `*.internal` zones) · `lab` (Docker origin) | one Caddy on `edge` with two zones (ADR 24 (2026-11-29 amendment) — public zone is `hello` only); lab origin reached on `:8080` | [ADR 20](decisions/20-caddy-single-routing-layer.md) · [ADR 24 (2026-11-29 amendment)](decisions/24-edge-ingress-appliance.md) · [runbook 16](runbooks/16-docker-services-ansible-role.md) | ✅ |
+| **cloudflared** | `edge` (`homelab-tunnel`, `cf10cc97-…`) · 🪦 `cloudlab` (`cloudlab-tunnel`, deleted) | Cloudflare Tunnel public HTTPS (bare-metal service) — **one public name**, `hello.cloud5.ovh`, routed to the edge Caddy on loopback `:80`; the cloudlab tunnel was deleted 2026-11-29 and its token revoked | [ADR 24 (2026-11-29 amendment)](decisions/24-edge-ingress-appliance.md) · [ADR 19](decisions/19-cloudflare-tunnel-http-origin.md) · [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md) | ✅ |
+| **OpenCode instances** (`homelab`, `prospera`, `test`) | `lab` | per-project agentic dev servers — ♻️ co-supported again per the [ADR 53 2026-11-29 amendment](decisions/53-adopt-mistral-vibe.md) (Plan/Build mode split); no new instances until [idea 22](ideas/22-validate-opencode-2.md) evaluates OpenCode 2.0. Migrated off `cloudlab` 2026-11-29 with session history intact | [ADR 17](decisions/17-adopt-opencode.md) · [runbook 17](runbooks/17-deploy-opencode-on-lab.md) · [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md) | ✅ |
+| **Zot** | `lab` | self-hosted OCI registry + pull-through cache | [runbook 20](runbooks/20-deploy-zot.md) | ✅ |
 | **OpenMediaVault** | `omv` | network shares (SMB) + backup target — retained powered off as the emergency NAS ([idea 17](ideas/17-truenas-vs-omv-nas-os.md)) | [ADR 23](decisions/23-nas-on-ml110.md) | 💤 |
 | **Netdata Parent** | `pve1` | Tier B central monitoring pane | [ADR 27](decisions/27-monitoring-strategy.md) · [runbook 31](runbooks/31-deploy-netdata.md) | ✅ |
 | **UPS + NUT** | `pve1` (host-native NUT server) + `pve2`/`lab`/`edge`/`nas` clients | shared-rail power protection | [ADR 39](decisions/39-nut-host-native.md) · [runbook 29](runbooks/29-nut-ups-shutdown.md) · [runbook 30](runbooks/30-deploy-nut-clients.md) | ✅ |
@@ -111,8 +111,8 @@ once it is ready to start — a row leaves the table with the PR that completes 
 
 | Item | Waiting on | Refs |
 |---|---|---|
-| **Edge Ingress — service migration** | remote-access decision — public ingress is on hold (VPN / Tailscale under consideration), so cloudflared and the public plane are not moved to the Wyse 3040; the LAN Caddy/DNS stack is live ([runbook 37](runbooks/37-deploy-internal-access-stack.md)) | [#65](https://github.com/jaroslaw-bagnicki/Homelab/issues/65) · [#81](https://github.com/jaroslaw-bagnicki/Homelab/issues/81) · [ADR 24](decisions/24-edge-ingress-appliance.md) · [ADR 40](decisions/40-internal-dns-proxy-edge.md) |
-| **k3s migration** | deliberate sequencing — largest item, gates the Longhorn backup target and #48 | [#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44) · [ADR 22](decisions/22-k3s-arc-homelab.md) |
+| **cloudlab decommission record** | the VPS is stripped, powered off and its public plane retired — the only step left is the 🪦 tombstone, deferred until the Contabo host is actually deleted on **2026-12-16** (cancellation submitted 2026-11-29); that PR also retires the `cloudlab-vps-key-priv` secret, `Import-HomelabCloudlabKey.ps1`, the `[vps]` inventory group and `host_vars/cloudlab.yml` | [#65](https://github.com/jaroslaw-bagnicki/Homelab/issues/65) · [#81](https://github.com/jaroslaw-bagnicki/Homelab/issues/81) · [ADR 13](decisions/13-cloudlab-staging.md) · [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md) §7 |
+| **k3s migration** | re-planned from scratch as research/design in #199 — ADR 22 stays the accepted direction; not started until the cloudlab → `lab` Docker migration (#44, [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)) settles — gates the Longhorn backup target and #48 | [#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199) · [ADR 22](decisions/22-k3s-arc-homelab.md) |
 | **Beetle on battery — modified-sine re-test** | replacement UPS unit — OMV now runs on the Beetle ([#98](https://github.com/jaroslaw-bagnicki/Homelab/issues/98)) and its `nut_client` secondary is live (runbook 32 §8), so the active-PFC supply can finally be tested on a real load | [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117) · [runbook 29](runbooks/29-nut-ups-shutdown.md) §7 · [report](reports/260919-nut-shutdown-drill.md) |
 
 ## Not Scheduled
@@ -150,7 +150,7 @@ Tenda Nova mesh — 192.168.2.0/24, gateway 192.168.2.1 (single broadcast domain
 which runs the NUT server **host-native**, with `upsmon` on `pve1`/`pve2`/`lab`/`edge`/`nas`  
 ([ADR 39](decisions/39-nut-host-native.md)).
 
-Cloudlab VPS (Contabo) sits outside the LAN with its own Cloudflare Tunnel + Caddy (ADR 19).
+Cloudlab VPS (Contabo) sits outside the LAN, pending decommission — its Docker workload stack moved to `lab` and its Cloudflare Tunnel + public Caddy zone moved to `edge` (ADR 24 (2026-11-29 amendment), [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)); the public plane is now a single `hello.cloud5.ovh` name on the `edge` connector. The host was stripped and powered off on 2026-11-29 with cancellation submitted (termination 2026-12-16), so only the 🪦 record remains — deferred until the host is actually deleted.
 
 ## Project Structure
 

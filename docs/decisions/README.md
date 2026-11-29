@@ -14,7 +14,7 @@ Significant architectural and technology choices recorded in
 | # | Date | ADR | Status |
 |---|------|-----|--------|
 | 54 | 2026-11-08 | [VM Provisioning — Cloud Image + Cloud-Init, Never a Hand-Clicked Installer](54-vm-provisioning-cloud-image.md) | Accepted |
-| 53 | 2026-11-21 | [Retire OpenCode as the Agent Solution — Mistral Vibe Is the Supported Agent](53-retire-opencode-use-mistral-vibe.md) | Accepted |
+| 53 | 2026-11-21 | [Adopt Mistral Vibe as the Homelab's AI Agent](53-adopt-mistral-vibe.md) | Accepted |
 | 52 | 2026-11-15 | [DevContainer Dependency Cadence — Weekly Dependabot for Features, Quarterly Review of Base and Pins](52-devcontainer-dependency-cadence.md) | Proposed |
 | 51 | 2026-11-14 | [AI Model Split — DeepSeek V4.1 Flash Daily via Mistral, Large 4 for Heavy Tasks](51-ai-model-split-deepseek-mistral.md) | Accepted |
 | 50 | 2026-11-11 | [Backblaze B2 as the Off-Site Cloud Backup Target (the "1 off-site" of 3‑2‑1)](50-backblaze-b2-offsite-backup.md) | Accepted |
@@ -23,7 +23,7 @@ Significant architectural and technology choices recorded in
 | 47 | 2026-11-06 | [Second Proxmox VE Node — pve2, a Two-Node Cluster and an Edge QDevice](47-second-proxmox-node-cluster-qdevice.md) | Accepted |
 | 46 | 2026-10-31 | [Observability Host — VictoriaLogs, Netdata Parent and Grafana in One LXC](46-grafana-logs-ui-victorialogs.md) | Proposed |
 | 45 | 2026-10-27 | [Workload Identity — One Mechanism per Protocol, Workloads as Directory Users](45-workload-identity.md) | Accepted |
-| 44 | 2026-10-27 | [Authentik as the Fleet Identity Provider — an LXC on `pve1`, FreeIPA Source, SSO-Exempt Management Planes](44-authentik-identity-provider.md) | Accepted |
+| 44 | 2026-10-27 | [Authentik as the Fleet Identity Provider — an LXC on `pve1`, FreeIPA Source, Management Planes on Break-Glass](44-authentik-identity-provider.md) | Accepted (corrected 2026-11-28) |
 | 43 | 2026-10-25 | [FreeIPA as the Lab's Domain — `lab.internal`, Technitium Keeps DNS](43-freeipa-domain-realm.md) | Accepted |
 | 42 | 2026-10-25 | [PKI Topology — One Offline Root, Sibling Subordinate CAs](42-pki-topology-sibling-cas.md) | Accepted |
 | 41 | 2026-10-18 | [SSH Access — step-ca Certificates, Authentik Identity, Shared AI-Agent Identity](41-ssh-certificates-step-ca.md) | Accepted |
@@ -46,10 +46,10 @@ Significant architectural and technology choices recorded in
 | 24 | 2026‑08‑09 | [Edge Ingress on a Dedicated Thin-Client Appliance](24-edge-ingress-appliance.md) | Accepted |
 | 23 | 2026‑08‑08 | [NAS on the HP ProLiant ML110 (OpenMediaVault)](23-nas-on-ml110.md) | Superseded by [ADR 29](29-nas-backup-target-beetle-m3-omv.md) |
 | 22 | 2026‑07‑26 | [Migrate Homelab Workloads to Kubernetes (k3s + Azure Arc)](22-k3s-arc-homelab.md) | Accepted |
-| 21 | 2026‑07‑16 | [Per-Project OpenCode Container Images](21-opencode-instance-images.md) | Accepted — dormant/on hold (ADR 53) |
+| 21 | 2026‑07‑16 | [Per-Project OpenCode Container Images](21-opencode-instance-images.md) | Accepted — reinstated 2026-11-29 |
 | 20 | 2026‑07‑05 | [Caddy as Single Routing Layer on Cloudlab](20-caddy-single-routing-layer.md) | Accepted |
 | 19 | 2026‑07‑05 | [Cloudflare Tunnel HTTP origin with Caddy reverse proxy on Cloudlab](19-cloudflare-tunnel-http-origin.md) | Accepted |
-| 18 | 2026‑07‑11 | [Host OpenCode Server Instances on Homelab](18-opencode-sandbox.md) | Accepted — dormant/on hold (ADR 53) |
+| 18 | 2026‑07‑11 | [Host OpenCode Server Instances on Homelab](18-opencode-sandbox.md) | Accepted — reinstated 2026-11-29 |
 | 17 | 2026‑06‑28 | [Adopt OpenCode for Agentic Homelab Development](17-adopt-opencode.md) | Superseded by ADR 53 |
 | 16 | 2026‑06‑28 | [Non-Interactive Agent Workload Identity Pattern](16-agent-identity-pattern.md) | Implemented |
 | 15 | 2026‑06‑25 | [Evaluate GitHub Copilot Desktop for Agentic Development](15-copilot-desktop-agentic.md) | Deferred |
@@ -67,3 +67,4 @@ Significant architectural and technology choices recorded in
 | 3 | 2026‑05‑24 | [Container Strategy — Docker Compose First, k3s Migration Path](03-container-strategy.md) | Superseded by [ADR 22](22-k3s-arc-homelab.md) |
 | 2 | 2026‑05‑24 | [Backup Strategy — Restic to Local SATA + Azure Blob](02-backup-strategy-restic-blob.md) | Partially superseded by [ADR 50](50-backblaze-b2-offsite-backup.md) |
 | 1 | 2026‑05‑20 | [Hardware Selection — Lenovo ThinkCentre M910q Tiny](01-hardware-selection-m910q.md) | Implemented |
+

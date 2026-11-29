@@ -1,6 +1,6 @@
 # Azure Service Principal for OpenCode Instances
 
-> ⏸ **Dormant per [ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md) (2026-11-21):** OpenCode is retired — this SP pattern is kept for the existing cloudlab instances only; new workloads use the ADR 16 pattern with their own identity.
+> ♻️ **Co-supported 2026-11-29** (dormant between 2026-11-21 and the reinstatement) — OpenCode is a co-supported agent per [ADR 53](../decisions/53-adopt-mistral-vibe.md)'s amendment, and the three instances now run on **`lab`**. This service-principal pattern is kept for them; note the SP is not installed in the Dev Container, and new workloads should use the [ADR 16](../decisions/16-agent-identity-pattern.md) pattern with their own identity.
 
 > One-time bootstrap + ongoing rotation: a Service Principal dedicated to the `homelab-oc` OpenCode instance, stored in `homelab-bysxdb-kv` Key Vault and injected by Ansible as container env vars (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`). The Azure SDK + Azure MCP server read these via `DefaultAzureCredential` → `EnvironmentCredential`.
 
@@ -18,7 +18,7 @@
 | **Container env var names** | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (Azure SDK contract — non-renameable) |
 | **Credential type** | Client secret (password credential) on the App Registration — portal-visible under Certificates & secrets |
 | **Default lifetime** | 90 days (rotate via `Rotate-HomelabOcAgentAzSp.ps1`) |
-| **Long-term destination** | UAMI Workload Identity per K8s ServiceAccount (issue #44) |
+| **Long-term destination** | UAMI Workload Identity per K8s ServiceAccount (issue #199) |
 
 > **Note:** The bootstrap script creates a 90-day credential on the App Registration. The auto-generated credential from `New-AzADServicePrincipal` (365-day default) is discarded — only the 90-day credential is stored in AKV. Both script and rotation use `New-AzADAppCredential` (portal-visible) rather than `New-AzADSpCredential` (portal-hidden). See [portal navigation](#portal-navigation).
 
@@ -58,7 +58,7 @@ The script is parameterless — it reads the tenant and subscription from the cu
 
 ### Step 2 — Opt the instance in via Ansible inventory
 
-Edit `ansible/host_vars/cloudlab.yml` and set `azure_sp: true` on the `homelab` entry:
+Edit `ansible/host_vars/lab.yml` and set `azure_sp: true` on the `homelab` entry:
 
 ```yaml
 opencode_instances:
@@ -165,7 +165,7 @@ Credentials are stored on the App Registration, not the Service Principal (Enter
 | `scripts/Create-HomelabOcAgentAzSp.ps1` | NEW — bootstrap script |
 | `scripts/Rotate-HomelabOcAgentAzSp.ps1` | NEW — credential rotation script |
 | `scripts/Validate-PlaybookPrereqs.ps1` | NEW — pre-flight validation |
-| `ansible/host_vars/cloudlab.yml` | EDIT — adds `azure_sp: true` to the homelab instance |
+| `ansible/host_vars/lab.yml` | EDIT — adds `azure_sp: true` to the homelab instance |
 | `ansible/workloads/opencode/docker_opencode_instances/defaults/main.yml` | EDIT — 3 secret-name templates |
 | `ansible/workloads/opencode/docker_opencode_instances/tasks/provision_instance.yml` | EDIT — optional SP credential fetch + env-var injection |
 | `ansible/workloads/opencode/README.md` | EDIT — §Secrets describes the optional SP flow |
@@ -180,7 +180,7 @@ Credentials are stored on the App Registration, not the Service Principal (Enter
 
 - [ADR 16](../decisions/16-agent-identity-pattern.md) — design rationale
 - [ADR 18](../decisions/18-opencode-sandbox.md) — AKV-as-source-of-truth
-- [Runbook 17](17-deploy-opencode-on-cloudlab.md) — base deployment
+- [Runbook 17](17-deploy-opencode-on-lab.md) — base deployment
 - [Runbook 18](18-provision-opencode-instance.md) — per-instance provisioning
 - [Workload README — OpenCode](../../ansible/workloads/opencode/README.md) — Ansible-side details
 - [OpenCode customization index](../opencode-customization/README.md) — workstream overview
