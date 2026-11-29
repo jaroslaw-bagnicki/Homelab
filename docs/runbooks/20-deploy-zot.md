@@ -32,7 +32,7 @@ Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name zot-registry-password -A
 
 **Rotation**: re-run `New-HomelabZotRegistryCredential.ps1 -Force` (writes a new password), then re-run the playbook — the role updates the bcrypt htpasswd file and restarts zot.
 
-> The registry is internet-exposed, so **push and pull both require this credential**. `docker login zot.example.com` is mandatory before any push/pull.
+> The registry is **LAN-only**, so push and pull both require this credential: `docker login zot.internal` from a LAN client, or `zot:5000` from a container on `homelab_net`. There is no public hostname.
 
 ## 2. Deploy
 
