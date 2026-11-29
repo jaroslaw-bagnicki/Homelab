@@ -358,10 +358,24 @@ do §8 first if the public name must survive. Rollback ends with the Contabo can
   > so rotating the secret alone leaves the **live** password unchanged while the vault claims otherwise. Change it in
   > the UI (writes BoltDB directly) or recreate the volume — it holds one config database and no stacks.
 
-- [ ] **Zero Trust cleanup — dashboard only, no API token exists for it.** Delete `cloudlab-tunnel`
-  (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account `b7208cffa068d8f825142ea9fd426558`). That deletion is what
-  **revokes** the disclosed token — the shred only removed the copy. Also delete the `cloud5.ovh` / `*.cloud5.ovh`
-  CNAMEs and the **Access application** on `portainer.cloud5.ovh`, which still serves a login page.
+- [ ] **Zero Trust cleanup — dashboard only, no API token exists for it.** Three separate objects, and only one of
+  them releases the domain:
+
+  1. **Delete `cloudlab-tunnel`** (`9558d789-1623-4b9e-ac67-3a1170ec9c0b`, account
+     `b7208cffa068d8f825142ea9fd426558`) → **this is the credential revocation.** The shred removed the copy of
+     `TUNNEL_TOKEN`; only deleting the tunnel makes it inert.
+  2. **Delete the Access application** on `portainer.cloud5.ovh` — it still returns a **302** to
+     `icy-rice-12e2.cloudflareaccess.com`, i.e. a login page guarding a backend that no longer exists.
+  3. **Check the DNS records.** Hostnames added as *public hostnames* on a tunnel get a DNS record generated for
+     them, so deleting the tunnel **may** cascade — that is unverified here. Don't assume either way:
+     ```sh
+     for n in cloud5.ovh hello.cloud5.ovh portainer.cloud5.ovh zot.cloud5.ovh; do
+       printf '%-26s ' "$n"; getent hosts "$n" | awk '{print $1; exit}' || echo "(gone)"
+     done
+     ```
+     Baseline before deletion (2026-11-29): all four resolved to `188.114.9x.11` with `cloud5.ovh`, `hello` and
+     `zot` at **530** and `portainer` at **302**. Anything still resolving after step 1 must be deleted by hand in
+     **DNS → Records** — a CNAME left pointing at a deleted tunnel renders an error page, not a clean NXDOMAIN.
 
 - [x] **Cancel the Contabo subscription** — control panel, *Cancel VPS/VDS*, instance `vml33786858`. Submitted
   2026-11-29, **termination 2026-12-16**: the host answers until then, after which its data is unrecoverable.
