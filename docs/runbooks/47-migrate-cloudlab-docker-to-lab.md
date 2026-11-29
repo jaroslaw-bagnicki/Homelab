@@ -1,8 +1,6 @@
 # Migrate the Docker Workload Stack from cloudlab to lab — stateless workloads first, public access last
 
-> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)).
->
-> **Only step 6 moves data.** Portainer, origin Caddy, hello and Zot all rebuild on `lab` from their Compose files and the same AKV secrets — Portainer's volume is configuration the role recreates (step 2), and Zot's storage is pull-through caches that regenerate with identical digests (step 5). The OpenCode *instance* trees in step 6 are the one payload worth copying, and skipping them is a valid choice (see that step).
+> The cloudlab → `lab` Docker host move ([#44](https://github.com/jaroslaw-bagnicki/Homelab/issues/44)): Portainer, origin Caddy, hello and Zot redeploy on `lab` from their Compose files and the same AKV secrets, the OpenCode instance data is copied if wanted, and the public Cloudflare Tunnel moves to `edge`.
 >
 > **The steps run in order; Rollback does not.** Rollback is an unnumbered section at the end: the run either completes or is undone, so there is no point at which you "do" it. Use it only if a check fails.
 >
