@@ -14,7 +14,7 @@ Workloads are a separate concern: self-contained recipes run on demand (see [`..
 | `corosync_qnetd` | QDevice arbitrator on `edge` — TCP 5403 from the cluster nodes | `playbook-edge.yml` | [README](corosync_qnetd/README.md) |
 | `azure_arc` | `azcmagent` install + Azure Arc enrolment | `playbook.yml`, `playbook-lab.yml` | [README](azure_arc/README.md) |
 | `docker_host` | Docker Engine from the official repository (Debian/Ubuntu) + json-file log rotation | `playbook.yml`, `playbook-lab.yml`, `playbook-logs.yml` | [README](docker_host/README.md) |
-| `docker_services` | Portainer, Caddy, cloudflared, shared Docker networks | `playbook-lab.yml` | [README](docker_services/README.md) |
+| `docker_services` | Portainer, the origin Caddy, shared Docker networks | `playbook-lab.yml`, `playbook-docker.yml` | [README](docker_services/README.md) |
 | `edge_host` | Edge appliance host hygiene — unattended upgrades, logrotate, volatile journald | `playbook-edge.yml` | [README](edge_host/README.md) |
 | `technitium` | Technitium DNS Server — authoritative `.internal` zone, fleet resolver (ADR 40) | `playbook-edge.yml`, `playbook-technitium.yml` | [README](technitium/README.md) |
 | `caddy` | Caddy reverse proxy — one Caddyfile with two zones: `*.internal` LAN sites (step-ca leaves) + `caddy_public_sites` public zone (ADR 24 (2026-11-14 amendment)) | `playbook-edge.yml`, `playbook-caddy.yml` | [README](caddy/README.md) |

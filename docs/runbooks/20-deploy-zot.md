@@ -6,11 +6,11 @@
 
 ## Prerequisites
 
-- [ ] Runbooks [10](10-vps-playground.md), [16](16-docker-services-ansible-role.md) completed — `lab` has Docker, the base Compose stack (Caddy, cloudflared), and `homelab_net`.
+- [ ] Runbooks [10](10-vps-playground.md), [16](16-docker-services-ansible-role.md) completed — `lab` has Docker, the base Compose stack (Portainer, the origin Caddy) and `homelab_net`. The tunnel is **not** in that stack: it is the separate bare-metal `cloudflared` service on `edge` ([ADR 24 (2026-11-14 amendment)](../decisions/24-edge-ingress-appliance.md)).
 - [ ] Ansible collections installed: `community.docker`, `community.general`, `azure.azcollection` (`ansible-galaxy collection install -r ansible/requirements.yml`).
 - [ ] `homelab-bysxdb-kv` Key Vault accessible from the Ansible controller identity.
 - [ ] SSH access to `lab` via `ansible_user: fleetadm` from a LAN workstation on `192.168.2.0/24`.
-- [ ] Cloudflare Tunnel routing to `http://caddy:80` configured (see [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)).
+- [ ] the edge `cloudflared` connector deployed and the tunnel cut over to it ([runbook 47](47-migrate-cloudlab-docker-to-lab.md) §7) — it proxies the public zone to this stack's origin Caddy on `192.168.2.200:8080` (see [ADR 19](../decisions/19-cloudflare-tunnel-http-origin.md)).
 
 ## 1. Provision secrets
 
@@ -32,7 +32,7 @@ Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name zot-registry-password -A
 
 **Rotation**: re-run `New-HomelabZotRegistryCredential.ps1 -Force` (writes a new password), then re-run the playbook — the role updates the bcrypt htpasswd file and restarts zot.
 
-> The registry is **LAN-only**, so push and pull both require this credential: `docker login zot.internal` from a LAN client, or `zot:5000` from a container on `homelab_net`. There is no public hostname.
+> Push and pull require this credential at every address: `docker login zot.internal` from a LAN client, `zot:5000` from a container on `homelab_net`, or `docker login zot.cloud5.ovh` once the public zone is cut over to `edge` (runbook 47 §7). The registry accepts no anonymous access in any zone.
 
 ## 2. Deploy
 
@@ -45,7 +45,7 @@ ansible-playbook ansible/workloads/zot/zot-playbook.yml            # Zot workloa
 
 `homelab_net` is self-declared in two places — the `docker_services` Compose file and the `zot_registry` role — both idempotent, first writer wins.
 
-The `zot.example.com` route lives in the base `docker_services` Caddyfile template (the `# BEGIN/END ZOT ROUTE` block) and is applied whenever the base playbook runs, which also restarts Caddy. This is exposure Option A; the three options (Caddy reverse proxy, zot native HTTPS on host 443, direct Cloudflare Tunnel) are documented in the [workload README — External access](../../ansible/workloads/zot/README.md).
+The `zot` route lives in the base `docker_services` Caddyfile template as a block answering both `zot.<public domain>` and `zot.<internal domain>` on `:8080`, and is applied whenever the base playbook runs, which also restarts Caddy. Nothing on `edge` names Zot individually — the edge proxy hands the whole hostname to this Caddy, which routes by `Host` (ADR 24 (2026-11-14 amendment)). This is exposure Option A; the three options (Caddy reverse proxy, zot native HTTPS on host 443, direct Cloudflare Tunnel) are documented in the [workload README — External access](../../ansible/workloads/zot/README.md).
 
 The deploy workflow is idempotent: running the workload twice without changes reports `changed=0`.
 
@@ -56,10 +56,10 @@ With a token-based (remotely-managed) tunnel, public hostnames are routed in the
 1. Open [Cloudflare Zero Trust](https://one.dash.cloudflare.com/) → **Networks** → **Tunnels** → the tunnel (now served by the **`edge`** connector — runbook 47 §4; inspect the connector on `edge`, not on `lab`).
 2. **Public Hostname** → **Add a public hostname**:
    - **Subdomain**: `zot` · **Domain**: `example.com`
-   - **Service**: `HTTP` → `caddy:80`
+   - **Service**: `HTTP` → `127.0.0.1:80` (the edge Caddy — **not** the retired `caddy:80` Docker-network target)
 3. Save.
 
-Traffic flow: client → Cloudflare edge (TLS) → cloudflared → `http://caddy:80` → Caddy routes `zot.example.com` → `zot:5000`. This matches ADR 19's pattern — TLS terminates at the CF edge; origin traffic is plain HTTP on `homelab_net`.
+Traffic flow: client → Cloudflare edge (TLS) → cloudflared on `edge` → edge Caddy `:80` (public zone) → origin Caddy on `192.168.2.200:8080` → Caddy routes `zot.example.com` → `zot:5000`. This matches ADR 19's pattern — TLS terminates at the CF edge; the origin hop is plain HTTP inside the LAN, restricted to the edge address by the DOCKER-USER rule.
 
 ## 4. Verification Checklist
 

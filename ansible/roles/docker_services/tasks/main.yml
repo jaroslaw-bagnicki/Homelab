@@ -85,6 +85,10 @@
     - "'caddy' in docker_services_enabled"
     - docker_services_caddy_allow_from | length > 0
 
+# The DROP rule sits above the ACCEPT rule and that is safe: it is source-negated
+# (`! -s <allow_from>`), so it can never match the address the ACCEPT rule admits.
+# Under sudo this chain is DNAT-only — Docker appends `-j RETURN` for the host's own
+# traffic before either rule is consulted — so a negated DROP cannot lock the host out.
 - name: Insert DOCKER-USER drop rule (all other sources) for the origin Caddy port
   ansible.builtin.command:
     argv:

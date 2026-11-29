@@ -305,7 +305,7 @@ DNS propagation is the only gap, and cloudlab's tunnel stays up (with its contai
 
 **Only after step 7.3 is verified**, not before: until then cloudlab's containers and volumes are the rollback target, and it is the copy that makes step 8 real rather than theoretical.
 
-- [ ] `cd /opt/docker && sudo docker compose down` on cloudlab; remove leftover containers and volumes (the data lives on `lab` now)
+- [ ] `cd /opt/docker && sudo docker compose down --volumes` on cloudlab — `--volumes` is required: `down` alone leaves the named `portainer_data` volume behind. Then confirm nothing survived: `docker ps -a` and `docker volume ls` show no stack leftovers (the data lives on `lab` now)
 - [ ] Once the public hostnames have answered from `edge` for a day and nothing needed flipping back: delete cloudlab's tunnel in Zero Trust and stop its `cloudflared` service — the old tunnel is dead weight and its leaked connector would keep trying
 - [ ] cloudlab keeps its base (`playbook.yml`: common → security → ca_trust → azure_arc → docker_host) and Arc enrolment — **decommission of the VPS is a separate step** (ADR 13, #44). It serves no public traffic from here on. The `cloudlab-vps-key-priv` secret and its `scripts/Import-HomelabCloudlabKey.ps1` loader retire **with that decommission**, not here: until the VPS is gone, the fleet key is what opens it (§Prerequisites) and the loader is only dead weight, not a security gap.
 
