@@ -359,12 +359,30 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 
 - [ ] **Delete cloudlab's tunnel in Zero Trust** — **NOT DONE.** Its connector stopped with the `docker` project, so `cloud5.ovh` returns 530, but the tunnel record, the `*.cfargotunnel.com` CNAMEs and a **Cloudflare Access** application on `portainer.cloud5.ovh` are all still live (`portainer.cloud5.ovh` → 302 to `icy-rice-12e2.cloudflareaccess.com`). The disclosed `TUNNEL_TOKEN` in `/opt/docker/.env` is only **revoked** when this tunnel is deleted — see §8.1, which is where the token rotation now lives.
 
-- [ ] **Shred the credentials left on cloudlab** — it is being decommissioned and its disk may persist on the vendor's side:
+- [x] **Shred the credentials left on cloudlab** — it is being decommissioned and its disk may persist on the vendor's side:
   ```sh
   ssh fleetadm@173.249.27.13 'sudo shred -u /opt/docker/.env /opt/docker/certs/origin.key /etc/zot/htpasswd'
   ssh fleetadm@173.249.27.13 'sudo test -e /opt/docker/.env && echo LEAK || echo clean'   # expect: clean
   ```
-  `/opt/docker/.env` held the plaintext `TUNNEL_TOKEN`; `origin.key` is a Cloudflare Origin CA key valid to **2041**.
+  `/opt/docker/.env` held the plaintext `TUNNEL_TOKEN`; `origin.key` is a Cloudflare Origin CA key valid to **2041**. Executed 2026-11-29 with `shred -u -z -n 3`; all three plus the orphaned `origin.pem` confirmed `gone`.
+
+- [x] **Rotate every credential that lived on cloudlab.** Shredding removes the copies; rotation kills the values. Anything the decommissioned host ever held is disclosed and must be replaced, **and each replacement verified against the running service** — a vault value nothing honours is worse than the old one.
+  ```powershell
+  ./scripts/New-OpencodePasswordInKV.ps1 -InstanceName prospera -Force
+  ./scripts/New-OpencodePasswordInKV.ps1 -InstanceName test -Force
+  ./scripts/New-HomelabZotRegistryCredential.ps1 -Force
+  ```
+  Then apply and verify each:
+
+  | Secret | Apply | Verify |
+  |---|---|---|
+  | Zot `zot-registry-password` | `zot-playbook.yml` → rewrites `htpasswd`, `Restart zot` | `curl -u zot-admin:<new> …:5000/v2/` → **200**; wrong cred → **401** |
+  | OpenCode `opencode-<inst>-server-password` | `opencode-playbook.yml` → `docker_container` env diff recreates | live env matches the vault value |
+  | Portainer `portainer-admin-password` | **not** via the role — `users/admin/init` returns **409** once an admin exists, so a rotated secret silently does nothing | `POST /api/auth` with the vault value → **200** |
+
+  > ⚠️ **Portainer needs a manual or destructive step.** The role only calls `users/admin/init`, which is a no-op against an existing database — so rotating the AKV secret alone leaves the **live** password unchanged while the vault claims the new value. Either change it in the UI (which writes BoltDB directly and is what was done here) or recreate the volume, as §2 does: it holds one configuration database and no stacks.
+
+  Verified 2026-11-29: Portainer `/api/auth` **200** with the vault value; Zot **200** new / **401** wrong / **401** unauthenticated; all three OpenCode live env values **match** their vault secrets, with `prospera` and `test` recreated at the rotation.
 
 - [x] **Cancel the Contabo subscription.** Submitted 2026-11-29 through the Contabo control panel — *Cancel VPS/VDS* on instance `vml33786858` (`173.249.27.13`), reason *Product not needed anymore*, **termination date 2026-12-16**. The VPS keeps running until then; data is permanently deleted at the end of the billing period and cannot be recovered, so ~17 days remain in which dashboard cleanup (§8.1 steps 4–5) and any last checks are still possible.
 
