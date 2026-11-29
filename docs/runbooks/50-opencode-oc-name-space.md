@@ -128,6 +128,42 @@ The order matters only for diagnosis: if the last check fails, a name that never
 > cannot work: the dot form deliberately **bypasses** `caddy-opencode`, so it never appears in that container's log.
 > The credential matrix replaces it and is a stronger proof, since it distinguishes the three instances from each
 > other rather than merely showing a request arrived.
+>
+> **The service was correct before any operator could use it.** Every fleet-side test passed — `edge` and `lab`
+> resolved and served both name forms for hours — while a workstation still saw `ERR_CONNECTION_TIMED_OUT` on
+> `homelab.oc.internal`. The cause was **client-side, and unrelated to this change**: that PC resolved through the
+> **Tenda router** (`192.168.2.1`) rather than Technitium, and the router **round-robins between two upstreams**, one
+> of which does not know `.internal`. Measured: 20 fresh names scored exactly **10 NXDOMAIN / 10 NOERROR**, and six
+> consecutive queries for one name alternated every time. Windows caches whichever answer arrived, so the same
+> hostname appeared to work or fail at random. Pointing the adapter at `192.168.2.240` fixed it immediately —
+> both names then resolved and returned **401**.
+>
+> **This is a standing gap, not a one-off.** [ADR 37](../decisions/37-lan-name-space-internal.md) makes `.internal`
+> the LAN name space, but nothing requires LAN DHCP to advertise Technitium, so **every `.internal` name — not just
+> these — depends on which resolver each client happens to ask.** Until the router hands out `192.168.2.240` as the
+> only DNS server, an `.internal` name can resolve on one device and fail on another with no service-side fault.
+> `scripts/Test-HomelabOcNames.ps1` diagnoses a client in one run: it prints the adapter's DNS list, resolves both
+> name forms, tests TCP/443 and HTTPS, and flags any configured resolver that is not Technitium or does not answer
+> on `:53`.
+>
+> **`401` is the success signal here.** It is the basic-auth challenge, and it proves DNS + TLS + routing all
+> worked. A `200` would mean authentication is switched off at the origin.
+
+## Troubleshooting — the name resolves on one client but not another
+
+Check the client before the server. Run `scripts/Test-HomelabOcNames.ps1` in PowerShell on the affected machine:
+
+```powershell
+.\scripts\Test-HomelabOcNames.ps1
+```
+
+| Symptom | Cause | Action |
+|---|---|---|
+| `RESOLVES` on the fleet, `NXDOMAIN` on one PC | That PC asks a resolver which does not know `.internal` | Set the adapter's DNS to `192.168.2.240`, then `ipconfig /flushdns` |
+| Works, then fails, then works again | A resolver round-robining between upstreams (the Tenda does this) | Same fix — bypass the middlebox |
+| Lookup hangs instead of failing fast | A second DNS entry that does not exist (an IPv4 typo) | Remove it; Technitium forwards everything it does not own |
+| `401` in a browser | Expected — the basic-auth challenge | Log in |
+| Certificate warning | The client does not trust the fleet root | [Runbook 39](39-trust-private-ca.md) |
 
 ## Public names are deliberately out of scope
 
