@@ -1,6 +1,6 @@
 # OpenCode workload
 
-> ⏸ **Dormant per [ADR 53](../../../docs/decisions/53-retire-opencode-use-mistral-vibe.md) (2026-11-21):** OpenCode is retired as the agent solution. The existing cloudlab instances keep running, but do not add new projects or instances — use Mistral Vibe instead. This recipe is kept to operate the dormant instances.
+> ♻️ **Reinstated 2026-11-29 ([ADR 53](../docs/decisions/53-retire-opencode-use-mistral-vibe.md) amendment):** OpenCode is a **co-supported** agent again — its explicit Plan/Build mode split is unavailable in Copilot or Vibe. The instances run on `lab` (runbook 47 §6) and are kept, but no new instances or projects until [idea 22](../docs/ideas/22-validate-opencode-plan-build.md) confirms the boundary is enforced rather than a prompt label.
 
 ## Purpose
 

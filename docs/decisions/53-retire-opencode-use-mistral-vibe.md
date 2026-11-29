@@ -1,7 +1,8 @@
 # Retire OpenCode as the Agent Solution — Mistral Vibe Is the Supported Agent
 
 **Date:** 2026-11-21  
-**Status:** Accepted
+**Status:** Accepted  
+**Amended:** 2026-11-29 — decision #1 is reversed: OpenCode is reinstated as a **co-supported** agent, on the strength of its explicit Plan/Build mode split. See [Amendment — 2026-11-29](#amendment--2026-11-29-reinstate-opencode).
 
 ---
 
@@ -74,3 +75,46 @@ later hosted as per-project server instances on cloudlab ([ADR 18](18-opencode-s
   infrastructure change to a running host, not a docs decision; tracked as a follow-up.
 - **Delete all OpenCode files now** — rejected: the dormant instances' operational docs
   (runbooks 17/18/19, workload README) are still needed to manage what is running.
+
+---
+
+## Amendment — 2026-11-29 (reinstate OpenCode)
+
+**Decision #1 is reversed.** OpenCode is reinstated as a **co-supported** agent, not retired. Decision #2
+narrows accordingly: Mistral Vibe is no longer *the only* supported agent. Decisions #3 and #4 stand in
+substance — no new instances or projects until validation completes, and repo-root `opencode.json` / `.opencode/`
+stay inert.
+
+### Why
+
+Two things changed since 2026-11-21:
+
+1. **The migration cost is already paid.** The three instances moved `cloudlab` → `lab` on 2026-11-29 with
+   their history intact — 82 sessions and 9 610 messages, verified in the WebUI ([runbook 47](../runbooks/47-migrate-cloudlab-docker-to-lab.md)
+   §6). Keeping them costs a running container each, not a migration project.
+2. **A capability gap became concrete.** Neither GitHub Copilot nor Mistral Vibe offers an explicit
+   **Plan / Build mode split** — a hard boundary between a read-only planning phase and a mutating execution
+   phase. OpenCode does. This repo already imposes a *"Plan → Build Transition"* rule on agents
+   ([`copilot-instructions.md`](../../.github/copilot-instructions.md)); with Vibe and Copilot that rule is
+   advisory prose the agent may drift from, while a mode boundary enforces it structurally.
+
+The reinstatement is therefore justified by a capability, not by sentiment — the enforced boundary matches a
+rule this repo already wants to guarantee.
+
+### What this amendment does not do
+
+- **It does not refute this ADR's cost argument.** The sprawl named above — two credential stores, two MCP
+  configs, two session formats, two sets of runbooks — all returns. That cost is *outweighed*, not dismissed.
+- **It does not prove the feature.** That the Plan/Build split is *enforced* rather than a prompt label is a
+  claim still to be tested: [idea 22](../ideas/22-validate-opencode-plan-build.md). A negative result reopens
+  this ADR's reasoning rather than leaving the reinstatement self-justifying.
+- **It does not re-wire the Dev Container.** `opencode.json` / `.opencode/` stay inert; the container still
+  ships Vibe.
+
+### Follow-on corrections
+
+- Dormancy markings are now wrong and belong in the same change: [runbook 47](../runbooks/47-migrate-cloudlab-docker-to-lab.md)
+  §6, [`ansible/workloads/opencode/README.md`](../../ansible/workloads/opencode/README.md), and the OpenCode
+  row in [overview](../overview.md).
+- [ADR 18](18-opencode-sandbox.md) and [ADR 21](21-opencode-instance-images.md) revert from "dormant/on hold" —
+  that status came from this ADR, not from their own reasoning.

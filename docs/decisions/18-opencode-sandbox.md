@@ -1,7 +1,7 @@
 # Host OpenCode Server Instances on Homelab
 
 **Date:** 2026-07-11
-**Status:** Accepted — dormant / on hold per [ADR 53](53-retire-opencode-use-mistral-vibe.md) (2026-11-21): existing cloudlab instances keep running, but no new instances and no further development investment in this agent
+**Status:** Accepted — no longer dormant: the [ADR 53](53-retire-opencode-use-mistral-vibe.md) 2026-11-29 amendment reinstated OpenCode as a co-supported agent. Instances keep running on `lab`; new instances are gated on [idea 22](../ideas/22-validate-opencode-plan-build.md)
 
 ---
 

@@ -210,7 +210,7 @@ At this point every **active** service runs on `lab` and is reachable from the L
 
 `/var/lib/opencode` on the cloudlab **host** — 3.2 GB, `data/ state/ config/ workspace/` for `homelab`, `prospera`, `test`. **No Docker volume is involved:** the role bind-mounts these host paths, so the entire subject is one directory.
 
-**Optional.** The instances are dormant ([ADR 53](../decisions/53-retire-opencode-use-mistral-vibe.md)). Skipping leaves the `*-oc.internal` names at **502** — expected, not a fault.
+**Optional, but now wanted.** The instances are **co-supported** again per the [ADR 53 2026-11-29 amendment](../decisions/53-retire-opencode-use-mistral-vibe.md) — OpenCode's explicit Plan/Build mode split is unavailable in Copilot or Vibe. Skipping still leaves the `*-oc.internal` names at **502**, which is a valid choice only if that capability is not wanted.
 
 **Deadline:** step 8's `rm -rf`. A bind mount is not a named volume, so `docker compose down --volumes` does **not** remove it.
 
