@@ -47,6 +47,15 @@ caddy_workload_sites:
     upstream: "http://192.168.2.200:8080"
   - name: test-oc.internal
     upstream: "http://192.168.2.200:8080"
+  # `<instance>.oc.internal` — the ADR 37 service shape, alongside the historical
+  # `-oc` names (runbook 50). Enumerated rather than a `*.oc.internal` block:
+  # wildcard certificates need DNS-01, and the role configures no solver.
+  - name: homelab.oc.internal
+    upstream: "http://192.168.2.200:8080"
+  - name: prospera.oc.internal
+    upstream: "http://192.168.2.200:8080"
+  - name: test.oc.internal
+    upstream: "http://192.168.2.200:8080"
 
 netdata_role: child
 netdata_stream_target: "192.168.2.201:19996"
