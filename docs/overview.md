@@ -2,7 +2,7 @@
 
 High-level view of the current homelab: nodes and workloads. For the full per-node  
 hardware detail see [Hardware Inventory](hardware.md); for change history see  
-[CHANGELOG](../CHANGELOG.md); for step-by-step setup see the [Runbooks](runbooks/README.md).
+[CHANGELOG](../CHANGELOG.md); for step-by-step setup see the [Runbooks](runbooks/README.md); for who proves what and how see [Identity & auth model](identity.md).
 
 **Status legend**: ✅ running · 🔨 in progress · 📋 planned · 🧠 idea · 💤 standby (retained, powered off) · 🪦 retired
 
