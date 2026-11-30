@@ -16,12 +16,13 @@
 > endpoint + `svc-authentik` bind account moved to **#165**. M2 (backup + rehearsed restore,
 > [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
 >
-> ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The LXC creation, the
-> Entra app registration and the first device-flow login are manual; the Ansible steps run with the
-> `automation` certificate from a LAN workstation on `192.168.2.0/24`. The tenant ID, app client ID and
-> client secret live **only in Key Vault** — this public repo carries the secret *names* only. The
-> operator address (`jarek@bagnicki.net`) is public on the owner's GitHub profile and is named openly,
-> same standing as the git authorship name.
+> ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The app registration and
+> its secrets are **automated** ([§2](#2-provision-the-app-registration-and-secrets) — Bicep + a
+> PowerShell wrapper), as are the Ansible steps, which run with the `automation` certificate from a LAN
+> workstation on `192.168.2.0/24`. Only the LXC creation and the first device-flow login stay manual.
+> The tenant ID, app client ID and client secret live **only in Key Vault** — this public repo carries
+> the secret *names* only. The operator address (`jarek@bagnicki.net`) is public on the owner's GitHub
+> profile and is named openly, same standing as the git authorship name.
 
 ## Why
 
@@ -52,16 +53,16 @@ from it; the `mail` attribute is only the human-readable link to the account.
   `ipa host-add --random`, stored per host in AKV), `sssd-idp` installed, `sssd` + `oddjobd`
   enabled, marker-verified and idempotent.
 - **Key Vault** — `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret`
-  (confidential client), and per-host `freeipa-client-otp-<host>` — provisioned by
-  `scripts/New-HomelabEntraIdpSecrets.ps1` and §6.
+  (confidential client) written by `bicep/Deploy-HomelabFreeIpaIdpApp.ps1` (§2), and per-host
+  `freeipa-client-otp-<host>` written in §6.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
-- [ ] Entra app registration done in the tenant (§2) and the three secrets provisioned in
-      `homelab-bysxdb-kv` via `scripts/New-HomelabEntraIdpSecrets.ps1`.
+- [ ] Entra app registration + the three `entra-idp-*` secrets — **automated**, runs on the
+      controller ([§2](#2-provision-the-app-registration-and-secrets)).
 - [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
 - [x] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
 
@@ -85,8 +86,8 @@ from it; the `mail` attribute is only the human-readable link to the account.
 | DNS records (already applied) | ✅ A `ipapilot.lab.internal` → `.217`; PTR `.217` → `ipapilot.lab.internal.`; SRV `_kerberos._tcp` → `0 100 88 ipa.internal.`, `_ldap._tcp` → `0 100 389 ipa.internal.` |
 | Controller | ✅ `ansible-core` 2.22.0, `ansible-lint` 26.11.0, `azure.azcollection` 1.19.0, `community.general` 14.0.1, `ansible.posix` 2.2.2; `ipa_client`, `common`, `technitium`, `freeipa_idp` lint clean at the `production` profile |
 | Certificate + reachability | ✅ `agent-ai` in `ssh-agent`; `edge`, `pve1`, `ipa` all reachable from the dev container |
-| **Entra app registration (§2)** | ❌ **not done** — the tenant (`b48c71d0-…`) holds 13 app registrations, none for FreeIPA/IPA; the confidential client does not exist yet |
-| **AKV IdP secrets** | ❌ **absent** — `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret` all missing; they cannot be provisioned before §2 |
+| **Entra app registration (§2)** | ❌ **not done** — the tenant (`b48c71d0-…`) holds 13 app registrations, none for FreeIPA/IPA; the confidential client does not exist yet. Now **automated**: `bicep/entra/freeipa-idp.bicep` + `bicep/Deploy-HomelabFreeIpaIdpApp.ps1` |
+| **AKV IdP secrets** | ❌ **absent** — `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret` all missing; the deployment script writes all three in the same run as the registration |
 
 M3 server pre-state is exactly as designed (probed with `kinit admin` from AKV): `0 HBAC rules
 matched`, `0 Identity Provider references`, `0 users` for `jarek`, `0 hosts` for
@@ -112,32 +113,42 @@ chronyc tracking
 - chrony on `pve1` must be synchronised — Kerberos tolerates ~5 min of skew, and the *client* pins
   its own chrony in §4.
 
-## 2. Entra app registration (manual, in the tenant)
-
-In the operator's Entra tenant (portal or `entra app` CLI):
-
-1. **App registrations → New registration** — name `FreeIPA LAB.INTERNAL` (any name works),
-   supported account types: *this organizational directory only*.
-2. **Confidential client — do NOT enable "Allow public client flows"** (owner decision 2026-11-28).
-   Under **Certificates & secrets → New client secret**, create one and note its **expiry** —
-   rotation is a Key Vault update plus `ipa idp-mod entra --secret …`. The OAuth2 **device
-   authorization grant** (RFC 8628) that `ipa idp-add --provider microsoft` drives server-side
-   (`ipa-otpd` → `oidc_child`) works with a confidential client: the devicecode endpoint takes the
-   `client_id`, the token request authenticates with the secret.
-3. No redirect URIs, no API permissions beyond defaults.
-4. Note the **Application (client) ID** and the **Directory (tenant) ID**.
-5. The operator account needs no Object ID note: the microsoft IdP template binds on the
-   userinfo **`email`** claim (scope `openid email`), so the binding value is the operator's
-   address `jarek@bagnicki.net` — public on the owner's GitHub profile, named openly here.
-
-Then provision the secrets (pasted interactively, never hardcoded, never overwritten):
+## 2. Provision the app registration and secrets
 
 ```powershell
-.\scripts\New-HomelabEntraIdpSecrets.ps1
+.\bicep\Deploy-HomelabFreeIpaIdpApp.ps1
 ```
 
-Creates in `homelab-bysxdb-kv`: `entra-idp-tenant-id`, `entra-idp-client-id`,
-`entra-idp-client-secret`. The repo keeps only the secret names.
+One run does the whole of §2 — no portal clicks:
+
+1. `bicep/entra/freeipa-idp.bicep` is deployed **tenant-scoped** (`New-AzTenantDeployment`, an app
+   registration is a directory object, not an Azure resource) and creates the registration. The
+   template is declarative, so re-running it reconciles rather than duplicates.
+2. The script mints the **client secret** and writes it straight to `homelab-bysxdb-kv` — the Graph
+   schema exposes no writable `secretText`, so a secret *cannot* be minted from Bicep; the JSON
+   would carry it, the deployment log would echo it, and it would live in deployment history.
+3. `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret` are all written in the
+   same run. The secret is never printed and never leaves Key Vault.
+
+| Property | Value | Why |
+|---|---|---|
+| `signInAudience` | `AzureADMyOrg` | *this organizational directory only* |
+| `isFallbackPublicClient` | `false` | confidential client — no public client flows (owner decision 2026-11-28) |
+| redirect URIs | none | device flow has no redirect |
+| API permissions | Graph `openid`, `email`, `profile` (delegated) | what the FreeIPA `microsoft` IdP template requests |
+
+The OAuth2 **device authorization grant** (RFC 8628) that `ipa idp-add --provider microsoft` drives
+server-side (`ipa-otpd` → `oidc_child`) works with a confidential client: the devicecode endpoint
+takes the `client_id`, the token request authenticates with the secret.
+
+> **Rotation** — re-run the script. It mints a new secret, updates Key Vault, then prunes the
+> superseded registration credentials, so no orphaned secret is left in the tenant. Expiry defaults to
+> 24 months (`-SecretLifetimeMonths`); Key Vault tracks it, and `ipa idp-mod entra --secret …` is the
+> only consumer that needs refreshed.
+
+> **The operator account needs no Object ID.** The microsoft IdP template binds on the userinfo
+> **`email`** claim (scope `openid email`), so the binding value is `jarek@bagnicki.net` — public on
+> the owner's GitHub profile, named openly here.
 
 ## 3. Create the pilot LXC 217 on `pve1`
 
@@ -362,7 +373,7 @@ the `ipa_client` role, and `freeipa-idp-playbook.yml` / `freeipa_idp` on the ser
 
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
-- [ ] Three Entra secrets in `homelab-bysxdb-kv` (tenant ID, client ID, client secret); OTP in `freeipa-client-otp-ipapilot`; operator address `jarek@bagnicki.net` public, no secret needed
+- [ ] `bicep/Deploy-HomelabFreeIpaIdpApp.ps1` green — app registration `AzureADMyOrg`, `isFallbackPublicClient=false`, Graph `openid`/`email`/`profile` delegated; three `entra-idp-*` secrets in `homelab-bysxdb-kv`; secret **never** printed or in the template; OTP in `freeipa-client-otp-ipapilot`; operator address `jarek@bagnicki.net` public, no secret needed
 - [ ] `freeipa-idp-playbook.yml` green: `allow_all` (all categories), `jarek` without password, `entra` IdP via `--provider microsoft`, binding `--idp-user-id jarek@bagnicki.net --idp entra`, 389 LAN rule
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `--no-dns-sshfp` (SSHFP empty)
 - [ ] `kinit jarek` completes the Entra device flow and returns `jarek@LAB.INTERNAL` (M3 gate)

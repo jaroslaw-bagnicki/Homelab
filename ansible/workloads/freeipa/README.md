@@ -75,8 +75,10 @@ passwordless user via an Entra ID external IdP —
   owner's GitHub profile), `ipa idp-add entra --provider microsoft --org <tenant> --client-id …
   --secret …` (confidential client), the binding `--idp-user-id jarek@bagnicki.net --idp entra`
   (the microsoft template matches the userinfo email claim), and the LAN-scoped 389/tcp firewall
-  rule. Tenant ID / client ID / client secret come from Key Vault at run time
-  (`scripts/New-HomelabEntraIdpSecrets.ps1`); the repo carries secret names only.
+  rule. Tenant ID / client ID / client secret come from Key Vault at run time; the app registration
+  and all three secrets are provisioned by `bicep/Deploy-HomelabFreeIpaIdpApp.ps1`
+  ([runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) §2), and the repo carries secret
+  names only.
 - `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
   enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
   installs `sssd-idp`. M4 adds the fleet hosts to the `[ipaclients]` inventory group.

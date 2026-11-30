@@ -14,6 +14,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 ## 2026‑11
 
 - **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 50](docs/runbooks/50-opencode-oc-name-space.md)
+- **(feat)** Provision the FreeIPA external IdP app registration from Bicep and mint its secret straight into Key Vault — [runbook 49](docs/runbooks/49-freeipa-pilot-client.md)
 - **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-adopt-mistral-vibe.md)
 - **(docs)** Rescope ADR 43 for FreeIPA M3 and author runbook 49 — pilot client + passwordless operator via an Entra ID external IdP — [ADR 43](docs/decisions/43-freeipa-domain-realm.md) · [runbook 49](docs/runbooks/49-freeipa-pilot-client.md)
 - **(docs)** Capture the Entra ID ↔ FreeIPA ↔ Authentik thread — guest B2B federation, LDAPS as the only user source, and where it collides with ADR 44 — [research 59](docs/research/59-entra-id-freeipa-authentik-federation.md)
