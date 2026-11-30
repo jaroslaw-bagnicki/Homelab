@@ -51,6 +51,15 @@ workload identities live here too: `svc-<workload>` users — `/sbin/nologin`, n
 no MFA, members of the `workloads` group, never in an HBAC or `sudo` rule (ADR 43 item 10,
 [ADR 45](decisions/45-workload-identity.md)).
 
+**Rollout state (2026-11-30):** M1 server done ([runbook 41](runbooks/41-deploy-freeipa-server.md)),
+M2 backup/restore rehearsed ([runbook 48](runbooks/48-freeipa-backup-restore.md)), M3 pilot client +
+operator in flight ([runbook 49](runbooks/49-freeipa-pilot-client.md), tracker
+[issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3). The operator is a **local
+user `jarek@lab.internal` with password + TOTP on the uTrust FIDO2 NFC+ token**; the Entra ID
+external-IdP leg planned 2026-11-28 was **withdrawn 2026-11-30** (ADR 43 amendment, rewritten same
+day). `allow_all` HBAC is the documented posture until stage 3 — safe while `jarek` is the only
+human directory user.
+
 ### 3. People-facing IdP · [ADR 44](decisions/44-authentik-identity-provider.md)
 
 **Authentik** in an LXC on `pve2`, at `auth.internal` behind the `edge` Caddy with a short-lived
@@ -61,7 +70,10 @@ directory users and holds their MFA enrolment. Two integration patterns, never b
 service: `forward_auth` to the proxy outpost for apps without their own login, plain OIDC proxying
 for apps that redirect themselves. Management planes (Proxmox UI, Caddy admin, Portainer, SSH)
 join SSO **behind a rehearsed break-glass path**, not by exemption (ADR 44, corrected 2026-11-28).
-LAN-only; no cloud IdP is federated; no Authentik-local service accounts.
+LAN-only; no cloud IdP is federated; no Authentik-local service accounts. The Entra ID B2B-guest
+variant was analysed in [research 59](research/59-entra-id-freeipa-authentik-federation.md) and
+stays **analysis only** — it collides with ADR 44 items 4/6/10 (single user source, management
+planes, LAN-only scope) and needs an ADR 44 amendment before any guest source could exist.
 
 ### 4. SSH access · [ADR 41](decisions/41-ssh-certificates-step-ca.md), [ADR 28](decisions/28-fleet-admin-account-and-key.md)
 
@@ -128,6 +140,7 @@ the `edge` proxy (ADR 43 item 5).
 |---|---|---|---|
 | Private CA (`step-ca`) | `pve1`, LXC 215 | `ca.internal` | [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [runbook 35](runbooks/35-deploy-step-ca.md) |
 | FreeIPA domain | `pve2`, VM 250 | `ipa.internal`, realm `LAB.INTERNAL` | [ADR 43](decisions/43-freeipa-domain-realm.md) · [runbook 41](runbooks/41-deploy-freeipa-server.md) |
+| FreeIPA pilot client (M3) | `pve1`, LXC 217 | `ipapilot.lab.internal` | [runbook 49](runbooks/49-freeipa-pilot-client.md) · [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) |
 | Authentik IdP | `pve2`, LXC (stage 3 of [plan 01](plans/01-identity-and-access-stack.md)) | `auth.internal` | [ADR 44](decisions/44-authentik-identity-provider.md) |
 | DNS authority (`.internal` zone) | `edge` | Technitium | [ADR 37](decisions/37-lan-name-space-internal.md) · [ADR 40](decisions/40-internal-dns-proxy-edge.md) |
 | Reverse proxy / TLS termination | `edge` | Caddy | [ADR 40](decisions/40-internal-dns-proxy-edge.md) |
@@ -145,11 +158,13 @@ the `edge` proxy (ADR 43 item 5).
 - **Analysis:** [research 46](research/46-identity-and-access-stack.md) (the umbrella stack analysis) ·
   [41](research/41-machine-identity-kerberos.md) · [42](research/42-authentik-hosting.md) ·
   [43](research/43-ssh-certificates-step-ca.md) · [44](research/44-omv-identity-integration.md) ·
-  [48](research/48-pki-topology-step-ca-freeipa.md) · [22](research/22-infisical-for-homelab-secret-management.md)
+  [48](research/48-pki-topology-step-ca-freeipa.md) · [59](research/59-entra-id-freeipa-authentik-federation.md) (Entra B2B guest analysis — blocked by ADR 44) ·
+  [22](research/22-infisical-for-homelab-secret-management.md)
 - **Rollout:** [plan 01](plans/01-identity-and-access-stack.md) — stages 0–5 with exit gates
 - **Operations:** [runbook 35](runbooks/35-deploy-step-ca.md) · [36](runbooks/36-private-ca-init.md) ·
   [39](runbooks/39-trust-private-ca.md) · [40](runbooks/40-deploy-ssh-certificates.md) ·
   [41](runbooks/41-deploy-freeipa-server.md) · [46](runbooks/46-adopt-utrust-piv-root-custody.md) (deferred) ·
-  [48](runbooks/48-freeipa-backup-restore.md)
+  [48](runbooks/48-freeipa-backup-restore.md) · [49](runbooks/49-freeipa-pilot-client.md)
 - **Not yet decided:** self-hosted secret store ([idea 14](ideas/14-self-hosted-secret-store.md)) ·
-  PIV-token root custody (deferred, [issue #193](https://github.com/jaroslaw-bagnicki/Homelab/issues/193))
+  PIV-token root custody (deferred, [issue #193](https://github.com/jaroslaw-bagnicki/Homelab/issues/193)) ·
+  an optional Entra B2B guest source on Authentik ([research 59](research/59-entra-id-freeipa-authentik-federation.md) — needs an ADR 44 amendment first)
