@@ -16,6 +16,8 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 - **(docs)** Add a root-level identity & auth model page mapping the ADR 16/28/38–45 chain, deferring to the ADRs — [docs/identity.md](docs/identity.md)
 - **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 50](docs/runbooks/50-opencode-oc-name-space.md)
 - **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-adopt-mistral-vibe.md)
+- **(docs)** Rescope ADR 43 for FreeIPA M3 and author runbook 49 — pilot client + local operator `jarek@lab.internal` with password + uTrust FIDO2 TOTP (Entra external-IdP leg withdrawn 2026-11-30) — [ADR 43](docs/decisions/43-freeipa-domain-realm.md) · [runbook 49](docs/runbooks/49-freeipa-pilot-client.md)
+- **(docs)** Capture the Entra ID ↔ FreeIPA ↔ Authentik thread — guest B2B federation, LDAPS as the only user source, and where it collides with ADR 44 — [research 59](docs/research/59-entra-id-freeipa-authentik-federation.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(docs)** Correct ADR 44 — management planes join SSO behind a rehearsed break-glass path instead of staying permanently exempt — [ADR 44](docs/decisions/44-authentik-identity-provider.md)
 - **(fix)** Resolve the CA root at renewal run time so a moved path can't break host-certificate renewal — [runbook 40](docs/runbooks/40-deploy-ssh-certificates.md)

@@ -1,0 +1,4 @@
+# IPA clients accept keyboard-interactive (PAM) logins so FreeIPA OTP tokens
+# work over SSH. sshd_config.d is first-match-wins, so this 50-* file overrides
+# the `KbdInteractiveAuthentication no` in the security role's 99-* drop-in.
+KbdInteractiveAuthentication yes
