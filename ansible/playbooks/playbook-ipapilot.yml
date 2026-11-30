@@ -1,0 +1,17 @@
+---
+# Base for the disposable FreeIPA pilot client (LXC 217 on pve1, issue #164 M3,
+# runbook 49 §3–§4). Same Debian base as the other Proxmox guests.
+#
+# HOST-SCOPED: this playbook, host_vars/ipapilot.yml and the `ipapilot` inventory
+# line are removed with the guest at runbook 49 §11. The durable, group-scoped
+# enrolment recipe that M4 reuses is
+# ansible/workloads/freeipa/freeipa-client-playbook.yml ([ipaclients]).
+- name: Configure ipapilot (FreeIPA pilot client) base
+  hosts: ipapilot
+  become: true
+  roles:
+    - common
+    - ca_trust
+    - security
+    - netdata
+    - fluentbit

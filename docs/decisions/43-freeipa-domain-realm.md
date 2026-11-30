@@ -9,6 +9,12 @@
 `ipa.internal` must stay. See the third amendment note below.
 **Amended:** 2026-11-22 — the guest is **3 GB**, not 2 GB: at 2048 MB the install timed out at step
 22/32 and sshd could no longer accept connections. See the fourth amendment note below.
+**Amended:** 2026-11-28 — the rollout order is rescoped and `allow_all` HBAC becomes the documented
+posture until stage 3; LDAPS for Authentik moves to #165. See the fifth amendment note below.
+**Amended:** 2026-11-30 — the cloud-IdP authentication leg planned on 2026-11-28 is **withdrawn**: the
+operator is a **local user** (`jarek@lab.internal`) with a password plus a **TOTP token on the uTrust
+FIDO2 NFC+**; no Entra app registration, no external-domain binding. See the fifth amendment note
+(rewritten 2026-11-30).
 
 ---
 
@@ -72,8 +78,10 @@ DNS.**
 8. **Break-glass is unchanged.** The [ADR 28](28-fleet-admin-account-and-key.md) fleet key and local admin
    accounts remain; management planes (Proxmox UI, Caddy admin, Portainer) are never behind the domain
    alone.
-9. **Rollout order**: server → `ipa-backup` and a rehearsed restore → one disposable client → one HBAC rule
-   and one `sudo` rule (proving refusal as well as success) → the rest of the fleet.
+9. **Rollout order** (rescoped 2026-11-28 — see the fifth amendment note): server → backup and a
+   rehearsed restore → one disposable pilot client + the operator account (local user, password +
+   TOTP) → fleet enrolment. HBAC rules and central `sudo` are deferred beyond stage 3 with
+   `allow_all` documented; the LDAPS endpoint moved to #165.
 10. **Non-person workload identities live in this directory too.** A workload that needs a lab-service
     identity is a `svc-<workload>` user — `/sbin/nologin`, no usable password, no MFA enrolment, member of
     **`workloads`** — never an Authentik-local account and never an enrolled container
@@ -264,6 +272,43 @@ disk, so the signed IPA CA and its CSR survive it and need no second IronKey cer
 
 Unchanged: everything else — placement, VMID, address, realm, DNS authority, CA relation, rollout
 order.
+
+### Amendment — 2026-11-28 (rewritten 2026-11-30)
+
+**The rollout order is rescoped. The cloud-IdP leg planned on 2026-11-28 is withdrawn on 2026-11-30
+(owner decision): the operator is a local directory user with password + TOTP, not an Entra-federated
+account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
+
+- **Rollout order (item 9).** M1 server and M2 backup/restore are done (runbooks
+  [41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)). M3 is the **pilot client +
+  the operator account**; M4 is fleet enrolment (former M6). The HBAC + central `sudo` milestone
+  (former M4) is **deferred beyond stage 3**, and the LDAPS endpoint + `svc-authentik` bind account
+  (former M5) moved to #165 / stage 3. Runbook: [49](49-freeipa-pilot-client.md).
+- **`allow_all` HBAC posture.** The server was installed with `--no-hbac-allow`; M3 deliberately adds
+  the `allow_all` rule and documents it. This is safe while the operator is the **only human directory
+  user** — `svc-` workload users are `/sbin/nologin` and cannot log in regardless (item 10). Revisit
+  triggers: a second human user, the ADR 44 guest amendment (guests must never obtain OS login), or a
+  deny-by-default / central-`sudo` need.
+- **Operator authentication (rewritten 2026-11-30; supersedes the cloud-IdP leg).** The operator's
+  account (`jarek`) is a **local FreeIPA user**: `mail` = `jarek@lab.internal`, password set by admin
+  from Key Vault (`ipa passwd` over stdin), plus a **TOTP token** `jarek-totp`
+  (`ipa otptoken-add --type=totp --owner=jarek --otpkey=<base32 seed>`) whose seed is generated once
+  into Key Vault and programmed into the operator's **uTrust FIDO2 NFC+** token with the uTrust Key
+  Manager — OTP management requires the NFC+ SKU, the plain 905601 is rejected
+  ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)). `kinit jarek` is then
+  password + TOTP code and returns a `jarek@LAB.INTERNAL` TGT; over SSH the OTP goes through PAM
+  keyboard-interactive (`KbdInteractiveAuthentication yes` in a 50-* sshd drop-in, first-match-wins
+  over the `security` role's `no`). The password and the seed live only in Key Vault (secret names
+  only in this repo). **No external IdP is involved** — the 2026-11-28 plan (Entra external IdP via
+  `ipa idp-add --provider microsoft`, app registration in the tenant, `bagnicki.net` address binding)
+  is withdrawn; [research 59](../research/59-entra-id-freeipa-authentik-federation.md) remains as
+  analysis for the separate, optional stage-3 Authentik B2B source.
+- **Consequences.** Interactive logins depend only on the **IPA guest** being up — password and TOTP
+  are both local to the domain; break-glass (ADR 28 fleet key + local admins) is unchanged. The M3
+  gate is `kinit jarek` returning a TGT; the SSH outcome is recorded at the pilot.
+- **Firewall.** 389/tcp (LDAP, SASL GSSAPI — no credentials in cleartext) is opened **LAN-scoped** for
+  client enrolment and SSSD at M3; 636 LDAPS stays open for LDAPS consumers; plaintext HTTP stays
+  closed (ADR 34). The choice is recorded in runbook 49 §7.
 
 ## References
 

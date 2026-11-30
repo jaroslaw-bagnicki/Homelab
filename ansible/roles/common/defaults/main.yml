@@ -5,6 +5,11 @@ common_enable_avahi: false
 # inherit it, because PVE rewrites their /etc/resolv.conf from this file at every start.
 common_dns_server: "192.168.2.240"
 common_dns_search: internal
+# Optional FQDN for the 127.0.1.1 hosts line (FQDN first, short name second), so
+# `hostname -f` / Ansible's ansible_fqdn return the FQDN while the OS hostname stays
+# the short inventory name. FreeIPA clients need this (realm domain lab.internal);
+# the default keeps the line unchanged for every other host.
+common_fqdn: ""
 # Containers share the host's kernel clock and cannot set it: systemd-timesyncd refuses to run
 # inside one (ConditionVirtualization=!container) and an unprivileged guest holds no capabilities
 # to call clock_settime. Time sync belongs to the host, so guests skip it.
