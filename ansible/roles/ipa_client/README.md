@@ -10,9 +10,12 @@ runbook [49](../../../../docs/runbooks/49-freeipa-pilot-client.md).
    `hostname -f` to be the FQDN. The OS hostname itself stays the short
    inventory name; the FQDN comes from the `/etc/hosts` mapping via `common_fqdn`
    in the base playbook (`common` role), so this role never changes the hostname.
-2. Installs `ipa-client` / `freeipa-client` plus **`sssd-idp`** (the SSSD IdP
-   provider, SSSD ≥ 2.7, needed for the passwordless operator login) and
-   `oddjob-mkhomedir` on EL.
+2. Installs `ipa-client` / `freeipa-client` (plus `sssd-tools`,
+   `oddjob-mkhomedir` on EL) and drops a `50-ipaclient-otp.conf` sshd drop-in
+   setting `KbdInteractiveAuthentication yes` — OTP logins (the operator's
+   TOTP token) go through PAM keyboard-interactive, and sshd_config.d is
+   first-match-wins, so the 50-* file overrides the `security` role's `no` in
+   its 99-* drop-in. sshd is restarted on change.
 3. If the role's marker (`/etc/ipa/.homelab-client-enrolled`) is absent, fetches
    the one-time password from Key Vault (`ipa_client_otp_secret`, per host) and
    runs `ipa-client-install --unattended --password=<OTP> --server=ipa.internal
@@ -41,7 +44,7 @@ retrying (the marker only appears after a successful install).
   the `automation` certificate — the host keytab is **not** the Ansible path
   (#161).
 - **Firewall** — 389/tcp is opened LAN-scoped on the **server** by the
-  `freeipa_idp` role (recorded in runbook 49); the client's UFW stays
+  `freeipa_operator` role (recorded in runbook 49); the client's UFW stays
   default-deny from `security`.
 
 ## Deploy

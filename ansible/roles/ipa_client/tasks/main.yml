@@ -108,6 +108,15 @@
     enabled: true
   when: ansible_os_family != 'RedHat'
 
+- name: Allow SSH keyboard-interactive logins (OTP)
+  ansible.builtin.template:
+    src: 50-ipaclient-otp.conf.j2
+    dest: "{{ ipa_client_sshd_otp_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart sshd
+
 - name: Verify the enrolment marker exists
   ansible.builtin.stat:
     path: "{{ ipa_client_install_marker }}"

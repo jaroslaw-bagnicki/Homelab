@@ -29,15 +29,15 @@ ipa_client_otp: ""
 ipa_client_install_marker: /etc/ipa/.homelab-client-enrolled
 ipa_client_keytab: /etc/krb5.keytab
 
-# `sssd-idp` ships the SSSD IdP provider (device-flow pre-auth, SSSD >= 2.7) that
-# the passwordless operator login needs on the client. Present on EL and on
-# Debian (bookworm/trixie) alike.
+# SSH keyboard-interactive is what OTP logins use: the `security` role sets
+# `KbdInteractiveAuthentication no` in its 99-* drop-in, and sshd_config.d is
+# first-match-wins, so this 50-* drop-in overrides it (runbook 49 §7).
+ipa_client_sshd_otp_dropin: /etc/ssh/sshd_config.d/50-ipaclient-otp.conf
+
 ipa_client_el_packages:
   - ipa-client
-  - sssd-idp
   - oddjob-mkhomedir
 ipa_client_debian_packages:
   - freeipa-client
-  - sssd-idp
   - sssd-tools
   - oddjob-mkhomedir

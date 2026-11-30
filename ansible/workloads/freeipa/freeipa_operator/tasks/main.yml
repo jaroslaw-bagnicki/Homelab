@@ -1,6 +1,9 @@
 ---
-# Server-side M3 steps on the ipa guest. Each step is guarded so a re-run is a
-# no-op; the admin ticket is acquired once from the AKV password over stdin.
+# Server-side M3 steps on the ipa guest (ADR 43 amendment 2026-11-30). Each step
+# is guarded so a re-run is a no-op; the admin ticket is acquired once from the
+# AKV password over stdin. The operator is a LOCAL directory user: password set
+# by admin (stdin, no_log) plus a TOTP token whose base32 seed is programmed
+# into the uTrust FIDO2 NFC+ token (runbook 49 §2).
 
 - name: Load the Key Vault secrets
   ansible.builtin.include_tasks: secrets.yml
@@ -38,10 +41,11 @@
       - "--desc={{ freeipa_hbac_allow_all_desc }}"
   changed_when: true
 
-# ── The passwordless operator user ───────────────────────────────────────────
-# Created with no password: authentication is the Entra ID external IdP token
-# exchange (below). The mail attribute is the human-readable link to the Entra
-# account; the real address lives only in Key Vault.
+# ── The local operator user ──────────────────────────────────────────────────
+# Created without a password at add time; the password is then set by admin
+# over stdin (never an argv entry). An admin-set password is a *reset*, so the
+# first kinit forces a change — runbook 49 §8 completes it with the same value
+# (realm history size 0 permits reuse, the runbook 41 §9 pattern).
 
 - name: Check whether the operator user exists
   ansible.builtin.command:
@@ -63,54 +67,45 @@
       - "--email={{ freeipa_operator_mail }}"
   changed_when: true
 
-# ── The Entra ID external IdP ────────────────────────────────────────────────
-# `ipa idp-add --provider microsoft --org <tenant>` registers the tenant (device
-# authorization grant; provider enum: google, github, microsoft, okta, keycloak).
-# The app registration is a CONFIDENTIAL client (no public client flows), so the
-# client secret from AKV is always passed via --secret on this no_log task.
-
-- name: Check whether the external IdP is registered
-  ansible.builtin.command:
-    argv: [ipa, idp-show, "{{ freeipa_idp_name }}"]
-  register: freeipa_idp_check
-  changed_when: false
-  failed_when: false
-
-- name: Register the Entra ID external IdP
-  when: freeipa_idp_check.rc != 0
-  ansible.builtin.command:
-    argv:
-      - ipa
-      - idp-add
-      - "{{ freeipa_idp_name }}"
-      - "--provider={{ freeipa_idp_provider }}"
-      - "--org={{ freeipa_idp_tenant }}"
-      - "--client-id={{ freeipa_idp_client_id }}"
-      - "--secret={{ freeipa_idp_client_secret }}"
-  changed_when: true
-  no_log: true
-
-# ── Bind the operator user to the external IdP identity ──────────────────────
-# The microsoft template binds on the userinfo `email` claim (scope `openid
-# email`), so --idp-user-id is the operator's address, and --idp selects the IdP
-# reference (ipaIdpConfigLink) — both attributes are required on the user.
-
 - name: Read the operator user
   ansible.builtin.command:
     argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
   register: freeipa_operator_show
   changed_when: false
 
-- name: Bind the operator user to the external IdP identity
-  when: freeipa_operator_mail not in freeipa_operator_show.stdout
+- name: Set the operator password (admin reset, over stdin)
+  when: "'Password: True' not in freeipa_operator_show.stdout"
+  ansible.builtin.command:
+    argv: [ipa, passwd, "{{ freeipa_operator_user }}"]
+    stdin: "{{ freeipa_operator_password }}\n"
+  changed_when: true
+  no_log: true
+
+# ── The operator's TOTP token ────────────────────────────────────────────────
+# The base32 seed is generated once into AKV and programmed into the operator's
+# uTrust FIDO2 NFC+ token with the uTrust Key Manager (runbook 49 §2) — OTP
+# management requires the NFC+ SKU, the plain 905601 is rejected (research 54).
+# `ipa otptoken-add --otpkey` takes base32 only; hex is rejected.
+
+- name: Check whether the operator TOTP token exists
+  ansible.builtin.command:
+    argv: [ipa, otptoken-show, "{{ freeipa_operator_totp_token }}"]
+  register: freeipa_totp_check
+  changed_when: false
+  failed_when: false
+
+- name: Register the operator TOTP token
+  when: freeipa_totp_check.rc != 0
   ansible.builtin.command:
     argv:
       - ipa
-      - user-mod
-      - "{{ freeipa_operator_user }}"
-      - "--idp-user-id={{ freeipa_operator_mail }}"
-      - "--idp={{ freeipa_idp_name }}"
+      - otptoken-add
+      - "{{ freeipa_operator_totp_token }}"
+      - --type=totp
+      - "--owner={{ freeipa_operator_user }}"
+      - "--otpkey={{ freeipa_operator_totp_seed }}"
   changed_when: true
+  no_log: true
 
 # ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
 # Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
@@ -127,26 +122,27 @@
 
 # ── Verification ─────────────────────────────────────────────────────────────
 
-- name: Show the external IdP
-  ansible.builtin.command:
-    argv: [ipa, idp-show, "{{ freeipa_idp_name }}"]
-  register: freeipa_idp_show
-  changed_when: false
-
-- name: Show the operator user
+- name: Show the operator user after the run
   ansible.builtin.command:
     argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
   register: freeipa_operator_final
   changed_when: false
 
-- name: Assert the IdP is registered and the operator is bound
+- name: List the operator's OTP tokens
+  ansible.builtin.command:
+    argv: [ipa, otptoken-find, "--owner={{ freeipa_operator_user }}"]
+  register: freeipa_totp_final
+  changed_when: false
+
+- name: Assert the operator user has a password, the mail attribute and the TOTP token
   ansible.builtin.assert:
     that:
-      - freeipa_idp_show.rc == 0
+      - "'Password: True' in freeipa_operator_final.stdout"
       - freeipa_operator_mail in freeipa_operator_final.stdout
+      - freeipa_operator_totp_token in freeipa_totp_final.stdout
     fail_msg: >-
-      M3 server-side state is incomplete: the external IdP must be registered and
-      the operator user bound to the external identity (ipaIdpSub/ipaIdpConfigLink).
+      M3 operator state is incomplete: the user must have Password: True, the
+      mail attribute and the TOTP token registered.
 
 - name: Re-check the allow_all HBAC rule after the run
   ansible.builtin.command:

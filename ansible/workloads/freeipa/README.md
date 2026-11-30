@@ -68,20 +68,22 @@ Run only after CR ([Ansible Verification](../../../AGENTS.md#ansible-verificatio
 M1: server, external CA, test user, verification — **done**. M2: guest backup, which is **not a role in
 this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by hand per
 [runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the operator as a
-passwordless user via an Entra ID external IdP —
+**local user with password + TOTP** (uTrust FIDO2 NFC+ token; the 2026-11-28 Entra external-IdP leg was
+withdrawn 2026-11-30) —
 
-- `freeipa-idp-playbook.yml` (hosts: `ipa`) — `freeipa_idp` role: `allow_all` HBAC posture (explicit
-  all-categories), the `jarek` user without a password (`mail` = `jarek@bagnicki.net`, public on the
-  owner's GitHub profile), `ipa idp-add entra --provider microsoft --org <tenant> --client-id …
-  --secret …` (confidential client), the binding `--idp-user-id jarek@bagnicki.net --idp entra`
-  (the microsoft template matches the userinfo email claim), and the LAN-scoped 389/tcp firewall
-  rule. Tenant ID / client ID / client secret come from Key Vault at run time; the app registration
-  and all three secrets are provisioned by `bicep/Deploy-HomelabFreeIpaIdpApp.ps1`
-  ([runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) §2), and the repo carries secret
-  names only.
+- `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
+  (explicit all-categories), the `jarek` user (`mail` = `jarek@lab.internal`) created without a
+  password and then given an admin-set password (`ipa passwd` over stdin, `no_log`), the TOTP token
+  `jarek-totp` (`ipa otptoken-add --otpkey=<base32 seed>`), and the LAN-scoped 389/tcp firewall rule.
+  The operator password and TOTP seed come from Key Vault at run time (`freeipa-operator-password`,
+  `freeipa-operator-totp-seed`, provisioned by `scripts/New-HomelabFreeIpaPasswords.ps1`); the repo
+  carries secret names only. The seed is programmed into the uTrust token by hand
+  ([runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) §2).
 - `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
   enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
-  installs `sssd-idp`. M4 adds the fleet hosts to the `[ipaclients]` inventory group.
+  deploys the `50-ipaclient-otp.conf` sshd drop-in (`KbdInteractiveAuthentication yes`, overriding the
+  `security` role's `no` — first-match-wins) so OTP logins work over SSH. M4 adds the fleet hosts to
+  the `[ipaclients]` inventory group.
 
 Operational steps: [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md). HBAC/sudo proper and
 the LDAPS endpoint moved to issue #165 / stage 3.

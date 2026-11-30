@@ -5,8 +5,8 @@
 # Targets the [ipaclients] inventory group (M3: the disposable `ipapilot` LXC 217
 # on pve1; M4 adds the fleet). The ipa_client role enrols each host with the
 # one-time password from `ipa host-add <fqdn> --random`, stored per host in Key
-# Vault (runbook 49 §6), and installs sssd-idp for the passwordless operator
-# login. Idempotent: an enrolled client is only verified.
+# Vault (runbook 49 §6), and deploys the sshd keyboard-interactive drop-in so
+# OTP logins work over SSH. Idempotent: an enrolled client is only verified.
 #
 # Run standalone (from a LAN workstation, after CR):
 #   ansible-playbook ansible/workloads/freeipa/freeipa-client-playbook.yml --diff
@@ -14,7 +14,7 @@
 # See:
 #   ansible/workloads/freeipa/README.md             ansible-side facts
 #   docs/runbooks/49-freeipa-pilot-client.md        operational steps
-#   docs/decisions/43-freeipa-domain-realm.md       decision (amended 2026-11-28)
+#   docs/decisions/43-freeipa-domain-realm.md       decision (amended 2026-11-30)
 - name: Enrol FreeIPA clients
   hosts: ipaclients
   become: true
