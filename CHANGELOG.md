@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑11
 
-- **(docs)** Add a root-level identity & auth model page mapping the ADR 16/28/38–45 chain incl. the M3 pilot rescope (local operator + TOTP, Entra leg withdrawn), deferring to the ADRs — [docs/identity.md](docs/identity.md)
+- **(docs)** Add a root-level identity & auth model page over the ADR 16/28/38–45 chain, M3 rescope included — [docs/identity.md](docs/identity.md)
 - **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 50](docs/runbooks/50-opencode-oc-name-space.md)
 - **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-adopt-mistral-vibe.md)
 - **(docs)** Rescope ADR 43 for FreeIPA M3 and author runbook 49 — pilot client + local operator `jarek@lab.internal` with password + uTrust FIDO2 TOTP (Entra external-IdP leg withdrawn 2026-11-30) — [ADR 43](docs/decisions/43-freeipa-domain-realm.md) · [runbook 49](docs/runbooks/49-freeipa-pilot-client.md)
