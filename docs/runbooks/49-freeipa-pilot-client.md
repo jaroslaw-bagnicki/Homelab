@@ -57,13 +57,42 @@ from it; the `mail` attribute is only the human-readable link to the account.
 
 ## Prerequisites
 
-- [ ] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
-- [ ] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
-- [ ] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
+- [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
+- [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
+- [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
 - [ ] Entra app registration done in the tenant (§2) and the three secrets provisioned in
       `homelab-bysxdb-kv` via `scripts/New-HomelabEntraIdpSecrets.ps1`.
-- [ ] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
-- [ ] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
+- [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
+- [x] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
+
+### Verification — 2026-11-30
+
+> **Verified 2026-11-30 — 11 of 13 checks pass; M3 is blocked on the §2 Entra app registration.**
+> Everything verifiable without executing §2–§7 is green, **including the M1 external-CA gate** the
+> workload README treats as a precondition. The two open rows are the manual app registration and the
+> secrets that depend on it, so **the first unblocked action is §2**.
+
+| Prerequisite | Evidence |
+|---|---|
+| M1 — server on VM 250 | ✅ `ipa.internal` (AlmaLinux 9.8), IPA 4.13.4; `ipa`, `dirsrv@LAB-INTERNAL`, `krb5kdc`, `kadmin`, `httpd`, `pki-tomcatd@pki-tomcat` all `active`; realm `LAB.INTERNAL`, domain `lab.internal` |
+| M1 — external CA (the re-parent gate) | ✅ `caSigningCert cert-pki-ca` issuer = **`CN=Homelab Internal CA`**; the NSS store carries `Homelab Internal CA` at `CT,C,C`; `/etc/ipa/ca.crt` = the fleet root. The `selfsigned` interim was **not** used ([runbook 41](41-deploy-freeipa-server.md) §11), so there is nothing to re-parent |
+| M2 — backup + restore drill | ✅ vzdump job `250 → local`, `keep-daily=7`, `enabled=1`; three artefacts on `pve2`, the **2026-11-28 11:56 sentinel `protected=1`** ([runbook 48](48-freeipa-backup-restore.md) §4) |
+| `pve1` capacity | ✅ 7.6 GB RAM, 4.7 GB available, swap idle; `local-lvm` 62 GB free of 72 |
+| CT 217 + `.217` free | ✅ `pct list` = 214 `vtstack`, 215 `ca` only; `192.168.2.217` does not answer a ping |
+| Debian 13 template | ✅ `local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst` (123.93 MB) |
+| `pve1` clock | ✅ chrony synchronised, stratum 3 |
+| Technitium | ✅ answering on `:53`; API is **loopback-only** (`127.0.0.1:5380` on `edge`) — reach it over SSH, not from a workstation |
+| DNS records (already applied) | ✅ A `ipapilot.lab.internal` → `.217`; PTR `.217` → `ipapilot.lab.internal.`; SRV `_kerberos._tcp` → `0 100 88 ipa.internal.`, `_ldap._tcp` → `0 100 389 ipa.internal.` |
+| Controller | ✅ `ansible-core` 2.22.0, `ansible-lint` 26.11.0, `azure.azcollection` 1.19.0, `community.general` 14.0.1, `ansible.posix` 2.2.2; `ipa_client`, `common`, `technitium`, `freeipa_idp` lint clean at the `production` profile |
+| Certificate + reachability | ✅ `agent-ai` in `ssh-agent`; `edge`, `pve1`, `ipa` all reachable from the dev container |
+| **Entra app registration (§2)** | ❌ **not done** — the tenant (`b48c71d0-…`) holds 13 app registrations, none for FreeIPA/IPA; the confidential client does not exist yet |
+| **AKV IdP secrets** | ❌ **absent** — `entra-idp-tenant-id`, `entra-idp-client-id`, `entra-idp-client-secret` all missing; they cannot be provisioned before §2 |
+
+M3 server pre-state is exactly as designed (probed with `kinit admin` from AKV): `0 HBAC rules
+matched`, `0 Identity Provider references`, `0 users` for `jarek`, `0 hosts` for
+`ipapilot.lab.internal`, and only the **636** LAN rich rule — **no 389**, which §5 adds. The
+`freeipa-client-otp-ipapilot` secret is also absent, and **correctly so**: it is created in §6 after
+`ipa host-add --random`, not here.
 
 ---
 
