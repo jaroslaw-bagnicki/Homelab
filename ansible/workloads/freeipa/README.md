@@ -33,7 +33,7 @@ The role refuses to complete Phase 2 until both signed files exist.
 | `freeipa_ds_password_secret` | `freeipa-directory-manager-password` | AKV secret for Directory Manager |
 | `freeipa_admin_password_secret` | `freeipa-admin-password` | AKV secret for `admin` |
 | `freeipa_ds_password` / `freeipa_admin_password` | `""` | Override to skip the AKV lookup (tests) |
-| `freeipa_test_user` | `m1test` | M1 test user; its password is set interactively in the runbook |
+| `freeipa_test_user` | the M1 test user | M1 install-verification user (runbook 41 §9); its password is set interactively in the runbook |
 
 The realm, domain, FQDN and address are fixed in `defaults/main.yml` and must match
 `host_vars/ipa.yml` and Technitium. The hostname (`ipa.internal`) deliberately differs from the
@@ -72,9 +72,9 @@ this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by h
 withdrawn 2026-11-30) —
 
 - `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
-  (explicit all-categories) with the M1 test user `m1test` disabled so the rule serves only enabled
-  human users, the `jarek` user (`mail` = `jarek@lab.internal`) created without a password and then
-  given an admin-set password (`ipa passwd` over stdin twice, `no_log`), the TOTP token `jarek-totp`
+  (explicit all-categories; the ephemeral M1 test user is pruned so the rule serves only the operator),
+  the `jarek` user (`mail` = `jarek@lab.internal`) created without a password and then given an
+  admin-set password (`ipa passwd` over stdin twice, `no_log`), the TOTP token `jarek-totp`
   (`ipa otptoken-add --key=<base32 seed>`), and the LAN-scoped 389/tcp firewall rule.
   The operator password and TOTP seed come from Key Vault at run time (`freeipa-operator-password`,
   `freeipa-operator-totp-seed`, provisioned by `scripts/New-HomelabFreeIpaPasswords.ps1`); the repo

@@ -285,11 +285,11 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   (former M4) is **deferred beyond stage 3**, and the LDAPS endpoint + `svc-authentik` bind account
   (former M5) moved to #165 / stage 3. Runbook: [49](49-freeipa-pilot-client.md).
 - **`allow_all` HBAC posture.** The server was installed with `--no-hbac-allow`; M3 deliberately adds
-  the `allow_all` rule and documents it, and disables the M1 test user `m1test` so the rule cannot
-  serve it. This is safe while the operator is the **only enabled human directory user** — `svc-`
-  workload users are `/sbin/nologin` and cannot log in regardless (item 10). Revisit triggers: a second
-  human user, the ADR 44 guest amendment (guests must never obtain OS login), or a deny-by-default /
-  central-`sudo` need.
+  the `allow_all` rule and documents it. The ephemeral M1 install-verification user (runbook 41 §9) is
+  pruned by the same role, so the rule serves only the operator. This is safe while the operator is the
+  **only human directory user** — `svc-` workload users are `/sbin/nologin` and cannot log in
+  regardless (item 10). Revisit triggers: a second human user, the ADR 44 guest amendment (guests must
+  never obtain OS login), or a deny-by-default / central-`sudo` need.
 - **Operator authentication (rewritten 2026-11-30; supersedes the cloud-IdP leg).** The operator's
   account (`jarek`) is a **local FreeIPA user**: `mail` = `jarek@lab.internal`, password set by admin
   from Key Vault (`ipa passwd` over stdin), plus a **TOTP token** `jarek-totp`

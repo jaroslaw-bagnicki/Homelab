@@ -41,25 +41,22 @@
       - "--desc={{ freeipa_hbac_allow_all_desc }}"
   changed_when: true
 
-# ── Disable the M1 test user ─────────────────────────────────────────────────
-# `m1test` (runbook 41 §9) still has a password and /bin/bash, so with allow_all
-# it could log in — the "only enabled human user is the operator" posture
-# requires it disabled. M4 re-enables it (or a fresh policy-test user) when
-# HBAC refusal is proven.
+# ── Prune the ephemeral M1 test user ───────────────────────────────────────
+# The M1 install-verification user (runbook 41 §9) must not survive into the
+# M3 posture: with allow_all it could log in, so it is deleted, not just
+# disabled. M4 proves HBAC refusal with a fresh test user.
 
-- name: Read the M1 test user
+- name: Check whether the M1 test user still exists
   ansible.builtin.command:
     argv: [ipa, user-show, m1test]
   register: freeipa_m1test_show
   changed_when: false
   failed_when: false
 
-- name: Disable the M1 test user so allow_all covers only the operator
-  when: >-
-    freeipa_m1test_show.rc == 0
-    and "'Account disabled: true' not in freeipa_m1test_show.stdout"
+- name: Delete the ephemeral M1 test user
+  when: freeipa_m1test_show.rc == 0
   ansible.builtin.command:
-    argv: [ipa, user-disable, m1test]
+    argv: [ipa, user-del, m1test]
   changed_when: true
 
 # ── The local operator user ──────────────────────────────────────────────────
