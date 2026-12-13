@@ -50,7 +50,7 @@ ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml
 
 # FreeIPA server workload (decoupled recipe, runbook 41)
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml
 ```
 
 ## Structure
@@ -113,7 +113,7 @@ Base shared roles live in [`roles/`](roles/README.md). The [roles index](roles/R
 | `playbook-ipa.yml` | ipa_host | FreeIPA server VM (`ipa`, VM 250) base provision — RHEL-family hostname/FQDN, chrony, firewalld, fleet key, fleet resolver (see [runbook 41](../docs/runbooks/41-deploy-freeipa-server.md)) |
 | `workloads/opencode/opencode-playbook.yml` | docker_opencode_ingress → docker_opencode_instances | Deploy the OpenCode per-project server workload on `lab` (♻️ co-supported, ADR 53 — see [runbook 17](../docs/runbooks/17-deploy-opencode-on-lab.md)) |
 | `workloads/step-ca/step-ca-playbook.yml` | step_ca | Deploy the private CA (`step-ca`) with a TPM-bound intermediate and SSH CA (see [runbook 35](../docs/runbooks/35-deploy-step-ca.md) / [runbook 36](../docs/runbooks/36-private-ca-init.md) / [runbook 40](../docs/runbooks/40-deploy-ssh-certificates.md)) |
-| `workloads/freeipa/freeipa-playbook.yml` | freeipa_server | Install the FreeIPA server with an external CA (see [runbook 41](../docs/runbooks/41-deploy-freeipa-server.md)) |
+| `workloads/freeipa/freeipa-server-playbook.yml` | freeipa_server | Install the FreeIPA server with an external CA (see [runbook 41](../docs/runbooks/41-deploy-freeipa-server.md)) |
 
 ## Inventory
 

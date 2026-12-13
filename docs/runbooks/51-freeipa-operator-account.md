@@ -30,7 +30,7 @@ No external IdP is involved, so a login depends only on the IPA guest being up; 
 ## What changes
 
 - **The `ipa` server, via the `freeipa_server` role** (part of the server playbook
-  `freeipa-playbook.yml`, hosts: `ipa`) —
+  `freeipa-server-playbook.yml`, hosts: `ipa`) —
   infrastructure only, no users:
   1. `ipa hbacrule-add allow_all --usercat=all --hostcat=all --servicecat=all --desc=…` (the installer
      ran `--no-hbac-allow`, so no rule exists yet; explicit categories make the posture
@@ -62,7 +62,7 @@ No external IdP is involved, so a login depends only on the IPA guest being up; 
 
 ```powershell
 chmod 755 /workspaces/Homelab /workspaces/Homelab/ansible   # dev container only
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 All role steps are guarded/idempotent, secrets from AKV with `no_log`. The role creates **no directory
@@ -176,7 +176,7 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 
 ## Verification checklist
 
-- [ ] `freeipa-playbook.yml` green (`freeipa_server` + `freeipa_server`): `allow_all` (all categories) + 389/tcp LAN-scoped rich rule; the role created **no user** (`ipa user-find` shows `admin` only after §1)
+- [ ] `freeipa-server-playbook.yml` green (`freeipa_server` + `freeipa_server`): `allow_all` (all categories) + 389/tcp LAN-scoped rich rule; the role created **no user** (`ipa user-find` shows `admin` only after §1)
 - [ ] §2 done: `jarek` created in the FreeIPA Web UI by admin (login `jarek`, mail `jarek@bagnicki.net`, shell `/bin/bash`, no password at creation)
 - [ ] §3 done: one-time initial password set via UI Reset Password (throwaway, stored nowhere)
 - [ ] §4 done: first login forced a password change; the operator generated and entered their new password

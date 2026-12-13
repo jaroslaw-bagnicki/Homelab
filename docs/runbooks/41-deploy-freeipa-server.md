@@ -347,7 +347,7 @@ is a coordinated `ipa`/`kadmin` operation and is not part of M1.
 ## 6. External CA — phase 1 (CSR)
 
 ```powershell
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 This installs `ipa-server` (the RHEL-family package name; Fedora calls it `freeipa-server`), fetches the
@@ -461,7 +461,7 @@ ssh fleetadm@192.168.2.250 '
 Rerun the workload:
 
 ```powershell
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 It detects the CSR and the signed chain and runs:

@@ -52,12 +52,12 @@ uses `freeipa_server_package` so either name works without changing the tasks.
 
 ```powershell
 # phase 1 — emits /root/ipa.csr on the ipa VM
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 
 # sign /root/ipa.csr with the offline root, copy ipa-ca.crt + root_ca.crt back to /root
 
 # phase 2 — completes the install
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 ## Scope
@@ -68,7 +68,7 @@ this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by h
 **local user with password + TOTP** (uTrust FIDO2 NFC+ token; the 2026-11-28 Entra external-IdP leg was
 withdrawn 2026-11-30) —
 
-- `freeipa-playbook.yml` (hosts: `ipa`) — roles `freeipa_server` (M1 install) + `freeipa_server` (`allow_all` HBAC posture
+- `freeipa-server-playbook.yml` (hosts: `ipa`) — roles `freeipa_server` (M1 install) + `freeipa_server` (`allow_all` HBAC posture
   (explicit all-categories) and the LAN-scoped 389/tcp firewall rule. The role creates **no directory
   users** — the human account (`jarek`, `mail` = `jarek@bagnicki.net`) is created manually by admin in
   the FreeIPA Web UI per [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2 (no
