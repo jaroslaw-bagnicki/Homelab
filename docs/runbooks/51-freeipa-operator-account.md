@@ -13,18 +13,6 @@
 > registration, no external domain, no external reachability dependency. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 > stays as analysis for the separate, optional stage-3 Authentik B2B source.
 >
-> ⚠ **No Ansible code touches the operator account.** The `freeipa_operator` role only applies the
-> `allow_all` HBAC posture and the 389 LAN rule — it creates **no users** and holds no password or token.
-> The account itself is created **manually by admin in the FreeIPA Web UI** (§2). Initial FreeIPA setup
-> therefore completes with `admin` alone; every further user is a manual, per-account decision.
->
-> ⚠ **Nothing is stored.** No operator password and no TOTP seed is written anywhere — not to Key
-> Vault, not to argv, not to Ansible output, not to this repo. Admin sets a **one-time initial
-> password** via the UI Reset Password (§3); the first login forces the operator to **generate a new
-> password** (§4); FreeIPA then generates the TOTP seed **once** and shows it once as a URI/QR (§5),
-> which the operator scans into the uTrust token with the Key Manager. The seed exists only in LDAP and
-> on the token.
->
 > **Where each step runs.** The Ansible step (§1) runs with the `automation` certificate from a LAN
 > workstation on `192.168.2.0/24`; §2/§3/§5 are manual in the Web UI at `https://ipa.internal` (admin
 > password from AKV), §5 also on a Windows workstation with an NFC reader and the uTrust Key Manager,

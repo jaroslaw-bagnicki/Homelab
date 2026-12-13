@@ -12,7 +12,7 @@
 >
 > **Where each step runs.** The Ansible steps run with the `automation` certificate from a LAN
 > workstation on `192.168.2.0/24`; the LXC creation stays manual. The only M3 value written to Key Vault
-> is the per-host enrolment OTP (§5) — no operator credential is provisioned or stored anywhere.
+> is the per-host enrolment OTP (§5).
 
 ## Why
 
