@@ -154,6 +154,9 @@ pct start 217
   mapping plus the Technitium A record is the deterministic FQDN path.)
 - `pct start` writes the host's resolvers into the container; `common` pins the Technitium resolver
   durably in §4 (ADR 40 / #174).
+- `pct create` warns `Systemd 257 detected` on a Debian 13 unprivileged guest — set the fleet's
+  `features: nesting=1` afterwards (`pct set 217 --features nesting=1`), which is what 214 and 215
+  carry. Executed that way 2026-12-13.
 
 Bootstrap `fleetadm` (key-only, NOPASSWD sudo) exactly as runbook 33 §2 — from
 `ansible/roles/common/files/ssh/fleetadm.pub` — then verify with the break-glass fleet key (certificate
@@ -174,6 +177,30 @@ ansible-playbook ansible/playbooks/playbook-technitium.yml --diff
 `playbook-ipapilot.yml` applies the standard Debian base (`common`, `ca_trust`, `security`, `netdata`,
 `fluentbit`) — after it, certificate SSH works and the break-glass key can be dropped. The
 `technitium` role defaults already carry the `ipapilot.lab.internal` A record and the `.217` PTR.
+
+> ⚠ **Blocked 2026-12-13 at the `security` signing task — the CA host policy predates the pilot.**
+> The run failed with `The request was forbidden by the certificate authority: dns name "ipapilot" not
+> allowed`. The CA's live `authority.policy.ssh.host.allow` is generated from `step_ca_ssh_hosts`
+> (`groups['all']` minus `cloudlab`) and was last written while `.216` was still a guest: it carries
+> `ca, edge, ipa, lab, nas, pve1, pve2, vtstack` and `.200–.215/.240`, so it has **no `ipapilot` and no
+> `.217`**. The missing prerequisite is therefore a CA policy refresh — certificate SSH on a new host
+> needs the host in the allow-list, not just `ca_trust` on the guest.
+>
+> State left behind: LXC 217 exists and is running, `common` and `ca_trust` are applied, `security` is
+> applied **up to** the signature, `step ca health` from the controller returns `ok`, and `netdata` /
+> `fluentbit` have **not** run — the guest is part-configured and must not be enrolled against (§6–§7)
+> until §4 completes. (An earlier attempt failed the same guard once and passed on re-run; runs are
+> re-run to converge because a single call can outlive the tool timeout.)
+>
+> Remediation, owner's call: re-run `ansible/workloads/step-ca/step-ca-playbook.yml --diff` to rewrite
+> the policy from the current inventory — it adds `ipapilot`/`.217` and drops the retired `.216`, and
+> restarts the CA with existing certificates unaffected — then re-run §4 here. The alternative is to
+> skip the pilot's host certificate (`security_ssh_issue_require_controller=false` for this host) and
+> keep the pilot on the break-glass fleet key.
+>
+> Controller note for agent sessions: `pwsh` needs `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (no ICU in
+> the dev container), and `AZURE_*` must be exported in the same shell as `ansible-playbook` — `ca_trust`
+> and `security` assert the controller principal before doing anything.
 
 Verify from a LAN client — **query Technitium directly**, never `getent hosts` (the `myhostname` NSS
 module answers with a link-local address):
