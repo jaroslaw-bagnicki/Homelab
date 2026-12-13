@@ -1,6 +1,10 @@
 <!--
 Title: state what the change delivers. No (type) prefix — that belongs to commit messages.
 This PR is squash-merged, so this body becomes the permanent commit message. Write it to stand alone.
+Link the issue this PR serves, in the body, every time:
+- `Part of #NNN` — advances the issue, does not close it.
+- `Closes #NNN` — merging closes it. A bare `#NNN` only links.
+- `No issue — <reason>` — a dependency bump, a one-off doc fix, or anything else that serves none.
 Delete this comment block and the guidance comments below before opening the PR.
 -->
 
@@ -23,7 +27,6 @@ When one topic needs weight, give it its own `##` section between these two — 
 
 <!--
 Only what the diff cannot show — bullets, lead-in bolded. Keep the notes that apply, delete the rest.
-Write `Closes #NNN` only when merging should close the issue; a bare `#NNN` links without closing.
 -->
 
 - **Verified:** the command and what it returned (`ansible-lint`, `--syntax-check`, `caddy validate`); name any failure confirmed pre-existing and how you confirmed it.
