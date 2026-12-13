@@ -13,10 +13,11 @@
 > registration, no external domain, no external reachability dependency. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 > stays as analysis for the separate, optional stage-3 Authentik B2B source.
 >
-> **Companion runbook — run this one first:** the disposable pilot client is
-> **[runbook 49](49-freeipa-pilot-client.md)**. This run's server-side role opens **389/tcp LAN-scoped**,
-> which runbook 49's enrolment needs, and the operator account created here is what runbook 49's proof
-> (`kinit jarek` on the pilot) logs in as. Execution order: **51, then 49.**
+> **Companion runbook:** the disposable pilot client is **[runbook 49](49-freeipa-pilot-client.md)**. The
+> two runs are **independent** — the only shared piece is this run's server-side role (§1: `allow_all` +
+> **389/tcp LAN-scoped**), which runbook 49's enrolment needs; run §1 before runbook 49 §6 if 389 is not
+> open yet. The operator account itself has no relation to the pilot: runbook 49 proves machine
+> enrolment, this run proves the human login.
 >
 > ⚠ **No Ansible code touches the operator account.** The `freeipa_operator` role only applies the
 > `allow_all` HBAC posture and the 389 LAN rule — it creates **no users** and holds no password or token.
@@ -176,8 +177,8 @@ kinit admin
 ipa otptoken-show jarek-totp    # type totp, owner jarek (the seed itself is shown only at add)
 ```
 
-The client-side half of the proof — `kinit jarek` through SSSD and SSH with OTP on an enrolled Linux
-client — is [runbook 49](49-freeipa-pilot-client.md) §8.
+An optional client-side cross-check — `kinit jarek` through SSSD and SSH with OTP on the enrolled pilot —
+is [runbook 49](49-freeipa-pilot-client.md) §8; it is not a dependency of either run.
 
 ## 7. Record the `allow_all` HBAC posture
 

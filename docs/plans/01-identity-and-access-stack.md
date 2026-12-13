@@ -79,7 +79,8 @@ Deliberately **not** in this stage: human user certificates. See "Why human cert
 **Rescoped 2026-11-28** (ADR 43 item 9 amended by this change), **operator login rescoped again 2026-11-30**:
 server ✅ → `vzdump` + rehearsed restore ✅ → **operator account** (M3, [runbook 51](../runbooks/51-freeipa-operator-account.md))
 → **pilot client** (M3, [runbook 49](../runbooks/49-freeipa-pilot-client.md)) → **fleet
-enrolment** (M4, merged former M6). HBAC + central `sudo` (former M4) is **deferred beyond stage 3** —
+enrolment** (M4, merged former M6). The two M3 runs are independent — the pilot needs only the
+server-side 389 rule (runbook 51 §1), not the operator account. HBAC + central `sudo` (former M4) is **deferred beyond stage 3** —
 with `allow_all` HBAC enabled and a single human directory user, allow-all is equivalent to
 allow-the-operator; `svc-` workload users are `/sbin/nologin` and cannot log in regardless. Revisit
 triggers: a second human user, the ADR 44 guest amendment (guests must never obtain OS login), or a need

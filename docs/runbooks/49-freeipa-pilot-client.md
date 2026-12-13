@@ -6,10 +6,12 @@
 > 2026-11-30); tracker: [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
 > [plan 01](../plans/01-identity-and-access-stack.md) stage 2.
 >
-> **Companion runbook — run it first:** the operator account (`jarek@lab.internal`, password + uTrust
-> TOTP) is **[runbook 51](51-freeipa-operator-account.md)**, a separate permanent deliverable. Its
-> server-side role opens **389/tcp LAN-scoped**, which this runbook's enrolment (§6) needs, and the
-> operator account created manually there is what the §8 proof logs in as. Execution order: **51, then 49.**
+> **Companion runbook:** the operator account (`jarek@lab.internal`, password + uTrust TOTP) is
+> **[runbook 51](51-freeipa-operator-account.md)** — a separate, permanent deliverable. The two runs are
+> **independent**: this run proves machine enrolment, runbook 51 proves the human login. The only shared
+> piece is server-side infrastructure — the **389/tcp LAN-scoped rule** (and `allow_all`), applied by the
+> role in runbook 51 §1; run that playbook first if 389 is not open yet. The pilot does **not** need the
+> operator account.
 >
 > ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond stage 3** — the `allow_all`
 > posture is created and recorded in runbook 51 §6. M2 (backup + rehearsed restore,
@@ -24,11 +26,11 @@
 
 ADR 43's rollout order is server → rehearsed restore → **one disposable client** → the rest of the
 fleet. This run proves the one thing nothing else can prove before the fleet joins: a Linux client
-enrols against `LAB.INTERNAL` and gets working SSSD logins — `kinit jarek` on the pilot asks for the
-password and then the TOTP code and returns a `jarek@LAB.INTERNAL` TGT, and SSH goes through PAM
-keyboard-interactive with the same two factors. (The operator's identity itself — password + token —
-is proven on the server in runbook 51; here the same credentials are proven *from a client*, through
-SSSD.) Break-glass (fleet key + local admins) is unchanged.
+**enrols** against `LAB.INTERNAL` — host object, keytab, `sssd` active, and directory users resolving
+through SSSD from the client (§8). It deliberately does **not** depend on the human operator account:
+the password + TOTP login is proven on the IPA guest in [runbook 51](51-freeipa-operator-account.md) §6,
+and can be cross-checked from the pilot optionally (§8). Break-glass (fleet key + local admins) is
+unchanged.
 
 ## What changes
 
@@ -45,19 +47,18 @@ SSSD.) Break-glass (fleet key + local admins) is unchanged.
   idempotent.
 - **Key Vault** — only the per-host `freeipa-client-otp-<host>` written in §5 (plus the M1 install
   secrets from runbook 41). Nothing else: no operator password, no TOTP seed, no test-user secret.
-- **The `ipa` server is not touched by this run** — `allow_all`, the `jarek` user and the 389 LAN rule
-  are runbook 51's deliverables.
+- **The `ipa` server is not touched by this run** — `allow_all` and the 389 LAN rule are applied by the
+  server-side role in runbook 51 §1 (run that playbook first if 389 is not open yet); the operator
+  account is runbook 51's and is not needed here.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
-- [ ] **[Runbook 51](51-freeipa-operator-account.md) executed** — `jarek` exists with password + TOTP
-      enrolled, `allow_all` is in place, and **389/tcp is open LAN-scoped** (the role adds it; enrolment
-      in §6 fails without it).
+- [ ] **389/tcp open LAN-scoped on the IPA server** (with `allow_all` in place) — both applied by the
+      server-side role in [runbook 51](51-freeipa-operator-account.md) §1; run that playbook first if
+      not yet applied. The operator **account** is not needed for this run.
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
-- [ ] The operator has completed runbook 51's first-login flow — they know their **new password** and
-      their **uTrust token is enrolled** (needed for the §8 proof).
 - [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
 - [x] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
 
@@ -277,34 +278,33 @@ A missing SRV record presents as a **wrong password**, not a DNS error — asser
 Technitium, never `getent`. chrony must be synchronised before enrolment (it was pinned in §4) — TOTP
 codes are time-based, so client clock skew also breaks the OTP step in §8.
 
-## 8. Proof on the pilot — SSSD login + SSH with OTP
+## 8. Proof on the pilot — enrolment + SSSD resolution
 
-With runbook 51 done, the operator's credentials (new password + enrolled uTrust token) are proven
-**from a client**. On the pilot:
+The pilot proves **machine enrolment**, not a human login. On the pilot:
+
+```sh
+ssh fleetadm@192.168.2.217 'sudo -i'
+ipa host-show ipapilot.lab.internal     # host object with the keytab
+ls -l /etc/krb5.keytab
+systemctl is-active sssd
+getent passwd admin                     # directory user resolves through SSSD (admin is the M1 account — no human account needed)
+sssctl user-checks admin                # PAM account checks pass (allow_all)
+```
+
+**Optional cross-check — only if [runbook 51](51-freeipa-operator-account.md) is already done** (so the
+operator account exists with password + TOTP): prove the human path *from a client* too —
 
 ```sh
 ssh fleetadm@192.168.2.217
-kinit jarek
-# password prompt -> the operator's NEW password (from runbook 51 §3)
-# OTP prompt       -> the current 6-digit code from the uTrust token
-klist    # Default principal: jarek@LAB.INTERNAL
-sssctl user-checks jarek
-getent passwd jarek
-```
-
-Expected: the TOTP prompt appears after the password, the token's code is accepted, and `kinit`
-returns a `jarek@LAB.INTERNAL` TGT through SSSD — that is the client-side M3 gate. Then SSH from a
-LAN workstation — OTP over SSH uses keyboard-interactive, enabled by the §6 drop-in:
-
-```sh
+kinit jarek        # password + TOTP code -> jarek@LAB.INTERNAL TGT through SSSD
+# from a LAN workstation, SSH uses keyboard-interactive (the §6 drop-in):
 ssh jarek@192.168.2.217    # password + OTP at the PAM prompts
 ```
 
-- If SSH succeeds: both client paths proven — `kinit` via SSSD and SSH via PAM keyboard-interactive.
-- If SSH fails while `kinit` works: record it. `kinit` is the gate; the SSH path goes through
-  `pam_sss` + keyboard-interactive, so a failure there is a PAM/sshd_config issue on the client, not an
-  authentication failure at the KDC. Either way, `kinit jarek` returning a TGT on the pilot closes the
-  pilot half of M3.
+This is a cross-check between the two runs, **not a prerequisite**: enrolment does not need it, and the
+M3 gate stands on its own in runbook 51 §6 (on the IPA guest). If the SSH login fails while `kinit`
+works, record it — the SSH path goes through `pam_sss` + keyboard-interactive, so that is a PAM/sshd
+issue on the client, not a KDC authentication failure.
 
 ## 9. Teardown (disposable pilot)
 
@@ -334,13 +334,13 @@ the `ipa_client` role, and (server-side) `freeipa-operator-playbook.yml` / `free
 
 ## Verification checklist
 
-- [ ] [Runbook 51](51-freeipa-operator-account.md) executed first: `jarek` + TOTP + `allow_all` + 389 LAN rule in place
+- [ ] 389/tcp LAN-scoped + `allow_all` in place on the server (server-side role, runbook 51 §1); no operator account needed
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
 - [ ] `freeipa-client-otp-ipapilot` set in §5 (the only M3 value written to Key Vault)
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `sshd -T` shows `kbdinteractiveauthentication yes`, `--no-dns-sshfp` (SSHFP empty)
-- [ ] `kinit jarek` on the pilot = password + TOTP code → `jarek@LAB.INTERNAL` TGT (client-side M3 gate)
-- [ ] SSH `jarek@192.168.2.217` with password + OTP recorded (pass, or the PAM/sshd issue documented)
+- [ ] SSSD resolution on the pilot: `getent passwd admin` + `sssctl user-checks admin` pass
+- [ ] Optional (only if runbook 51 done): `kinit jarek` on the pilot → `jarek@LAB.INTERNAL` TGT, and SSH `jarek@192.168.2.217` with password + OTP recorded (pass, or the PAM/sshd issue documented)
 - [ ] Ansible still authenticates by certificate — keytab not used for playbook transport
 - [ ] Pilot torn down (§9): guest, host object, OTP secret, DNS records, and the host-scoped repo files (`inventory.ini` line, `host_vars/ipapilot.yml`, `playbook-ipapilot.yml`); runbook 51's deliverables and the `[ipaclients]` group + `ipa_client` role stay for M4
 
