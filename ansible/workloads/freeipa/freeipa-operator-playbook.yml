@@ -4,12 +4,12 @@
 #
 # Runs on the `ipa` guest (VMID 250 on pve2): the allow_all HBAC posture, the
 # local operator user `jarek` (mail jarek@lab.internal) with an admin-set
-# password plus a TOTP token (seed programmed into the uTrust FIDO2 NFC+
-# token), and the LAN-scoped 389/tcp firewall rule client enrolment needs.
-# All idempotent.
+# password, and the LAN-scoped 389/tcp firewall rule client enrolment needs.
+# All idempotent. The TOTP token `jarek-totp` is registered once by hand in
+# runbook 49 §5 (FreeIPA generates the seed; it is never stored anywhere).
 #
-# Real values (admin password, operator password, TOTP seed) come from Key
-# Vault at run time — sanitized placeholders only in this repo.
+# Real values (admin password, operator password) come from Key Vault at run
+# time — sanitized placeholders only in this repo.
 #
 # Run standalone (from a LAN workstation, after CR):
 #   ansible-playbook ansible/workloads/freeipa/freeipa-operator-playbook.yml --diff

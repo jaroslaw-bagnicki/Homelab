@@ -4,9 +4,10 @@
 # password plus a TOTP token, and the LAN-scoped 389/tcp rule client enrolment
 # needs. All steps are idempotent.
 #
-# The operator password and the TOTP seed live only in Key Vault — the public
-# repo carries the secret names only. The mail attribute is the local domain
-# address jarek@lab.internal.
+# The operator password lives only in Key Vault — the public repo carries
+# the secret name only. The TOTP seed is never stored anywhere: FreeIPA
+# generates it at the one-time manual `otptoken-add` (runbook 49 §5). The
+# mail attribute is the local domain address jarek@lab.internal.
 
 freeipa_keyvault_name: homelab-bysxdb-kv
 freeipa_admin_password_secret: freeipa-admin-password
@@ -21,13 +22,13 @@ freeipa_operator_last: Bagnicki
 # runbook 49 §8 completes it with the same value (history size 0 permits reuse).
 freeipa_operator_password_secret: freeipa-operator-password
 freeipa_operator_password: ""
-# TOTP seed, base32 (what `ipa otptoken-add --otpkey` accepts — hex is
-# rejected). Generated once by scripts/New-HomelabFreeIpaPasswords.ps1,
-# programmed into the operator's uTrust FIDO2 NFC+ token with the uTrust Key
-# Manager (runbook 49 §2), then registered here. AKV secret name only.
+# The operator's TOTP token. Registered ONCE BY HAND on the IPA guest
+# (runbook 49 §5: `ipa otptoken-add jarek-totp --type=totp --owner=jarek`
+# with no --key — FreeIPA generates the seed and shows it once as a URI/QR,
+# which is programmed into the uTrust FIDO2 NFC+ token with the uTrust Key
+# Manager). The seed is never stored in Key Vault, in argv, or in this repo;
+# the role only verifies the token exists.
 freeipa_operator_totp_token: jarek-totp
-freeipa_operator_totp_secret: freeipa-operator-totp-seed
-freeipa_operator_totp_seed: ""
 
 # allow_all is the documented posture while HBAC is deferred beyond stage 3:
 # safe while the operator is the only human directory user (svc- users are

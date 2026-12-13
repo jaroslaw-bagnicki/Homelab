@@ -2,8 +2,8 @@
 
 > Enrol a **disposable Debian pilot client** (LXC **217 `ipapilot`**, `192.168.2.217` on `pve1`, FQDN
 > **`ipapilot.lab.internal`**) via OTP, and create the operator as a **local FreeIPA user
-> `jarek@lab.internal`** whose login is **password + TOTP**, the token seeded into the **uTrust FIDO2
-> NFC+** token. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28,
+> `jarek@lab.internal`** whose login is **password + TOTP**, the token registered on the uTrust FIDO2
+> NFC+** hardware token. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28,
 > rewritten 2026-11-30 — the cloud-IdP leg is withdrawn, see the amendment); tracker:
 > [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
 > [plan 01](../plans/01-identity-and-access-stack.md) stage 2. Token analysis:
@@ -24,7 +24,8 @@
 > ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The Ansible steps run with
 > the `automation` certificate from a LAN workstation on `192.168.2.0/24`. The LXC creation, the token
 > programming (uTrust Key Manager + NFC reader) and the first login stay manual. The operator password
-> and the TOTP seed live **only in Key Vault** — this public repo carries the secret *names* only.
+> lives **only in Key Vault** — the public repo carries the secret *name* only; the TOTP seed is never
+> stored anywhere (FreeIPA generates it once, in §5).
 
 ## Why
 
@@ -46,28 +47,29 @@ IPA guest being up; break-glass (fleet key + local admins) is unchanged.
   `allow_all` HBAC rule with explicit all-categories (posture recorded in §10), the `jarek` user
   (`mail` = `jarek@lab.internal`) created without a password and then given an **admin-set password**
   (`ipa passwd` over stdin, `no_log` — a reset, so the first login forces a change, completed with the
-  same value per the runbook 41 §9 pattern), the **TOTP token** `jarek-totp`
-  (`ipa otptoken-add --type=totp --owner=jarek --otpkey=<base32 seed>` from AKV, `no_log`), and a
-  **LAN-scoped 389/tcp** firewall rule for client enrolment (§7 records the choice).
+  same value per the runbook 41 §9 pattern), and a **LAN-scoped 389/tcp** firewall rule for client
+  enrolment (§7 records the choice). The **TOTP token** `jarek-totp` is registered once by hand in §5 —
+  FreeIPA generates the seed and shows it once as a URI/QR; the seed is never stored in Key Vault, in
+  argv, or in this repo.
 - **The pilot client** — via the shared `ipa_client` role (`freeipa-client-playbook.yml`, inventory
   group `[ipaclients]`): OTP enrolment (`ipa-client-install --unattended --password=<OTP>`, OTP from
   `ipa host-add --random`, stored per host in AKV), a `50-ipaclient-otp.conf` sshd drop-in setting
   `KbdInteractiveAuthentication yes` (first-match-wins over the `security` role's `no` in its 99-*
   file — SSH logins with OTP go through PAM keyboard-interactive), `sssd` enabled, marker-verified and
   idempotent.
-- **Key Vault** — `freeipa-operator-password` and `freeipa-operator-totp-seed` written by
-  `scripts/New-HomelabFreeIpaPasswords.ps1` (§2, never overwritten), and per-host
-  `freeipa-client-otp-<host>` written in §6.
+- **Key Vault** — `freeipa-operator-password` written by `scripts/New-HomelabFreeIpaPasswords.ps1` (§2,
+  never overwritten), and per-host `freeipa-client-otp-<host>` written in §6.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
-- [ ] The operator secrets in AKV — one run of `scripts/New-HomelabFreeIpaPasswords.ps1` (§2) adds
-      `freeipa-operator-password` and `freeipa-operator-totp-seed` (never overwrites existing secrets).
-- [ ] The **uTrust FIDO2 NFC+** token programmed with the seed (§2) — OTP management needs the **NFC+**
-      SKU via the uTrust Key Manager; the plain 905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
+- [ ] The operator password in AKV — one run of `scripts/New-HomelabFreeIpaPasswords.ps1` (§2) adds
+      `freeipa-operator-password` (never overwrites existing secrets).
+- [ ] A **uTrust FIDO2 NFC+** token plus a Windows workstation with an NFC reader and the uTrust Key
+      Manager — used once in §5 to scan the registration URI; OTP management needs the **NFC+** SKU, the
+      plain 905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
 - [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
 - [x] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
 
@@ -113,7 +115,7 @@ chronyc tracking
 - chrony on `pve1` must be synchronised — Kerberos tolerates ~5 min of skew, and the *client* pins
   its own chrony in §4.
 
-## 2. Provision the operator secrets and programme the uTrust token
+## 2. Provision the operator password
 
 On the controller:
 
@@ -121,24 +123,9 @@ On the controller:
 .\scripts\New-HomelabFreeIpaPasswords.ps1
 ```
 
-One run adds `freeipa-operator-password` (32-char alphanumeric) and `freeipa-operator-totp-seed`
-(32-char **base32** — the alphabet `ipa otptoken-add --otpkey` accepts; hex is rejected with
-"Non-base32 digit found"). The script never overwrites existing secrets.
-
-Then, on a Windows workstation with an NFC reader, programme the seed into the **uTrust FIDO2 NFC+**
-token with the **uTrust Key Manager**:
-
-```powershell
-$seed = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name freeipa-operator-totp-seed -AsPlainText
-# paste $seed into the Key Manager's OATH-TOTP slot (SHA1, 6 digits, 30 s) — never into the repo,
-# never into a ticket, never printed alongside the token ID
-```
-
-- The seed is a **secret**: it lives in AKV and on the token, nowhere else. Anyone with the seed can
-  generate valid codes, so treat the Key Manager session like a credential ceremony.
-- OTP management via the Key Manager requires the **NFC+** SKU; the plain 905601 token cannot be
-  managed this way ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
-- Verify the token generates a code before proceeding: the Key Manager shows the current TOTP.
+One run adds `freeipa-operator-password` (32-char alphanumeric; the script never overwrites
+existing secrets). **No TOTP seed is stored anywhere** — the token's seed is generated by FreeIPA
+itself in §5 and shown once, so it never touches Key Vault, Ansible, argv, or this repo.
 
 ## 3. Create the pilot LXC 217 on `pve1`
 
@@ -217,10 +204,22 @@ The `freeipa_operator` role (all steps guarded/idempotent, secrets from AKV with
    `no_log` task — never an argument, never on disk. This is an admin *reset*, so the first `kinit`
    forces a password change; §8 completes it with the same value (realm history size is 0, so reuse is
    permitted — the runbook 41 §9 pattern).
-4. `ipa otptoken-add jarek-totp --type=totp --owner=jarek --key=<base32 seed from AKV>` on a `no_log`
-   task — the same seed programmed into the uTrust token in §2. The CLI flag is `--key` on FreeIPA ≥ 4.10
-   (older releases call it `--otpkey`); base32 only, hex is rejected with "Non-base32 digit found".
-5. firewalld rich rule: **389/tcp from `192.168.2.0/24`** (permanent + immediate).
+4. firewalld rich rule: **389/tcp from `192.168.2.0/24`** (permanent + immediate).
+
+**Then, once by hand on the IPA guest** — register the operator's TOTP token and programme the uTrust
+token from the URI FreeIPA shows exactly once (the seed is generated server-side and is never stored
+in Key Vault, in argv, in Ansible output, or in this repo):
+
+```sh
+ssh fleetadm@192.168.2.250 'sudo -i'
+kinit admin            # password from AKV, over stdin
+ipa otptoken-add jarek-totp --type=totp --owner=jarek
+# FreeIPA prints the token's URI/QR (otpauth://totp/...) — copy it NOW, it is shown only once
+```
+
+On the Windows workstation with the NFC reader, scan/paste that URI into the **uTrust Key Manager**
+OATH-TOTP slot (SHA1, 6 digits, 30 s) of the **uTrust FIDO2 NFC+** token. If the token is ever lost,
+`ipa otptoken-del jarek-totp` + re-run this step re-enrols a replacement — no seed backup needed.
 
 Verify on the guest:
 
@@ -229,7 +228,7 @@ ssh fleetadm@192.168.2.250 'sudo -i'
 kinit admin            # password from AKV, over stdin
 ipa user-show jarek --all | grep -Ei 'mail|password'   # mail + Password: True
 ipa user-find | grep 'User login'                        # admin + jarek only
-ipa otptoken-show jarek-totp                            # type totp, owner jarek (the seed is never shown)
+ipa otptoken-show jarek-totp                            # type totp, owner jarek (seed shown only at add)
 ipa hbacrule-find      # allow_all with User/Host/Service category: all
 firewall-cmd --list-all | grep 389
 ```
@@ -381,8 +380,9 @@ the `ipa_client` role, and `freeipa-operator-playbook.yml` / `freeipa_operator` 
 
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
-- [ ] `New-HomelabFreeIpaPasswords.ps1` green — `freeipa-operator-password` + `freeipa-operator-totp-seed` in `homelab-bysxdb-kv`, never printed; seed programmed into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `freeipa-client-otp-ipapilot` set in §6
-- [ ] `freeipa-operator-playbook.yml` green: `allow_all` (all categories), `jarek` with `Password: True` + `mail jarek@lab.internal`, `jarek-totp` TOTP token registered (`--key`), 389 LAN rule
+- [ ] `New-HomelabFreeIpaPasswords.ps1` green — `freeipa-operator-password` in `homelab-bysxdb-kv`, never printed; `freeipa-client-otp-ipapilot` set in §6
+- [ ] `freeipa-operator-playbook.yml` green: `allow_all` (all categories), `jarek` with `Password: True` + `mail jarek@lab.internal`, 389 LAN rule
+- [ ] `ipa otptoken-add jarek-totp` run once by hand (§5) — URI/QR scanned into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `ipa otptoken-show jarek-totp` confirms; no seed stored anywhere
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `sshd -T` shows `kbdinteractiveauthentication yes`, `--no-dns-sshfp` (SSHFP empty)
 - [ ] `kinit jarek` = password (+ one-time forced change) + TOTP code → `jarek@LAB.INTERNAL` TGT (M3 gate)
 - [ ] SSH `jarek@192.168.2.217` with password + OTP recorded (pass, or the PAM/sshd issue documented)

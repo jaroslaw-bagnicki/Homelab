@@ -81,35 +81,6 @@
   changed_when: true
   no_log: true
 
-# ── The operator's TOTP token ────────────────────────────────────────────────
-# The base32 seed is generated once into AKV and programmed into the operator's
-# uTrust FIDO2 NFC+ token with the uTrust Key Manager (runbook 49 §2) — OTP
-# management requires the NFC+ SKU, the plain 905601 is rejected (research 54).
-# `ipa otptoken-add --key` takes base32 only; hex is rejected. The CLI name is
-# `key` since FreeIPA 4.10 (older releases call it `--otpkey`). The seed appears
-# in argv while the command runs, but the trust boundary is the IPA guest
-# itself — Directory Manager can already read ipatokenotpkey from LDAP.
-
-- name: Check whether the operator TOTP token exists
-  ansible.builtin.command:
-    argv: [ipa, otptoken-show, "{{ freeipa_operator_totp_token }}"]
-  register: freeipa_totp_check
-  changed_when: false
-  failed_when: false
-
-- name: Register the operator TOTP token
-  when: freeipa_totp_check.rc != 0
-  ansible.builtin.command:
-    argv:
-      - ipa
-      - otptoken-add
-      - "{{ freeipa_operator_totp_token }}"
-      - --type=totp
-      - "--owner={{ freeipa_operator_user }}"
-      - "--key={{ freeipa_operator_totp_seed }}"
-  changed_when: true
-  no_log: true
-
 # ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
 # Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
 # credentials in cleartext); 636 LDAPS stays open from M1 for LDAPS consumers.
@@ -131,21 +102,15 @@
   register: freeipa_operator_final
   changed_when: false
 
-- name: List the operator's OTP tokens
-  ansible.builtin.command:
-    argv: [ipa, otptoken-find, "--owner={{ freeipa_operator_user }}"]
-  register: freeipa_totp_final
-  changed_when: false
-
-- name: Assert the operator user has a password, the mail attribute and the TOTP token
+- name: Assert the operator user has a password and the mail attribute
   ansible.builtin.assert:
     that:
       - "'Password: True' in freeipa_operator_final.stdout"
       - freeipa_operator_mail in freeipa_operator_final.stdout
-      - freeipa_operator_totp_token in freeipa_totp_final.stdout
     fail_msg: >-
-      M3 operator state is incomplete: the user must have Password: True, the
-      mail attribute and the TOTP token registered.
+      M3 operator state is incomplete: the user must have Password: True and
+      the mail attribute. (The TOTP token is registered by hand in runbook 49
+      §5 — verify it there with `ipa otptoken-show {{ freeipa_operator_totp_token }}`.)
 
 - name: Re-check the allow_all HBAC rule after the run
   ansible.builtin.command:

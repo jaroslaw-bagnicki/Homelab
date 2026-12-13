@@ -291,11 +291,13 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   never obtain OS login), or a deny-by-default / central-`sudo` need.
 - **Operator authentication (rewritten 2026-11-30; supersedes the cloud-IdP leg).** The operator's
   account (`jarek`) is a **local FreeIPA user**: `mail` = `jarek@lab.internal`, password set by admin
-  from Key Vault (`ipa passwd` over stdin), plus a **TOTP token** `jarek-totp`
-  (`ipa otptoken-add --type=totp --owner=jarek --otpkey=<base32 seed>`) whose seed is generated once
-  into Key Vault and programmed into the operator's **uTrust FIDO2 NFC+** token with the uTrust Key
-  Manager — OTP management requires the NFC+ SKU, the plain 905601 is rejected
-  ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)). `kinit jarek` is then
+  from Key Vault (`ipa passwd` over stdin), plus a **TOTP token** `jarek-totp` registered once by hand
+  (`ipa otptoken-add --type=totp --owner=jarek`, no `--key` — FreeIPA generates the seed and shows it once
+  as a URI/QR, which is scanned into the operator's **uTrust FIDO2 NFC+** token with the uTrust Key
+  Manager; OTP management requires the NFC+ SKU, the plain 905601 is rejected —
+  [research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)). The seed is a clonable
+  credential, so it is deliberately **never stored** — not in Key Vault, not in argv, not in the repo;
+  it exists only in LDAP and the token. A lost token is re-enrolled with `otptoken-del` + re-add. `kinit jarek` is then
   password + TOTP code and returns a `jarek@LAB.INTERNAL` TGT; over SSH the OTP goes through PAM
   keyboard-interactive (`KbdInteractiveAuthentication yes` in a 50-* sshd drop-in, first-match-wins
   over the `security` role's `no`). The password and the seed live only in Key Vault (secret names
