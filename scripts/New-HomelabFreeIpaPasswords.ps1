@@ -4,7 +4,6 @@ $vault = "homelab-bysxdb-kv"
 $secrets = @(
     "freeipa-directory-manager-password",
     "freeipa-admin-password",
-    "freeipa-test-user-password",
     "freeipa-operator-password"
 )
 
@@ -64,6 +63,6 @@ if (Test-SecretExists $seedSecret) {
 }
 
 Write-Host "The freeipa_server role fetches the Directory Manager and admin passwords at install time."
-Write-Host "The test-user password is used interactively for the M1 test user in runbook 41 §9."
+Write-Host "No test-user secret: the ephemeral M1 user of runbook 41 §9 gets an ad hoc generated password."
 Write-Host "The operator password and TOTP seed feed the freeipa_operator role (runbook 49)."
 Write-Host "Rotating the IPA admin or Directory Manager password is a coordinated ipa/kadmin operation; this script never overwrites existing secrets."

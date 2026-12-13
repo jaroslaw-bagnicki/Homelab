@@ -326,9 +326,9 @@ Creates in `homelab-bysxdb-kv`:
 
 - `freeipa-directory-manager-password`
 - `freeipa-admin-password`
-- `freeipa-test-user-password`
 
-The workload reads the first two at install time; the test-user password is used interactively in §9.
+The workload reads both at install time. **No test-user secret exists**: the ephemeral M1 user of §9
+gets an ad hoc generated password and is pruned in the same section, so nothing about it persists.
 The script never overwrites an existing secret — rotating the IPA admin or Directory Manager password
 is a coordinated `ipa`/`kadmin` operation and is not part of M1.
 
@@ -339,7 +339,7 @@ is a coordinated `ipa`/`kadmin` operation and is not part of M1.
 > |---|---|
 > | `freeipa-directory-manager-password` | created 09:27 UTC |
 > | `freeipa-admin-password` | created 09:27 UTC |
-> | `freeipa-test-user-password` | created 09:27 UTC |
+> | `freeipa-test-user-password` | created 09:27 UTC — **retired 2026-11-30**: the ephemeral §9 user now generates its password ad hoc; delete the secret from `homelab-bysxdb-kv` on the next housekeeping pass |
 >
 > A second run reported *"already exists — nothing written"* for all three, so the script is idempotent
 > and will not rotate a live password.
@@ -522,16 +522,18 @@ M3** a hard gate. Do not hand-edit Dogtag.
 
 ## 9. Create the test user
 
-The role creates **no** test user — the M1 install-verification user is ephemeral and lives only in this
-runbook (persisted Ansible code never names it). Create it by hand, without a password, then set one
-interactively (the password is in AKV):
+The role creates **no** test user — the M1 install-verification user is ephemeral, lives only in this
+runbook (persisted Ansible code and the secrets script never name it), and is pruned at the end of this
+section. Create it by hand and give it a **throwaway password generated on the spot** — nothing is stored
+in Key Vault:
 
 ```sh
 ssh fleetadm@192.168.2.250 'sudo -i'
 ipa user-add m1test --first=M1 --last=Test --shell=/bin/bash
-ipa passwd m1test
-# paste freeipa-test-user-password; complete the forced change with kpasswd
-kinit m1test
+PW=$(openssl rand -base64 24 | tr -d '=+/')
+echo "$PW"                    # shown once; use it at the prompts below, never stored
+ipa passwd m1test             # paste $PW (twice if a confirmation prompt appears)
+kinit m1test                  # paste $PW; "Password expired" -> complete the forced change with the same value
 klist
 ```
 
@@ -541,11 +543,12 @@ pruned at the end of this section, and M4 proves HBAC refusal with a fresh test 
 > **Executed 2026-11-22.** The password was set from
 > `homelab-bysxdb-kv/freeipa-test-user-password` (32 characters), fed over **stdin** — never as an
 > argument, and never written to disk on the guest. `ipa passwd m1test` reports `Password: True` and
-> `krbLastPwdChange 20261122200011Z`.
+> `krbLastPwdChange 20261122200011Z`. *(That secret was retired from the provisioning script on
+> 2026-11-30 — from then on §9 generates the password ad hoc and stores nothing.)*
 >
 > The first `kinit m1test` then answered **`Password expired. You must change it now.`** — an
 > admin-set password is a *reset*, so the realm forces a change irrespective of the 90-day maximum
-> lifetime. Completing the change with the same value keeps the Key Vault secret true: the realm's
+> lifetime. Completing the change with the same value keeps the password true: the realm's
 > history size is `0`, so reuse is permitted and no separate rotation is required.
 >
 > | Check | Result |

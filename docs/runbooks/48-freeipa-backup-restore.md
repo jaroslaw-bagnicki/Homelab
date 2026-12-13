@@ -329,7 +329,7 @@ EOF
 # the drill ccache is its own file: RHEL's system krb5.conf defaults to KEYRING
 DRILL="env KRB5_CONFIG=/root/drill-krb5.conf KRB5CCNAME=FILE:/tmp/drill-ccache"
 sudo $DRILL kinit admin && sudo $DRILL klist
-sudo $DRILL kinit <M1-test-user>          # password from AKV M1 test-user password from Key Vault, fed on stdin
+# the M1 test user is pruned at M1 completion (runbook 41 §9), so the drill proves `admin` only
 sudo $DRILL ipa user-find --pkey-only | head
 sudo $DRILL ipa ca-show ipa | grep -iE 'Subject DN|Issuer DN'
 sudo $DRILL ipa ca-show ipa | sed -n 's/^ *Certificate: //p' | base64 -d | openssl x509 -noout -serial
