@@ -13,6 +13,7 @@ One bullet per change, grouped by area. Open the bullet with what it touches —
 Add `###` sub-headings only when the change spans independent areas.
 Use a table when the change is enumerated per layer, host or service.
 Name the artefacts this ships — ADR, runbook, CHANGELOG entry — so the PR is self-contained.
+When one topic needs weight, give it its own `##` section between these two — a live-deployment record, review-remark fixes, a verification table.
 -->
 
 - **`path/to/file`** — what changed, and why.
