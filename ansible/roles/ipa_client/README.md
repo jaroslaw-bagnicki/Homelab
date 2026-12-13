@@ -44,8 +44,8 @@ retrying (the marker only appears after a successful install).
   the `automation` certificate — the host keytab is **not** the Ansible path
   (#161).
 - **Firewall** — 389/tcp is opened LAN-scoped on the **server** by the
-  `freeipa_operator` role (recorded in runbook 49); the client's UFW stays
-  default-deny from `security`.
+  `freeipa_operator` role (recorded in runbook [51](../../../../docs/runbooks/51-freeipa-operator-account.md));
+  the client's UFW stays default-deny from `security`.
 
 ## Deploy
 

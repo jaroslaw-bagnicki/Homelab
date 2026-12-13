@@ -283,7 +283,8 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   [41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)). M3 is the **pilot client +
   the operator account**; M4 is fleet enrolment (former M6). The HBAC + central `sudo` milestone
   (former M4) is **deferred beyond stage 3**, and the LDAPS endpoint + `svc-authentik` bind account
-  (former M5) moved to #165 / stage 3. Runbook: [49](49-freeipa-pilot-client.md).
+  (former M5) moved to #165 / stage 3. Runbooks: [51](51-freeipa-operator-account.md) (operator account —
+  run first) and [49](49-freeipa-pilot-client.md) (disposable pilot client).
 - **`allow_all` HBAC posture.** The server was installed with `--no-hbac-allow`; M3 deliberately adds
   the `allow_all` rule and documents it. This is safe while the operator is the
   **only human directory user** — `svc-` workload users are `/sbin/nologin` and cannot log in
@@ -303,8 +304,9 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   it exists only in LDAP and the token. A lost token is re-enrolled with `otptoken-del` + re-add. `kinit jarek` is then
   password + TOTP code and returns a `jarek@LAB.INTERNAL` TGT; over SSH the OTP goes through PAM
   keyboard-interactive (`KbdInteractiveAuthentication yes` in a 50-* sshd drop-in, first-match-wins
-  over the `security` role's `no`). The password and the seed live only in Key Vault (secret names
-  only in this repo). **No external IdP is involved** — the 2026-11-28 plan (Entra external IdP via
+  over the `security` role's `no`). Neither the password nor the seed is stored anywhere — the password
+  lives only in the operator's head/password manager and the seed only in LDAP and the token.
+  **No external IdP is involved** — the 2026-11-28 plan (Entra external IdP via
   `ipa idp-add --provider microsoft`, app registration in the tenant, `bagnicki.net` address binding)
   is withdrawn; [research 59](../research/59-entra-id-freeipa-authentik-federation.md) remains as
   analysis for the separate, optional stage-3 Authentik B2B source.
@@ -313,7 +315,7 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   gate is `kinit jarek` returning a TGT; the SSH outcome is recorded at the pilot.
 - **Firewall.** 389/tcp (LDAP, SASL GSSAPI — no credentials in cleartext) is opened **LAN-scoped** for
   client enrolment and SSSD at M3; 636 LDAPS stays open for LDAPS consumers; plaintext HTTP stays
-  closed (ADR 34). The choice is recorded in runbook 49 §7.
+  closed (ADR 34). The choice is recorded in runbook 51 §1.
 
 ## References
 

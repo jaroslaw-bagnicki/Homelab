@@ -74,15 +74,16 @@ withdrawn 2026-11-30) —
   (explicit all-categories),
   the `jarek` user (`mail` = `jarek@lab.internal`) created **without a password**, and the
   LAN-scoped 389/tcp firewall rule. The operator password and the TOTP token `jarek-totp` are both
-  set once by hand in [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) §5 —
-  `ipa passwd jarek` (typed by the operator) and `ipa otptoken-add` with no `--key` (FreeIPA shows
-  the seed URI/QR once for the uTrust Key Manager). Neither value is ever stored: no Key Vault
-  secret, no argv, no repo. The role's only Key Vault read is the admin password (kinit).
+  set once by hand in [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2/§4 —
+  `ipa passwd jarek` (one-time password typed by the operator) and `ipa otptoken-add` with no `--key`
+  (FreeIPA shows the seed URI/QR once for the uTrust Key Manager). Neither value is ever stored: no
+  Key Vault secret, no argv, no repo. The role's only Key Vault read is the admin password (kinit).
 - `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
   enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
   deploys the `50-ipaclient-otp.conf` sshd drop-in (`KbdInteractiveAuthentication yes`, overriding the
   `security` role's `no` — first-match-wins) so OTP logins work over SSH. M4 adds the fleet hosts to
   the `[ipaclients]` inventory group.
 
-Operational steps: [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md). HBAC/sudo proper and
-the LDAPS endpoint moved to issue #165 / stage 3.
+Operational steps: [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) (operator account —
+run first) and [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) (disposable pilot client).
+HBAC/sudo proper and the LDAPS endpoint moved to issue #165 / stage 3.

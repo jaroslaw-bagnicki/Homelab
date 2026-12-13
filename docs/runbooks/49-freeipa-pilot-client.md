@@ -1,81 +1,69 @@
-# FreeIPA M3 — Pilot Client + the Operator as a Local User with TOTP (uTrust Token)
+# FreeIPA M3 — Pilot Client (disposable LXC 217 `ipapilot`)
 
 > Enrol a **disposable Debian pilot client** (LXC **217 `ipapilot`**, `192.168.2.217` on `pve1`, FQDN
-> **`ipapilot.lab.internal`**) via OTP, and create the operator as a **local FreeIPA user
-> `jarek@lab.internal`** whose login is **password + TOTP**, the token registered on the uTrust FIDO2
-> NFC+** hardware token. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28,
-> rewritten 2026-11-30 — the cloud-IdP leg is withdrawn, see the amendment); tracker:
-> [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
-> [plan 01](../plans/01-identity-and-access-stack.md) stage 2. Token analysis:
-> [research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md).
+> **`ipapilot.lab.internal`**) via a one-time password against realm `LAB.INTERNAL`, and prove SSSD
+> logins on it. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten
+> 2026-11-30); tracker: [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
+> [plan 01](../plans/01-identity-and-access-stack.md) stage 2.
 >
-> ⚠ **Rescope 2026-11-30 (owner decision).** The 2026-11-28 plan to make the operator passwordless via an
-> **Entra ID external IdP** (app registration + `bagnicki.net` address binding) is **withdrawn** — no app
-> registration, no external domain, no external reachability dependency. The operator is a local
-> directory user with MFA held on the uTrust token. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
-> stays as analysis for the separate, optional stage-3 Authentik B2B source.
+> **Companion runbook — run it first:** the operator account (`jarek@lab.internal`, password + uTrust
+> TOTP) is **[runbook 51](51-freeipa-operator-account.md)**, a separate permanent deliverable. Its
+> server-side role opens **389/tcp LAN-scoped** and creates `jarek` — both this runbook's enrolment (§6)
+> and its proof (§8) need. Execution order: **51, then 49.**
 >
 > ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond stage 3** — the `allow_all`
-> posture is created here and documented (§10), which is safe while `jarek` is the only human
-> directory user (`svc-` workload users are `/sbin/nologin` and cannot log in regardless). The LDAPS
-> endpoint + `svc-authentik` bind account moved to **#165**. M2 (backup + rehearsed restore,
+> posture is created and recorded in runbook 51 §6. M2 (backup + rehearsed restore,
 > [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
 >
 > ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The Ansible steps run with
-> the `automation` certificate from a LAN workstation on `192.168.2.0/24`. The LXC creation, the token
-> programming (uTrust Key Manager + NFC reader) and the first login stay manual. Neither the operator
-> password nor the TOTP seed is stored anywhere — both are set once by hand in §5 and live only in your
-> head/password manager and the token.
+> the `automation` certificate from a LAN workstation on `192.168.2.0/24`. The LXC creation stays manual.
+> The only M3 value written to Key Vault is the per-host enrolment OTP (§5) — no operator credential is
+> provisioned or stored anywhere.
 
 ## Why
 
 ADR 43's rollout order is server → rehearsed restore → **one disposable client** → the rest of the
-fleet. M3 proves the two things nothing else can prove before the fleet joins: (1) a Linux client
-enrols and gets SSSD logins against `LAB.INTERNAL`, and (2) the operator can authenticate to the domain
-**with a second factor, entirely inside the lab** — `kinit jarek` asks for the password and then the TOTP
-code, and returns a `jarek@LAB.INTERNAL` TGT. No external IdP is involved, so a login depends only on the
-IPA guest being up; break-glass (fleet key + local admins) is unchanged.
+fleet. This run proves the one thing nothing else can prove before the fleet joins: a Linux client
+enrols against `LAB.INTERNAL` and gets working SSSD logins — `kinit jarek` on the pilot asks for the
+password and then the TOTP code and returns a `jarek@LAB.INTERNAL` TGT, and SSH goes through PAM
+keyboard-interactive with the same two factors. (The operator's identity itself — password + token —
+is proven on the server in runbook 51; here the same credentials are proven *from a client*, through
+SSSD.) Break-glass (fleet key + local admins) is unchanged.
 
 ## What changes
 
 - **LXC 217 `ipapilot`** on `pve1` — Debian 13 (trixie) template, unprivileged, `.217` in the `21x`
   guest block (`.216` is retired and **not** reused — the ID *is* the address, [ADR 31](../decisions/31-static-address-scheme.md)),
-  FQDN `ipapilot.lab.internal`, disposable — destroyed in §11 after the proof.
+  FQDN `ipapilot.lab.internal`, disposable — destroyed in §9 after the proof.
 - **Technitium** — `ipapilot.lab.internal` A record + `.217` PTR (declared in the `technitium` role
   defaults, applied by `playbook-technitium.yml`).
-- **The `ipa` server** — via the `freeipa_operator` role (`freeipa-operator-playbook.yml`): the
-  `allow_all` HBAC rule with explicit all-categories (posture recorded in §10), the `jarek` user
-  (`mail` = `jarek@lab.internal`) created without a password and then given an **admin-set password**
-  created **without a password** — the password is set once by hand in §5 and stored nowhere), and a
-  **LAN-scoped 389/tcp** firewall rule for client
-  enrolment (§7 records the choice). The **TOTP token** `jarek-totp` is registered once by hand in §5 —
-  FreeIPA generates the seed and shows it once as a URI/QR; the seed is never stored in Key Vault, in
-  argv, or in this repo.
 - **The pilot client** — via the shared `ipa_client` role (`freeipa-client-playbook.yml`, inventory
   group `[ipaclients]`): OTP enrolment (`ipa-client-install --unattended --password=<OTP>`, OTP from
   `ipa host-add --random`, stored per host in AKV), a `50-ipaclient-otp.conf` sshd drop-in setting
   `KbdInteractiveAuthentication yes` (first-match-wins over the `security` role's `no` in its 99-*
   file — SSH logins with OTP go through PAM keyboard-interactive), `sssd` enabled, marker-verified and
   idempotent.
-- **Key Vault** — only the per-host `freeipa-client-otp-<host>` written in §6 (plus the M1 install
-  secrets from runbook 41). No operator password or TOTP seed is ever stored there.
+- **Key Vault** — only the per-host `freeipa-client-otp-<host>` written in §5 (plus the M1 install
+  secrets from runbook 41). Nothing else: no operator password, no TOTP seed, no test-user secret.
+- **The `ipa` server is not touched by this run** — `allow_all`, the `jarek` user and the 389 LAN rule
+  are runbook 51's deliverables.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
+- [ ] **[Runbook 51](51-freeipa-operator-account.md) executed** — `jarek` exists with password + TOTP
+      enrolled, `allow_all` is in place, and **389/tcp is open LAN-scoped** (the role adds it; enrolment
+      in §6 fails without it).
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
-- [ ] The operator present with a password of their choosing for the one-time `ipa passwd jarek` in
-      §5 — typed by hand, stored nowhere (their own password manager if anywhere).
-- [ ] A **uTrust FIDO2 NFC+** token plus a Windows workstation with an NFC reader and the uTrust Key
-      Manager — used once in §5 to scan the registration URI; OTP management needs the **NFC+** SKU, the
-      plain 905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
+- [ ] The operator has completed runbook 51's first-login flow — they know their **new password** and
+      their **uTrust token is enrolled** (needed for the §8 proof).
 - [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
 - [x] `automation` certificate in `ssh-agent`; `ansible-lint` available; Technitium reachable.
 
 ### Verification — 2026-11-30 (pre-rescope state)
 
-> **Verified 2026-11-30, before the rescope.** Everything verifiable without executing §2–§7 is green,
+> **Verified 2026-11-30, before the rescope.** Everything verifiable without executing §1–§6 is green,
 > **including the M1 external-CA gate** the workload README treats as a precondition.
 
 | Prerequisite | Evidence |
@@ -92,10 +80,10 @@ IPA guest being up; break-glass (fleet key + local admins) is unchanged.
 | Controller | ✅ `ansible-core` 2.22.0, `ansible-lint` 26.11.0, `azure.azcollection` 1.19.0, `community.general` 14.0.1, `ansible.posix` 2.2.2; `ipa_client`, `common`, `technitium`, `freeipa_operator` lint clean at the `production` profile |
 | Certificate + reachability | ✅ `agent-ai` in `ssh-agent`; `edge`, `pve1`, `ipa` all reachable from the dev container |
 
-M3 server pre-state is exactly as designed (probed with `kinit admin` from AKV): `0 HBAC rules
-matched`, `0 users` for `jarek`, `0 OTP tokens`, `0 hosts` for `ipapilot.lab.internal`, and only the
-**636** LAN rich rule — **no 389**, which §5 adds. The `freeipa-client-otp-ipapilot` secret is also
-absent, and **correctly so**: it is created in §6 after `ipa host-add --random`, not here.
+M3 server pre-state (probed with `kinit admin` from AKV, before runbook 51): `0 HBAC rules matched`,
+`0 users` for `jarek`, `0 OTP tokens`, `0 hosts` for `ipapilot.lab.internal`, and only the **636** LAN
+rich rule — **no 389**, which runbook 51 §1 adds. The `freeipa-client-otp-ipapilot` secret is also
+absent, and **correctly so**: it is created in §5 after `ipa host-add --random`, not before.
 
 ---
 
@@ -115,14 +103,13 @@ chronyc tracking
 - chrony on `pve1` must be synchronised — Kerberos tolerates ~5 min of skew, and the *client* pins
   its own chrony in §4.
 
-## 2. Secrets: nothing new to provision for M3
+## 2. Secrets: only the per-host enrolment OTP
 
 `scripts/New-HomelabFreeIpaPasswords.ps1` covers only the M1 install secrets
 (`freeipa-directory-manager-password`, `freeipa-admin-password`) and does not need to run for M3 —
-no M3 value is ever written to Key Vault (the only M3 secret is the per-host enrolment OTP in §6).
-The operator's credentials are **not provisioned at all**: the one-time initial password is typed by
-hand at `ipa passwd jarek` in §5, and the TOTP seed is generated by FreeIPA once in §8 — neither
-touches Key Vault, Ansible, argv, or this repo.
+the only M3 value ever written to Key Vault is the per-host enrolment OTP in §5. The operator's
+credentials are **not provisioned at all** (they are set by hand in runbook 51 §2/§4 and stored
+nowhere); the M1 test user's secret was retired with runbook 41 §9 owning that user's lifecycle.
 
 ## 3. Create the pilot LXC 217 on `pve1`
 
@@ -185,7 +172,7 @@ ansible-playbook ansible/playbooks/playbook-technitium.yml --diff
 >
 > State left behind: LXC 217 exists and is running, `common` and `ca_trust` are applied, `security` is
 > applied **up to** the signature, `step ca health` from the controller returns `ok`, and `netdata` /
-> `fluentbit` have **not** run — the guest is part-configured and must not be enrolled against (§6–§7)
+> `fluentbit` have **not** run — the guest is part-configured and must not be enrolled against (§6)
 > until §4 completes. (An earlier attempt failed the same guard once and passed on re-run; runs are
 > re-run to converge because a single call can outlive the tool timeout.)
 >
@@ -212,47 +199,7 @@ ssh fleetadm@192.168.2.217 'hostname; hostname -f; chronyc tracking'   # via cer
 # hostname -f -> ipapilot.lab.internal  (via the /etc/hosts FQDN mapping)
 ```
 
-## 5. Server-side M3: `allow_all`, the operator user with password + TOTP
-
-```powershell
-ansible-playbook ansible/workloads/freeipa/freeipa-operator-playbook.yml --diff
-```
-
-The `freeipa_operator` role (all steps guarded/idempotent, secrets from AKV with `no_log`):
-
-1. `ipa hbacrule-add allow_all --usercat=all --hostcat=all --servicecat=all --desc=…` (the installer
-   ran `--no-hbac-allow`, so no rule exists yet; explicit categories make the posture self-documenting).
-2. `ipa user-add jarek --first=… --last=… --shell=/bin/bash --email=jarek@lab.internal` — **no password
-   at add time**.
-3. firewalld rich rule: **389/tcp from `192.168.2.0/24`** (permanent + immediate).
-
-**Then, once by hand on the IPA guest** — set a **one-time initial password** for the operator.
-Nothing is stored anywhere (not in Key Vault, not in argv, not in Ansible output, not in this repo):
-
-```sh
-ssh fleetadm@192.168.2.250 'sudo -i'
-kinit admin            # admin password from AKV, over stdin
-ipa passwd jarek       # type a THROWAWAY one-time password (twice if a confirmation prompt appears)
-```
-
-An admin-set password is a *reset*, so the **first login forces a change**: §8 step 1 is the operator
-generating and entering their real password there. The one-time password is used exactly once and then
-ceases to exist — it is replaced at first login and stored nowhere. (The TOTP token is enrolled at
-first login too — §8 step 2.)
-
-Verify on the guest:
-
-```sh
-ssh fleetadm@192.168.2.250 'sudo -i'
-kinit admin            # password from AKV, over stdin
-ipa user-show jarek --all | grep -Ei 'mail|password'   # mail + Password: True
-ipa user-find | grep 'User login'                        # admin + jarek only
-ipa otptoken-show jarek-totp                            # type totp, owner jarek (seed shown only at add)
-ipa hbacrule-find      # allow_all with User/Host/Service category: all
-firewall-cmd --list-all | grep 389
-```
-
-## 6. Host one-time password
+## 5. Host one-time password
 
 On the `ipa` guest:
 
@@ -271,7 +218,7 @@ Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name freeipa-client-otp-ipapi
 The OTP is single-use and short-lived; the `ipa_client` role fetches it from this secret at enrolment
 time and runs the join with `no_log`.
 
-## 7. Enrol the pilot — firewall choice recorded
+## 6. Enrol the pilot
 
 ```powershell
 ansible-playbook ansible/workloads/freeipa/freeipa-client-playbook.yml --diff
@@ -299,11 +246,11 @@ interactive (the PAM path OTP logins use over SSH) is enabled while password aut
 sshd -T | grep -i kbdinteractive   # kbdinteractiveauthentication yes
 ```
 
-**Firewall choice, recorded:** enrolment and steady-state SSSD use **LDAP 389** (SASL GSSAPI — no
-credentials in cleartext; ADR 34 governs plaintext *HTTP*, and 389 carries no plaintext auth), opened
-**LAN-scoped** in §5. **636 LDAPS stays open** from M1 for LDAPS consumers (Authentik in #165). Port 80
-stays closed. SSHFP stays unmanaged — `dig @192.168.2.240 ipapilot.lab.internal SSHFP +short` is empty;
-the fleet host-trust path remains step-ca certificates.
+**Firewall:** no client-side change — enrolment and steady-state SSSD use **LDAP 389** (SASL GSSAPI —
+no credentials in cleartext), opened **LAN-scoped on the server** by runbook 51 §1; 636 LDAPS stays open
+from M1, port 80 stays closed (ADR 34 governs plaintext *HTTP*). SSHFP stays unmanaged —
+`dig @192.168.2.240 ipapilot.lab.internal SSHFP +short` is empty; the fleet host-trust path remains
+step-ca certificates.
 
 Verify on the client:
 
@@ -320,61 +267,7 @@ ls -l /etc/krb5.keytab
 > certificate via `TrustedUserCAKeys` + `AuthorizedPrincipalsFile` (#161); keytabs are for
 > Kerberos-aware services and file protocols only.
 
-## 8. First login: new password, then MFA enrolment — and the proof
-
-The intended first-login flow is two prompts, in this order: **(1) generate a new password**, **(2) set
-up the token as MFA**. On the pilot client:
-
-```sh
-kinit jarek
-# 1. password prompt -> the ONE-TIME password from §5
-#    then "Password expired. You must change it now." — kpasswd asks for the NEW password:
-#    generate it now (e.g. openssl rand -base64 24 on your workstation), enter it twice,
-#    keep it in your own password manager — never in Key Vault or the repo
-```
-
-That completes step 1 — the forced change replaces the one-time password (realm history size is 0, so
-the throwaway value is never reusable). Note `kinit` itself cannot prompt for a token; step 2 is the
-immediate next action:
-
-```sh
-# on the IPA guest — enrol the TOTP token (admin ticket):
-ssh fleetadm@192.168.2.250 'sudo -i'
-kinit admin
-ipa otptoken-add jarek-totp --type=totp --owner=jarek
-# FreeIPA prints the token's URI/QR (otpauth://totp/...) — copy it NOW, it is shown only once
-```
-
-On the Windows workstation with the NFC reader, scan/paste that URI into the **uTrust Key Manager**
-OATH-TOTP slot (SHA1, 6 digits, 30 s) of the **uTrust FIDO2 NFC+** token (NFC+ SKU required — the plain
-905601 is rejected, research 54). The seed is generated by FreeIPA and shown once: it is never stored
-in Key Vault, argv, Ansible output, or this repo — it exists only in LDAP and the token. Lost token =
-`ipa otptoken-del jarek-totp` + re-run this step.
-
-Now the M3 gate — `kinit` with the new password + TOTP:
-
-```sh
-kinit jarek
-# password prompt -> your NEW password; OTP prompt -> the current 6-digit code from the uTrust token
-klist    # Default principal: jarek@LAB.INTERNAL
-sssctl user-checks jarek
-getent passwd jarek
-```
-
-Expected: the TOTP prompt appears after the password, the token's code is accepted, and `kinit`
-returns a `jarek@LAB.INTERNAL` TGT. That is the **M3 gate**. Then test SSH from a LAN workstation —
-OTP over SSH uses keyboard-interactive, enabled by the §7 drop-in:
-
-```sh
-ssh jarek@192.168.2.217    # new password + OTP at the PAM prompts
-```
-
-- If SSH succeeds: both paths proven — console/`kinit` and SSH PAM with OTP.
-- If SSH fails while `kinit` works: record it. `kinit` is the gate; the SSH path goes through
-  `pam_sss` + keyboard-interactive, so a failure there is a PAM/sshd_config issue on the client, not an
-  authentication failure at the KDC. Either way, `kinit jarek` returning a TGT closes M3.
-
-## 9. Client-side DNS and time asserts
+## 7. Client-side DNS and time asserts
 
 ```sh
 ssh fleetadm@192.168.2.217 'chronyc tracking; dig @192.168.2.240 _kerberos._tcp.lab.internal SRV +short'
@@ -382,29 +275,46 @@ ssh fleetadm@192.168.2.217 'chronyc tracking; dig @192.168.2.240 _kerberos._tcp.
 
 A missing SRV record presents as a **wrong password**, not a DNS error — assert with `dig` against
 Technitium, never `getent`. chrony must be synchronised before enrolment (it was pinned in §4) — TOTP
-codes are time-based, so client clock skew also breaks the OTP step.
+codes are time-based, so client clock skew also breaks the OTP step in §8.
 
-## 10. Record the `allow_all` HBAC posture
+## 8. Proof on the pilot — SSSD login + SSH with OTP
 
-- `ipa hbacrule-find` shows exactly one rule, `allow_all`, with the deferral description — installed
-  with `--no-hbac-allow` at M1 and added deliberately at M3.
-- Safe while `jarek` is the only human directory user; `svc-` workload users are `/sbin/nologin`.
-- **Revisit triggers** (recorded in the ADR 43 amendment): a second human user, the ADR 44 guest
-  amendment (guests must never obtain OS login), or a deny-by-default / central-`sudo` need.
-- The ADR 43 amendment (2026-11-30) records that interactive logins now depend only on the IPA guest —
-  password + TOTP are both local to the domain; the withdrawn 2026-11-28 cloud-IdP leg had made them
-  depend on Entra reachability. Break-glass (fleet key + local admins) is unchanged.
+With runbook 51 done, the operator's credentials (new password + enrolled uTrust token) are proven
+**from a client**. On the pilot:
 
-## 11. Teardown (disposable pilot)
+```sh
+ssh fleetadm@192.168.2.217
+kinit jarek
+# password prompt -> the operator's NEW password (from runbook 51 §3)
+# OTP prompt       -> the current 6-digit code from the uTrust token
+klist    # Default principal: jarek@LAB.INTERNAL
+sssctl user-checks jarek
+getent passwd jarek
+```
 
-After §8–§10 pass:
+Expected: the TOTP prompt appears after the password, the token's code is accepted, and `kinit`
+returns a `jarek@LAB.INTERNAL` TGT through SSSD — that is the client-side M3 gate. Then SSH from a
+LAN workstation — OTP over SSH uses keyboard-interactive, enabled by the §6 drop-in:
+
+```sh
+ssh jarek@192.168.2.217    # password + OTP at the PAM prompts
+```
+
+- If SSH succeeds: both client paths proven — `kinit` via SSSD and SSH via PAM keyboard-interactive.
+- If SSH fails while `kinit` works: record it. `kinit` is the gate; the SSH path goes through
+  `pam_sss` + keyboard-interactive, so a failure there is a PAM/sshd_config issue on the client, not an
+  authentication failure at the KDC. Either way, `kinit jarek` returning a TGT on the pilot closes the
+  pilot half of M3.
+
+## 9. Teardown (disposable pilot)
+
+After §8 passes:
 
 ```sh
 # on pve1
 pct stop 217 && pct destroy 217
 # on the ipa guest — remove the host object and its keytab material
 ipa host-del ipapilot.lab.internal
-# delete the OTP secret (single-use, but clean up anyway)
 ```
 
 ```powershell
@@ -414,32 +324,29 @@ Remove-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name freeipa-client-otp-ip
 Also remove the Technitium A/PTR for `.217` through the API by hand (the role only **adds** records —
 runbook 41 §4 finding) and revert the two `technitium` default lines.
 
-**What stays:** the operator user `jarek` and its TOTP token, the `allow_all` rule and the 389 LAN rule —
-those are the M3 deliverable, not pilot-scoped. **Repo-side teardown** (in the M3-execution commit): remove
-the `ipapilot` line from `ansible/inventory.ini`, delete `ansible/host_vars/ipapilot.yml` and
+**What stays:** everything from runbook 51 — the operator user `jarek` and its TOTP token, the
+`allow_all` rule and the 389 LAN rule — those are the permanent M3 deliverable, not pilot-scoped.
+**Repo-side teardown** (in the M3-execution commit): remove the `ipapilot` line from
+`ansible/inventory.ini`, delete `ansible/host_vars/ipapilot.yml` and
 `ansible/playbooks/playbook-ipapilot.yml`. Those three are **host-scoped** and die with the guest.
 What stays is the **group-scoped** recipe M4 reuses: `freeipa-client-playbook.yml` (`[ipaclients]`),
-the `ipa_client` role, and `freeipa-operator-playbook.yml` / `freeipa_operator` on the server.
+the `ipa_client` role, and (server-side) `freeipa-operator-playbook.yml` / `freeipa_operator`.
 
 ## Verification checklist
 
+- [ ] [Runbook 51](51-freeipa-operator-account.md) executed first: `jarek` + TOTP + `allow_all` + 389 LAN rule in place
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
-- [ ] `freeipa-client-otp-ipapilot` set in §6 (the only M3 value written to Key Vault)
-- [ ] `freeipa-operator-playbook.yml` green: `allow_all` (all categories), `jarek` created with `mail jarek@lab.internal` and no password, 389 LAN rule
-- [ ] §5 manual step done: one-time initial password set (`ipa passwd jarek`, throwaway, stored nowhere)
-- [ ] §8 first login: forced password change completed with a newly generated password; `jarek-totp` enrolled (URI/QR scanned into the uTrust NFC+ token via Key Manager); `kinit jarek` = new password + TOTP → `jarek@LAB.INTERNAL` TGT
-- [ ] `ipa otptoken-add jarek-totp` run once by hand (§5) — URI/QR scanned into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `ipa otptoken-show jarek-totp` confirms; no seed stored anywhere
+- [ ] `freeipa-client-otp-ipapilot` set in §5 (the only M3 value written to Key Vault)
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `sshd -T` shows `kbdinteractiveauthentication yes`, `--no-dns-sshfp` (SSHFP empty)
-- [ ] `kinit jarek` = password (+ one-time forced change) + TOTP code → `jarek@LAB.INTERNAL` TGT (M3 gate)
+- [ ] `kinit jarek` on the pilot = password + TOTP code → `jarek@LAB.INTERNAL` TGT (client-side M3 gate)
 - [ ] SSH `jarek@192.168.2.217` with password + OTP recorded (pass, or the PAM/sshd issue documented)
 - [ ] Ansible still authenticates by certificate — keytab not used for playbook transport
-- [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
-- [ ] Pilot torn down (§11): guest, host object, OTP secret, DNS records, and the host-scoped repo files (`inventory.ini` line, `host_vars/ipapilot.yml`, `playbook-ipapilot.yml`); `jarek` + TOTP + `allow_all` + 389 stay, the `[ipaclients]` group + `ipa_client` role stay for M4
+- [ ] Pilot torn down (§9): guest, host object, OTP secret, DNS records, and the host-scoped repo files (`inventory.ini` line, `host_vars/ipapilot.yml`, `playbook-ipapilot.yml`); runbook 51's deliverables and the `[ipaclients]` group + `ipa_client` role stay for M4
 
 ## References
 
-- [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) · [ADR 34](../decisions/34-lan-tls-only.md) · [ADR 31](../decisions/31-static-address-scheme.md)
+- [Runbook 51 — operator account](51-freeipa-operator-account.md) (run first) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) · [ADR 34](../decisions/34-lan-tls-only.md) · [ADR 31](../decisions/31-static-address-scheme.md)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; stage-3 B2B analysis)
-- [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 forced-change pattern) · [runbook 48](48-freeipa-backup-restore.md) (M2) · [runbook 33](33-deploy-victorialogs.md) (LXC pattern)
+- [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 owns the test-user lifecycle) · [runbook 48](48-freeipa-backup-restore.md) (M2) · [runbook 33](33-deploy-victorialogs.md) (LXC pattern)
 - [FreeIPA OTP tokens](https://freeipa.readthedocs.io/en/latest/plugins/otp.html)

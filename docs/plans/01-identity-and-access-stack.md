@@ -77,7 +77,8 @@ Deliberately **not** in this stage: human user certificates. See "Why human cert
 ## Stage 2 — FreeIPA domain
 
 **Rescoped 2026-11-28** (ADR 43 item 9 amended by this change), **operator login rescoped again 2026-11-30**:
-server ✅ → `vzdump` + rehearsed restore ✅ → **pilot client + the operator account** (M3) → **fleet
+server ✅ → `vzdump` + rehearsed restore ✅ → **operator account** (M3, [runbook 51](../runbooks/51-freeipa-operator-account.md))
+→ **pilot client** (M3, [runbook 49](../runbooks/49-freeipa-pilot-client.md)) → **fleet
 enrolment** (M4, merged former M6). HBAC + central `sudo` (former M4) is **deferred beyond stage 3** —
 with `allow_all` HBAC enabled and a single human directory user, allow-all is equivalent to
 allow-the-operator; `svc-` workload users are `/sbin/nologin` and cannot log in regardless. Revisit
@@ -236,7 +237,7 @@ supplied. Only one engine answers each question, which is why both ADRs can stan
 | ~~CA shape at IPA install — offline ceremony or self-signed interim~~ **Resolved 2026-11-22** — `--external-ca`, signed offline from the IronKey bundle; no client imports an IPA anchor, the fleet root is the anchor ([runbook 41](../runbooks/41-deploy-freeipa-server.md) §11) | stage 2 M1 | — |
 | Guest backup destination — where VM 250's artefact lives before the NAS exists | stage 2 M2 | **`pve2` `local` directory**, `keep-daily=7`, as an **expiry-bound bridge** ([runbook 48](../runbooks/48-freeipa-backup-restore.md)): it ends when the OMV → TrueNAS share exists, the job's storage is repointed, and [ADR 49](../decisions/49-backup-3-2-1-strategy.md)'s NAS copy plus [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)'s off-site leg follow. Not amended into ADR 49 — a short-lived bridge is an operational state, not a settled decision |
 | ~~Principal naming contract — IPA username as the principal~~ **Resolved 2026-11-28** — IPA username (`jarek`); the account is local with password + TOTP (rescoped 2026-11-30) | before stage 4 | — |
-| ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@lab.internal`: password from Key Vault + TOTP on the uTrust FIDO2 NFC+ token (`ipa otptoken-add --key`, `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn** | stage 2 M3 | — |
+| ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@lab.internal`: one-time initial password set by hand (`ipa passwd jarek`, stored nowhere), first login forces a newly generated password, then TOTP on the uTrust FIDO2 NFC+ token enrolled by hand (`ipa otptoken-add` with no `--key` — seed shown once, never stored; `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn** | stage 2 M3 | — |
 | Entra ID B2B guest as an Authentik OAuth source | stage 3 (#165) | **Not adopted** — ADR 44 item 10 stands; research 59 §7 Q1 (VPN?) first; if adopted: ADR 44 amendment, guests group, lands on the existing FreeIPA user, never management planes / SSH certs |
 | Authentik outpost placement and the cross-LAN hop | stage 3 | embedded outpost over TLS, else an ADR 34 exception row |
 | Which hosts enrol as FreeIPA clients | stage 2 M4 | Linux hosts whose login policy is worth centralising; travel workstation first visible client; `pve2` never ([ADR 43](../decisions/43-freeipa-domain-realm.md) item 7) |
