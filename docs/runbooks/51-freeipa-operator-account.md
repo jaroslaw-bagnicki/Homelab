@@ -1,6 +1,6 @@
-# FreeIPA M3 — Operator Account (local user `jarek@lab.internal`, password + uTrust TOTP)
+# FreeIPA M3 — Operator Account (local user `jarek@bagnicki.net`, password + uTrust TOTP)
 
-> Creates the human operator as a **local FreeIPA user `jarek@lab.internal`** whose login is
+> Creates the human operator as a **local FreeIPA user `jarek@bagnicki.net`** whose login is
 > **password + TOTP**, the token registered on the **uTrust FIDO2 NFC+** hardware token — entirely
 > inside the lab, no external IdP. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended
 > 2026-11-28, rewritten 2026-11-30 — the cloud-IdP leg is withdrawn, see the amendment); tracker:
@@ -87,7 +87,7 @@ On a LAN workstation, open **`https://ipa.internal`** and log in as **`admin`** 
 1. **Identity → Users → Add**
    - User login: `jarek`
    - First name / Last name: the operator's
-   - E-mail address: `jarek@lab.internal`
+   - E-mail address: `jarek@bagnicki.net`
    - Login shell: `/bin/bash`
    - **Leave the password empty** — the account stays disabled until a password is set.
 2. Save. Verify: **Identity → Users** lists `jarek`; `ipa user-show jarek` on the guest shows
@@ -98,7 +98,7 @@ CLI equivalent (same result, still manual — never in Ansible):
 ```sh
 ssh fleetadm@192.168.2.250 'sudo -i'
 kinit admin
-ipa user-add jarek --first=<first> --last=<last> --shell=/bin/bash --email=jarek@lab.internal
+ipa user-add jarek --first=<first> --last=<last> --shell=/bin/bash --email=jarek@bagnicki.net
 ```
 
 ## 3. One-time initial password (admin Reset Password — stored nowhere)
@@ -176,7 +176,7 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 ## Verification checklist
 
 - [ ] `freeipa-operator-playbook.yml` green: `allow_all` (all categories) + 389/tcp LAN-scoped rich rule; the role created **no user** (`ipa user-find` shows `admin` only after §1)
-- [ ] §2 done: `jarek` created in the FreeIPA Web UI by admin (login `jarek`, mail `jarek@lab.internal`, shell `/bin/bash`, no password at creation)
+- [ ] §2 done: `jarek` created in the FreeIPA Web UI by admin (login `jarek`, mail `jarek@bagnicki.net`, shell `/bin/bash`, no password at creation)
 - [ ] §3 done: one-time initial password set via UI Reset Password (throwaway, stored nowhere)
 - [ ] §4 done: first login forced a password change; the operator generated and entered their new password
 - [ ] §5 done: TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab (CLI fallback, no `--key`); URI/QR scanned into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `ipa otptoken-show jarek-totp` confirms; **no seed stored anywhere**

@@ -12,7 +12,7 @@
 **Amended:** 2026-11-28 — the rollout order is rescoped and `allow_all` HBAC becomes the documented
 posture until stage 3; LDAPS for Authentik moves to #165. See the fifth amendment note below.
 **Amended:** 2026-11-30 — the cloud-IdP authentication leg planned on 2026-11-28 is **withdrawn**: the
-operator is a **local user** (`jarek@lab.internal`) with a password plus a **TOTP token on the uTrust
+operator is a **local user** (`jarek@bagnicki.net`) with a password plus a **TOTP token on the uTrust
 FIDO2 NFC+**; no Entra app registration, no external-domain binding. See the fifth amendment note
 (rewritten 2026-11-30).
 
@@ -294,7 +294,7 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   account (`jarek`) is a **local FreeIPA user** created **manually by admin in the FreeIPA Web UI**
   (runbook 51 §2) — initial setup completes with `admin` alone and **no Ansible code references any
   user account**; the `freeipa_operator` role only applies the `allow_all` posture and the 389 LAN
-  rule. `mail` = `jarek@lab.internal`. Admin then sets a **one-time initial password** via the UI
+  rule. `mail` = `jarek@bagnicki.net`. Admin then sets a **one-time initial password** via the UI
   Reset Password (CLI equivalent `ipa passwd jarek`, a throwaway typed at the prompt, stored nowhere —
   not in Key Vault, not in the repo); the first login forces the operator to **generate a new
   password** (the
