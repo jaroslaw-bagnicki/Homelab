@@ -60,8 +60,6 @@ ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
 ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
 ```
 
-Run only after CR ([Ansible Verification](../../../AGENTS.md#ansible-verification)).
-
 ## Scope
 
 M1: server, external CA, verification — **done**. M2: guest backup, which is **not a role in

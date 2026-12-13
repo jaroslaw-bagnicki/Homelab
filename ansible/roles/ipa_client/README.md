@@ -53,6 +53,5 @@ retrying (the marker only appears after a successful install).
 ansible-playbook ansible/workloads/freeipa/freeipa-client-playbook.yml --diff
 ```
 
-Run only after CR (see [Ansible Verification](../../../../AGENTS.md#ansible-verification)).
 Needs `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` / `AZURE_TENANT_ID` on the
 controller for the OTP lookup.
