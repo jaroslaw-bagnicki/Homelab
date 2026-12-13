@@ -72,14 +72,12 @@ withdrawn 2026-11-30) —
 
 - `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
   (explicit all-categories),
-  the `jarek` user (`mail` = `jarek@lab.internal`) created without a password and then given an
-  admin-set password (`ipa passwd` over stdin twice, `no_log`), and the LAN-scoped 389/tcp firewall
-  rule. The TOTP token `jarek-totp` is registered once by hand in
-  [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) §5 — `ipa otptoken-add` with no
-  `--key`: FreeIPA generates the seed and shows it once as a URI/QR for the uTrust Key Manager; the
-  seed is never stored in Key Vault or the repo. The operator password comes from Key Vault at run
-  time (`freeipa-operator-password`, provisioned by `scripts/New-HomelabFreeIpaPasswords.ps1`); the
-  repo carries the secret name only.
+  the `jarek` user (`mail` = `jarek@lab.internal`) created **without a password**, and the
+  LAN-scoped 389/tcp firewall rule. The operator password and the TOTP token `jarek-totp` are both
+  set once by hand in [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) §5 —
+  `ipa passwd jarek` (typed by the operator) and `ipa otptoken-add` with no `--key` (FreeIPA shows
+  the seed URI/QR once for the uTrust Key Manager). Neither value is ever stored: no Key Vault
+  secret, no argv, no repo. The role's only Key Vault read is the admin password (kinit).
 - `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
   enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
   deploys the `50-ipaclient-otp.conf` sshd drop-in (`KbdInteractiveAuthentication yes`, overriding the

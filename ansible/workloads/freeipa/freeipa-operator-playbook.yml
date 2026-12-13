@@ -3,13 +3,12 @@
 # workload.
 #
 # Runs on the `ipa` guest (VMID 250 on pve2): the allow_all HBAC posture, the
-# local operator user `jarek` (mail jarek@lab.internal) with an admin-set
-# password, and the LAN-scoped 389/tcp firewall rule client enrolment needs.
-# All idempotent. The TOTP token `jarek-totp` is registered once by hand in
-# runbook 49 §5 (FreeIPA generates the seed; it is never stored anywhere).
+# local operator user `jarek` (mail jarek@lab.internal, created WITHOUT a
+# password), and the LAN-scoped 389/tcp firewall rule client enrolment needs.
+# All idempotent. The operator password and the TOTP token `jarek-totp` are
+# both set once by hand in runbook 49 §5 — neither is ever stored anywhere.
 #
-# Real values (admin password, operator password) come from Key Vault at run
-# time — sanitized placeholders only in this repo.
+# The only Key Vault value used at run time is the admin password (kinit).
 #
 # Run standalone (from a LAN workstation, after CR):
 #   ansible-playbook ansible/workloads/freeipa/freeipa-operator-playbook.yml --diff

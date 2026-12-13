@@ -3,8 +3,7 @@
 $vault = "homelab-bysxdb-kv"
 $secrets = @(
     "freeipa-directory-manager-password",
-    "freeipa-admin-password",
-    "freeipa-operator-password"
+    "freeipa-admin-password"
 )
 
 # Alphanumeric generator, matching the other password scripts — no +/ or = punctuation.
@@ -44,6 +43,5 @@ foreach ($secretName in $secrets) {
 }
 
 Write-Host "The freeipa_server role fetches the Directory Manager and admin passwords at install time."
-Write-Host "Provisions the two install-time passwords and the M3 operator password only."
-Write-Host "The operator password feeds the freeipa_operator role (runbook 49)."
+Write-Host "Provisions the two install-time passwords only — the M3 operator password is set by hand (runbook 49 §5) and stored nowhere."
 Write-Host "Rotating the IPA admin or Directory Manager password is a coordinated ipa/kadmin operation; this script never overwrites existing secrets."

@@ -42,10 +42,11 @@
   changed_when: true
 
 # ── The local operator user ──────────────────────────────────────────────────
-# Created without a password at add time; the password is then set by admin
-# over stdin (never an argv entry). An admin-set password is a *reset*, so the
-# first kinit forces a change — runbook 49 §8 completes it with the same value
-# (realm history size 0 permits reuse, the runbook 41 §9 pattern).
+# Created WITHOUT a password — the role never handles it. The operator sets
+# it once by hand (`ipa passwd jarek`, runbook 49 §5) and stores it nowhere
+# (their own password manager if anywhere). An admin-set password is a reset,
+# so the first kinit forces a change; §8 completes it with the same value
+# (history size 0 permits reuse).
 
 - name: Check whether the operator user exists
   ansible.builtin.command:
@@ -66,20 +67,6 @@
       - "--shell=/bin/bash"
       - "--email={{ freeipa_operator_mail }}"
   changed_when: true
-
-- name: Read the operator user
-  ansible.builtin.command:
-    argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
-  register: freeipa_operator_show
-  changed_when: false
-
-- name: Set the operator password (admin reset, over stdin, fed twice for the confirmation prompt)
-  when: "'Password: True' not in freeipa_operator_show.stdout"
-  ansible.builtin.command:
-    argv: [ipa, passwd, "{{ freeipa_operator_user }}"]
-    stdin: "{{ freeipa_operator_password }}\n{{ freeipa_operator_password }}\n"
-  changed_when: true
-  no_log: true
 
 # ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
 # Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
@@ -105,12 +92,12 @@
 - name: Assert the operator user has a password and the mail attribute
   ansible.builtin.assert:
     that:
-      - "'Password: True' in freeipa_operator_final.stdout"
       - freeipa_operator_mail in freeipa_operator_final.stdout
     fail_msg: >-
-      M3 operator state is incomplete: the user must have Password: True and
-      the mail attribute. (The TOTP token is registered by hand in runbook 49
-      §5 — verify it there with `ipa otptoken-show {{ freeipa_operator_totp_token }}`.)
+      M3 operator state is incomplete: the user must exist with the mail
+      attribute. (The password is set by hand and the TOTP token registered by
+      hand in runbook 49 §5 — verify both there: `Password: True` and
+      `ipa otptoken-show {{ freeipa_operator_totp_token }}`.)
 
 - name: Re-check the allow_all HBAC rule after the run
   ansible.builtin.command:
