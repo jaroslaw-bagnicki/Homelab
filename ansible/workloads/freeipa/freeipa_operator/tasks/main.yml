@@ -41,6 +41,27 @@
       - "--desc={{ freeipa_hbac_allow_all_desc }}"
   changed_when: true
 
+# ── Disable the M1 test user ─────────────────────────────────────────────────
+# `m1test` (runbook 41 §9) still has a password and /bin/bash, so with allow_all
+# it could log in — the "only enabled human user is the operator" posture
+# requires it disabled. M4 re-enables it (or a fresh policy-test user) when
+# HBAC refusal is proven.
+
+- name: Read the M1 test user
+  ansible.builtin.command:
+    argv: [ipa, user-show, m1test]
+  register: freeipa_m1test_show
+  changed_when: false
+  failed_when: false
+
+- name: Disable the M1 test user so allow_all covers only the operator
+  when: >-
+    freeipa_m1test_show.rc == 0
+    and "'Account disabled: true' not in freeipa_m1test_show.stdout"
+  ansible.builtin.command:
+    argv: [ipa, user-disable, m1test]
+  changed_when: true
+
 # ── The local operator user ──────────────────────────────────────────────────
 # Created without a password at add time; the password is then set by admin
 # over stdin (never an argv entry). An admin-set password is a *reset*, so the
@@ -73,11 +94,11 @@
   register: freeipa_operator_show
   changed_when: false
 
-- name: Set the operator password (admin reset, over stdin)
+- name: Set the operator password (admin reset, over stdin, fed twice for the confirmation prompt)
   when: "'Password: True' not in freeipa_operator_show.stdout"
   ansible.builtin.command:
     argv: [ipa, passwd, "{{ freeipa_operator_user }}"]
-    stdin: "{{ freeipa_operator_password }}\n"
+    stdin: "{{ freeipa_operator_password }}\n{{ freeipa_operator_password }}\n"
   changed_when: true
   no_log: true
 
@@ -85,7 +106,10 @@
 # The base32 seed is generated once into AKV and programmed into the operator's
 # uTrust FIDO2 NFC+ token with the uTrust Key Manager (runbook 49 §2) — OTP
 # management requires the NFC+ SKU, the plain 905601 is rejected (research 54).
-# `ipa otptoken-add --otpkey` takes base32 only; hex is rejected.
+# `ipa otptoken-add --key` takes base32 only; hex is rejected. The CLI name is
+# `key` since FreeIPA 4.10 (older releases call it `--otpkey`). The seed appears
+# in argv while the command runs, but the trust boundary is the IPA guest
+# itself — Directory Manager can already read ipatokenotpkey from LDAP.
 
 - name: Check whether the operator TOTP token exists
   ansible.builtin.command:
@@ -103,7 +127,7 @@
       - "{{ freeipa_operator_totp_token }}"
       - --type=totp
       - "--owner={{ freeipa_operator_user }}"
-      - "--otpkey={{ freeipa_operator_totp_seed }}"
+      - "--key={{ freeipa_operator_totp_seed }}"
   changed_when: true
   no_log: true
 

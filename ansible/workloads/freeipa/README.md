@@ -72,9 +72,10 @@ this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by h
 withdrawn 2026-11-30) —
 
 - `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
-  (explicit all-categories), the `jarek` user (`mail` = `jarek@lab.internal`) created without a
-  password and then given an admin-set password (`ipa passwd` over stdin, `no_log`), the TOTP token
-  `jarek-totp` (`ipa otptoken-add --otpkey=<base32 seed>`), and the LAN-scoped 389/tcp firewall rule.
+  (explicit all-categories) with the M1 test user `m1test` disabled so the rule serves only enabled
+  human users, the `jarek` user (`mail` = `jarek@lab.internal`) created without a password and then
+  given an admin-set password (`ipa passwd` over stdin twice, `no_log`), the TOTP token `jarek-totp`
+  (`ipa otptoken-add --key=<base32 seed>`), and the LAN-scoped 389/tcp firewall rule.
   The operator password and TOTP seed come from Key Vault at run time (`freeipa-operator-password`,
   `freeipa-operator-totp-seed`, provisioned by `scripts/New-HomelabFreeIpaPasswords.ps1`); the repo
   carries secret names only. The seed is programmed into the uTrust token by hand
