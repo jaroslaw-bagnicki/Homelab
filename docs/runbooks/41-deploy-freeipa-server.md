@@ -566,7 +566,7 @@ ipa user-find | grep 'User login'    # only admin remains
 ```
 
 > The 2026-11-22 execution above predates this step, so on the live server it is a **one-time manual
-> run before M3** (with `kinit admin`), not part of any Ansible role — the M3 `freeipa_operator` role
+> run before M3** (with `kinit admin`), not part of any Ansible role — the M3 `freeipa_server_m3` role
 > deliberately knows nothing about it.
 
 ## 10. Verification

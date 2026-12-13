@@ -3,8 +3,8 @@
 # the allow_all HBAC posture and the LAN-scoped 389/tcp rule client enrolment
 # needs. All steps idempotent.
 #
-# The role creates NO directory users: the operator account is created manually
-# by admin in the FreeIPA Web UI (runbook 51 §2). No password, seed, or token
+# The role creates NO directory users — human accounts are managed manually in
+# the IdP UI (runbook 51 §2). No password, seed, or token
 # value is stored anywhere — not in Key Vault, not in this repo, not in argv.
 # The only Key Vault value is the admin password (needed for the role's kinit).
 
@@ -13,7 +13,7 @@ freeipa_admin_password_secret: freeipa-admin-password
 freeipa_admin_password: ""
 
 # allow_all is the documented posture while HBAC is deferred beyond stage 3:
-# safe while the operator is the only human directory user (svc- users are
+# safe while there is a single human directory user (svc- users are
 # /sbin/nologin and cannot log in regardless). Revisit triggers are recorded in
 # ADR 43 (amendment 2026-11-30) and runbook 51 §7.
 freeipa_hbac_allow_all_desc: >-

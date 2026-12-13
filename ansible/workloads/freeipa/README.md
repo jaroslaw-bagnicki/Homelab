@@ -66,13 +66,13 @@ Run only after CR ([Ansible Verification](../../../AGENTS.md#ansible-verificatio
 
 M1: server, external CA, verification — **done**. M2: guest backup, which is **not a role in
 this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by hand per
-[runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the operator as a
+[runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the human account as a
 **local user with password + TOTP** (uTrust FIDO2 NFC+ token; the 2026-11-28 Entra external-IdP leg was
 withdrawn 2026-11-30) —
 
-- `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
+- `freeipa-server-m3-playbook.yml` (hosts: `ipa`) — `freeipa_server_m3` role: `allow_all` HBAC posture
   (explicit all-categories) and the LAN-scoped 389/tcp firewall rule. The role creates **no directory
-  users** — the operator account (`jarek`, `mail` = `jarek@bagnicki.net`) is created manually by admin in
+  users** — the human account (`jarek`, `mail` = `jarek@bagnicki.net`) is created manually by admin in
   the FreeIPA Web UI per [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2 (no
   password at creation; admin Reset Password with a throwaway one-time password, so the first login forces
   a new one; TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab or `ipa otptoken-add` with no
@@ -85,6 +85,5 @@ withdrawn 2026-11-30) —
   `security` role's `no` — first-match-wins) so OTP logins work over SSH. M4 adds the fleet hosts to
   the `[ipaclients]` inventory group.
 
-Operational steps: [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) (operator account —
-run first) and [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) (disposable pilot client).
+Operational steps: [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) and [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) (disposable pilot client).
 HBAC/sudo proper and the LDAPS endpoint moved to issue #165 / stage 3.

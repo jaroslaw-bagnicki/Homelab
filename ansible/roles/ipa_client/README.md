@@ -12,7 +12,7 @@ runbook [49](../../../../docs/runbooks/49-freeipa-pilot-client.md).
    in the base playbook (`common` role), so this role never changes the hostname.
 2. Installs `ipa-client` / `freeipa-client` (plus `sssd-tools`,
    `oddjob-mkhomedir` on EL) and drops a `50-ipaclient-otp.conf` sshd drop-in
-   setting `KbdInteractiveAuthentication yes` — OTP logins (the operator's
+   setting `KbdInteractiveAuthentication yes` — OTP logins (a human user's
    TOTP token) go through PAM keyboard-interactive, and sshd_config.d is
    first-match-wins, so the 50-* file overrides the `security` role's `no` in
    its 99-* drop-in. sshd is restarted on change.
@@ -44,8 +44,8 @@ retrying (the marker only appears after a successful install).
   the `automation` certificate — the host keytab is **not** the Ansible path
   (#161).
 - **Firewall** — 389/tcp is opened LAN-scoped on the **server** by the
-  `freeipa_operator` role (recorded in runbook [51](../../../../docs/runbooks/51-freeipa-operator-account.md));
-  the client's UFW stays default-deny from `security`.
+  `freeipa_server_m3` role; the client's UFW stays
+  default-deny from `security`.
 
 ## Deploy
 

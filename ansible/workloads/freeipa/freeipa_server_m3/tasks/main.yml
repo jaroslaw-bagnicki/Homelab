@@ -3,8 +3,8 @@
 # 2026-11-30). Each step is guarded so a re-run is a no-op; the admin ticket
 # is acquired once from the AKV password over stdin.
 #
-# This role deliberately creates NO directory users: the operator account is
-# created manually by admin in the FreeIPA Web UI (runbook 51). No user name,
+# This role deliberately creates NO directory users — human accounts are managed
+# manually in the IdP UI (runbook 51). No user name,
 # password, or token value appears anywhere in this role.
 
 - name: Load the Key Vault secrets

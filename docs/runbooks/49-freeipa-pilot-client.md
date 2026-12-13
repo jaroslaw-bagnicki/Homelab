@@ -7,7 +7,7 @@
 > [plan 01](../plans/01-identity-and-access-stack.md) stage 2.
 >
 > ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond stage 3** — the `allow_all`
-> posture is applied server-side by the `freeipa_operator` role and recorded in ADR 43. M2 (backup + rehearsed restore,
+> posture is applied server-side by the `freeipa_server_m3` role and recorded in ADR 43. M2 (backup + rehearsed restore,
 > [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
 >
 > **Where each step runs.** The Ansible steps run with the `automation` certificate from a LAN
@@ -39,14 +39,14 @@ unchanged.
 - **Key Vault** — only the per-host `freeipa-client-otp-<host>` written in §5 (plus the M1 install
   secrets from runbook 41). Nothing else: no operator password, no TOTP seed, no test-user secret.
 - **The `ipa` server is not touched by this run** — it only needs the pre-existing server-side state:
-  `allow_all` and the 389 LAN rule (applied by the `freeipa_operator` role,
-  `freeipa-operator-playbook.yml`). No human account is needed here.
+  `allow_all` and the 389 LAN rule (applied by the `freeipa_server_m3` role,
+  `freeipa-server-m3-playbook.yml`). No human account is needed here.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
 - [ ] **389/tcp open LAN-scoped on the IPA server** (with `allow_all` in place) — server-side state
-      applied by the `freeipa_operator` role (`freeipa-operator-playbook.yml`); enrolment in §6 fails
+      applied by the `freeipa_server_m3` role (`freeipa-server-m3-playbook.yml`); enrolment in §6 fails
       without it. No other runbook and no human directory account is a prerequisite of this run.
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
@@ -69,7 +69,7 @@ unchanged.
 | `pve1` clock | ✅ chrony synchronised, stratum 3 |
 | Technitium | ✅ answering on `:53`; API is **loopback-only** (`127.0.0.1:5380` on `edge`) — reach it over SSH, not from a workstation |
 | DNS records (already applied) | ✅ A `ipapilot.lab.internal` → `.217`; PTR `.217` → `ipapilot.lab.internal.`; SRV `_kerberos._tcp` → `0 100 88 ipa.internal.`, `_ldap._tcp` → `0 100 389 ipa.internal.` |
-| Controller | ✅ `ansible-core` 2.22.0, `ansible-lint` 26.11.0, `azure.azcollection` 1.19.0, `community.general` 14.0.1, `ansible.posix` 2.2.2; `ipa_client`, `common`, `technitium`, `freeipa_operator` lint clean at the `production` profile |
+| Controller | ✅ `ansible-core` 2.22.0, `ansible-lint` 26.11.0, `azure.azcollection` 1.19.0, `community.general` 14.0.1, `ansible.posix` 2.2.2; `ipa_client`, `common`, `technitium`, `freeipa_server_m3` lint clean at the `production` profile |
 | Certificate + reachability | ✅ `agent-ai` in `ssh-agent`; `edge`, `pve1`, `ipa` all reachable from the dev container |
 
 M3 server pre-state (probed with `kinit admin` from AKV, before the server-side role ran): `0 HBAC
@@ -239,7 +239,7 @@ sshd -T | grep -i kbdinteractive   # kbdinteractiveauthentication yes
 ```
 
 **Firewall:** no client-side change — enrolment and steady-state SSSD use **LDAP 389** (SASL GSSAPI —
-no credentials in cleartext), opened **LAN-scoped on the server** (server-side `freeipa_operator`
+no credentials in cleartext), opened **LAN-scoped on the server** (server-side `freeipa_server_m3`
 role); 636 LDAPS stays open
 from M1, port 80 stays closed (ADR 34 governs plaintext *HTTP*). SSHFP stays unmanaged —
 `dig @192.168.2.240 ipapilot.lab.internal SSHFP +short` is empty; the fleet host-trust path remains
@@ -311,11 +311,11 @@ none of those are pilot-scoped.
 `ansible/inventory.ini`, delete `ansible/host_vars/ipapilot.yml` and
 `ansible/playbooks/playbook-ipapilot.yml`. Those three are **host-scoped** and die with the guest.
 What stays is the **group-scoped** recipe M4 reuses: `freeipa-client-playbook.yml` (`[ipaclients]`),
-the `ipa_client` role, and (server-side) `freeipa-operator-playbook.yml` / `freeipa_operator`.
+the `ipa_client` role, and (server-side) `freeipa-server-m3-playbook.yml` / `freeipa_server_m3`.
 
 ## Verification checklist
 
-- [ ] 389/tcp LAN-scoped + `allow_all` in place on the server (server-side `freeipa_operator` role); no human account needed
+- [ ] 389/tcp LAN-scoped + `allow_all` in place on the server (server-side `freeipa_server_m3` role); no human account needed
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
 - [ ] `freeipa-client-otp-ipapilot` set in §5 (the only M3 value written to Key Vault)

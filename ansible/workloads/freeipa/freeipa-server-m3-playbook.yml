@@ -4,14 +4,13 @@
 #
 # Runs on the `ipa` guest (VMID 250 on pve2): the allow_all HBAC posture and
 # the LAN-scoped 389/tcp firewall rule client enrolment needs. All idempotent.
-# The role creates NO directory users — the operator account is created manually
-# by admin in the FreeIPA Web UI, see runbook 51 (this playbook runs first, then
-# the manual steps there).
+# The role creates NO directory users — human accounts are managed manually in
+# the IdP UI (runbook 51 covers the operational steps).
 #
 # The only Key Vault value used at run time is the admin password (kinit).
 #
 # Run standalone (from a LAN workstation, after CR):
-#   ansible-playbook ansible/workloads/freeipa/freeipa-operator-playbook.yml --diff
+#   ansible-playbook ansible/workloads/freeipa/freeipa-server-m3-playbook.yml --diff
 #
 # See:
 #   ansible/workloads/freeipa/README.md               ansible-side facts
@@ -21,4 +20,4 @@
   hosts: ipa
   become: true
   roles:
-    - role: freeipa_operator
+    - role: freeipa_server_m3
