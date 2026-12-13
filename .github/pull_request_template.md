@@ -1,12 +1,11 @@
 <!--
 Title: state what the change delivers. No (type) prefix — that belongs to commit messages.
 This PR is squash-merged, so this body becomes the permanent commit message. Write it to stand alone.
-Link the issue this PR serves, in the body, every time:
-- `Part of #NNN` — advances the issue, does not close it.
-- `Closes #NNN` — merging closes it. A bare `#NNN` only links.
-- `No issue — <reason>` — a dependency bump, a one-off doc fix, or anything else that serves none.
+Link the issue this PR serves, every time — `Part of #NNN` advances it, `Closes #NNN` closes it on merge (a bare `#NNN` only links), `No issue — <reason>` for a dependency bump or a one-off doc fix.
 Delete this comment block and the guidance comments below before opening the PR.
 -->
+
+Part of #NNN
 
 <!-- Optional: one short paragraph framing what this delivers and where it leaves the system — live, half-applied, or waiting on a follow-up. Most PRs start straight at the next heading. -->
 
