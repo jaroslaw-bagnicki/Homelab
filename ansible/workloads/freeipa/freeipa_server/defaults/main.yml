@@ -48,6 +48,6 @@ freeipa_root_cert: /root/root_ca.crt
 # before the CA is signed, so the file is not a safe “install complete” test.
 freeipa_install_marker: /root/.freeipa-install-complete
 
-# A test user is created for M1 only; its password is set interactively in the
-# runbook because `ipa passwd` has no non-interactive password option here.
-freeipa_test_user: m1test
+# No test user is created by the role: the M1 install-verification user is
+# ephemeral, lives only in runbook 41 §9 (created, verified and pruned by hand
+# there), and is never named in persisted code.

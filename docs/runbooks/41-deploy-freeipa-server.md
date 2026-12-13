@@ -522,10 +522,13 @@ M3** a hard gate. Do not hand-edit Dogtag.
 
 ## 9. Create the test user
 
-The role creates `m1test` without a password. Set one interactively (the password is in AKV):
+The role creates **no** test user — the M1 install-verification user is ephemeral and lives only in this
+runbook (persisted Ansible code never names it). Create it by hand, without a password, then set one
+interactively (the password is in AKV):
 
 ```sh
 ssh fleetadm@192.168.2.250 'sudo -i'
+ipa user-add m1test --first=M1 --last=Test --shell=/bin/bash
 ipa passwd m1test
 # paste freeipa-test-user-password; complete the forced change with kpasswd
 kinit m1test

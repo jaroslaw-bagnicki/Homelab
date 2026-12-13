@@ -33,7 +33,6 @@ The role refuses to complete Phase 2 until both signed files exist.
 | `freeipa_ds_password_secret` | `freeipa-directory-manager-password` | AKV secret for Directory Manager |
 | `freeipa_admin_password_secret` | `freeipa-admin-password` | AKV secret for `admin` |
 | `freeipa_ds_password` / `freeipa_admin_password` | `""` | Override to skip the AKV lookup (tests) |
-| `freeipa_test_user` | the M1 test user | M1 install-verification user (runbook 41 §9); its password is set interactively in the runbook |
 
 The realm, domain, FQDN and address are fixed in `defaults/main.yml` and must match
 `host_vars/ipa.yml` and Technitium. The hostname (`ipa.internal`) deliberately differs from the
