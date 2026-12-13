@@ -13,12 +13,6 @@
 > registration, no external domain, no external reachability dependency. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 > stays as analysis for the separate, optional stage-3 Authentik B2B source.
 >
-> **Companion runbook:** the disposable pilot client is **[runbook 49](49-freeipa-pilot-client.md)**. The
-> two runs are **independent** — the only shared piece is this run's server-side role (§1: `allow_all` +
-> **389/tcp LAN-scoped**), which runbook 49's enrolment needs; run §1 before runbook 49 §6 if 389 is not
-> open yet. The operator account itself has no relation to the pilot: runbook 49 proves machine
-> enrolment, this run proves the human login.
->
 > ⚠ **No Ansible code touches the operator account.** The `freeipa_operator` role only applies the
 > `allow_all` HBAC posture and the 389 LAN rule — it creates **no users** and holds no password or token.
 > The account itself is created **manually by admin in the FreeIPA Web UI** (§2). Initial FreeIPA setup
@@ -39,8 +33,8 @@
 
 ## Why
 
-M3 has two halves: the operator's identity (this run) and a client enrolling (runbook 49). This run
-proves the operator can authenticate to the domain **with a second factor, entirely inside the lab** —
+This run creates the human operator's identity and proves the login. It proves the operator can
+authenticate to the domain **with a second factor, entirely inside the lab** —
 `kinit jarek` asks for the password and then the TOTP code and returns a `jarek@LAB.INTERNAL` TGT (§6).
 No external IdP is involved, so a login depends only on the IPA guest being up; break-glass (fleet key
 + local admins) is unchanged. The account is permanent — it is not torn down with the pilot.
@@ -53,7 +47,7 @@ No external IdP is involved, so a login depends only on the IPA guest being up; 
      ran `--no-hbac-allow`, so no rule exists yet; explicit categories make the posture
      self-documenting — recorded in §7).
   2. firewalld rich rule: **389/tcp from `192.168.2.0/24`** (permanent + immediate) — the port client
-     enrolment and SSSD need (runbook 49 §6).
+     enrolment and SSSD need.
 - **The operator account — created manually by admin in the FreeIPA Web UI** (§2), given a one-time
   initial password via the UI Reset Password (§3), a forced new password at first login (§4), and the
   TOTP token `jarek-totp` enrolled on the uTrust NFC+ token (§5).
@@ -177,8 +171,8 @@ kinit admin
 ipa otptoken-show jarek-totp    # type totp, owner jarek (the seed itself is shown only at add)
 ```
 
-An optional client-side cross-check — `kinit jarek` through SSSD and SSH with OTP on the enrolled pilot —
-is [runbook 49](49-freeipa-pilot-client.md) §8; it is not a dependency of either run.
+A client-side cross-check (`kinit jarek` through SSSD on an enrolled host, SSH with OTP over
+keyboard-interactive) is first exercised at M4 fleet enrolment — this run's gate stands on the guest alone.
 
 ## 7. Record the `allow_all` HBAC posture
 
@@ -200,11 +194,11 @@ is [runbook 49](49-freeipa-pilot-client.md) §8; it is not a dependency of eithe
 - [ ] §5 done: TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab (CLI fallback, no `--key`); URI/QR scanned into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `ipa otptoken-show jarek-totp` confirms; **no seed stored anywhere**
 - [ ] §6 M3 gate: `kinit jarek` = new password + TOTP code → `jarek@LAB.INTERNAL` TGT on the IPA guest
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
-- [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted; runbook 49 queued next
+- [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
 
 ## References
 
-- [Runbook 49 — pilot client](49-freeipa-pilot-client.md) (runs after this one) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 34](../decisions/34-lan-tls-only.md)
+- [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 34](../decisions/34-lan-tls-only.md)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; stage-3 B2B analysis)
 - [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 forced-change pattern and the test-user lifecycle) · [runbook 48](48-freeipa-backup-restore.md) (M2)
 - [FreeIPA Web UI](https://ipa.internal) · [FreeIPA OTP tokens](https://freeipa.readthedocs.io/en/latest/plugins/otp.html)

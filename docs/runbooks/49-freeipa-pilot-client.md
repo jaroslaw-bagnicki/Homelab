@@ -6,15 +6,8 @@
 > 2026-11-30); tracker: [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
 > [plan 01](../plans/01-identity-and-access-stack.md) stage 2.
 >
-> **Companion runbook:** the operator account (`jarek@lab.internal`, password + uTrust TOTP) is
-> **[runbook 51](51-freeipa-operator-account.md)** — a separate, permanent deliverable. The two runs are
-> **independent**: this run proves machine enrolment, runbook 51 proves the human login. The only shared
-> piece is server-side infrastructure — the **389/tcp LAN-scoped rule** (and `allow_all`), applied by the
-> role in runbook 51 §1; run that playbook first if 389 is not open yet. The pilot does **not** need the
-> operator account.
->
 > ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond stage 3** — the `allow_all`
-> posture is created and recorded in runbook 51 §6. M2 (backup + rehearsed restore,
+> posture is applied server-side by the `freeipa_operator` role and recorded in ADR 43. M2 (backup + rehearsed restore,
 > [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
 >
 > ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The Ansible steps run with
@@ -27,9 +20,8 @@
 ADR 43's rollout order is server → rehearsed restore → **one disposable client** → the rest of the
 fleet. This run proves the one thing nothing else can prove before the fleet joins: a Linux client
 **enrols** against `LAB.INTERNAL` — host object, keytab, `sssd` active, and directory users resolving
-through SSSD from the client (§8). It deliberately does **not** depend on the human operator account:
-the password + TOTP login is proven on the IPA guest in [runbook 51](51-freeipa-operator-account.md) §6,
-and can be cross-checked from the pilot optionally (§8). Break-glass (fleet key + local admins) is
+through SSSD from the client (§8). It deliberately does **not** depend on any human directory account —
+the human login (password + TOTP) is a separate concern. Break-glass (fleet key + local admins) is
 unchanged.
 
 ## What changes
@@ -47,16 +39,16 @@ unchanged.
   idempotent.
 - **Key Vault** — only the per-host `freeipa-client-otp-<host>` written in §5 (plus the M1 install
   secrets from runbook 41). Nothing else: no operator password, no TOTP seed, no test-user secret.
-- **The `ipa` server is not touched by this run** — `allow_all` and the 389 LAN rule are applied by the
-  server-side role in runbook 51 §1 (run that playbook first if 389 is not open yet); the operator
-  account is runbook 51's and is not needed here.
+- **The `ipa` server is not touched by this run** — it only needs the pre-existing server-side state:
+  `allow_all` and the 389 LAN rule (applied by the `freeipa_operator` role,
+  `freeipa-operator-playbook.yml`). No human account is needed here.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
-- [ ] **389/tcp open LAN-scoped on the IPA server** (with `allow_all` in place) — both applied by the
-      server-side role in [runbook 51](51-freeipa-operator-account.md) §1; run that playbook first if
-      not yet applied. The operator **account** is not needed for this run.
+- [ ] **389/tcp open LAN-scoped on the IPA server** (with `allow_all` in place) — server-side state
+      applied by the `freeipa_operator` role (`freeipa-operator-playbook.yml`); enrolment in §6 fails
+      without it. No other runbook and no human directory account is a prerequisite of this run.
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
 - [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
@@ -81,9 +73,9 @@ unchanged.
 | Controller | ✅ `ansible-core` 2.22.0, `ansible-lint` 26.11.0, `azure.azcollection` 1.19.0, `community.general` 14.0.1, `ansible.posix` 2.2.2; `ipa_client`, `common`, `technitium`, `freeipa_operator` lint clean at the `production` profile |
 | Certificate + reachability | ✅ `agent-ai` in `ssh-agent`; `edge`, `pve1`, `ipa` all reachable from the dev container |
 
-M3 server pre-state (probed with `kinit admin` from AKV, before runbook 51): `0 HBAC rules matched`,
-`0 users` for `jarek`, `0 OTP tokens`, `0 hosts` for `ipapilot.lab.internal`, and only the **636** LAN
-rich rule — **no 389**, which runbook 51 §1 adds. The `freeipa-client-otp-ipapilot` secret is also
+M3 server pre-state (probed with `kinit admin` from AKV, before the server-side role ran): `0 HBAC
+rules matched`, `0 hosts` for `ipapilot.lab.internal`, and only the **636** LAN
+rich rule — **no 389**, which the server-side role adds. The `freeipa-client-otp-ipapilot` secret is also
 absent, and **correctly so**: it is created in §5 after `ipa host-add --random`, not before.
 
 ---
@@ -108,9 +100,9 @@ chronyc tracking
 
 `scripts/New-HomelabFreeIpaPasswords.ps1` covers only the M1 install secrets
 (`freeipa-directory-manager-password`, `freeipa-admin-password`) and does not need to run for M3 —
-the only M3 value ever written to Key Vault is the per-host enrolment OTP in §5. The operator's
-credentials are **not provisioned at all** (they are set by hand in runbook 51 §2/§4 and stored
-nowhere); the M1 test user's secret was retired with runbook 41 §9 owning that user's lifecycle.
+the only M3 value ever written to Key Vault is the per-host enrolment OTP in §5. No human-account
+credential is provisioned anywhere (they are set by hand in the IdP UI and stored nowhere); the M1
+test user's secret was retired with runbook 41 §9 owning that user's lifecycle.
 
 ## 3. Create the pilot LXC 217 on `pve1`
 
@@ -248,7 +240,8 @@ sshd -T | grep -i kbdinteractive   # kbdinteractiveauthentication yes
 ```
 
 **Firewall:** no client-side change — enrolment and steady-state SSSD use **LDAP 389** (SASL GSSAPI —
-no credentials in cleartext), opened **LAN-scoped on the server** by runbook 51 §1; 636 LDAPS stays open
+no credentials in cleartext), opened **LAN-scoped on the server** (server-side `freeipa_operator`
+role); 636 LDAPS stays open
 from M1, port 80 stays closed (ADR 34 governs plaintext *HTTP*). SSHFP stays unmanaged —
 `dig @192.168.2.240 ipapilot.lab.internal SSHFP +short` is empty; the fleet host-trust path remains
 step-ca certificates.
@@ -291,20 +284,9 @@ getent passwd admin                     # directory user resolves through SSSD (
 sssctl user-checks admin                # PAM account checks pass (allow_all)
 ```
 
-**Optional cross-check — only if [runbook 51](51-freeipa-operator-account.md) is already done** (so the
-operator account exists with password + TOTP): prove the human path *from a client* too —
-
-```sh
-ssh fleetadm@192.168.2.217
-kinit jarek        # password + TOTP code -> jarek@LAB.INTERNAL TGT through SSSD
-# from a LAN workstation, SSH uses keyboard-interactive (the §6 drop-in):
-ssh jarek@192.168.2.217    # password + OTP at the PAM prompts
-```
-
-This is a cross-check between the two runs, **not a prerequisite**: enrolment does not need it, and the
-M3 gate stands on its own in runbook 51 §6 (on the IPA guest). If the SSH login fails while `kinit`
-works, record it — the SSH path goes through `pam_sss` + keyboard-interactive, so that is a PAM/sshd
-issue on the client, not a KDC authentication failure.
+The §6 drop-in (`KbdInteractiveAuthentication yes`) enables human OTP logins over SSH
+(keyboard-interactive); that path is first exercised at M4 fleet enrolment, when a human account with a
+TOTP token exists. It is not part of this run — enrolment needs no human account.
 
 ## 9. Teardown (disposable pilot)
 
@@ -324,8 +306,8 @@ Remove-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name freeipa-client-otp-ip
 Also remove the Technitium A/PTR for `.217` through the API by hand (the role only **adds** records —
 runbook 41 §4 finding) and revert the two `technitium` default lines.
 
-**What stays:** everything from runbook 51 — the operator user `jarek` and its TOTP token, the
-`allow_all` rule and the 389 LAN rule — those are the permanent M3 deliverable, not pilot-scoped.
+**What stays:** the server-side state (`allow_all`, the 389 LAN rule) and any human directory accounts —
+none of those are pilot-scoped.
 **Repo-side teardown** (in the M3-execution commit): remove the `ipapilot` line from
 `ansible/inventory.ini`, delete `ansible/host_vars/ipapilot.yml` and
 `ansible/playbooks/playbook-ipapilot.yml`. Those three are **host-scoped** and die with the guest.
@@ -334,19 +316,18 @@ the `ipa_client` role, and (server-side) `freeipa-operator-playbook.yml` / `free
 
 ## Verification checklist
 
-- [ ] 389/tcp LAN-scoped + `allow_all` in place on the server (server-side role, runbook 51 §1); no operator account needed
+- [ ] 389/tcp LAN-scoped + `allow_all` in place on the server (server-side `freeipa_operator` role); no human account needed
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
 - [ ] `freeipa-client-otp-ipapilot` set in §5 (the only M3 value written to Key Vault)
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `sshd -T` shows `kbdinteractiveauthentication yes`, `--no-dns-sshfp` (SSHFP empty)
 - [ ] SSSD resolution on the pilot: `getent passwd admin` + `sssctl user-checks admin` pass
-- [ ] Optional (only if runbook 51 done): `kinit jarek` on the pilot → `jarek@LAB.INTERNAL` TGT, and SSH `jarek@192.168.2.217` with password + OTP recorded (pass, or the PAM/sshd issue documented)
 - [ ] Ansible still authenticates by certificate — keytab not used for playbook transport
-- [ ] Pilot torn down (§9): guest, host object, OTP secret, DNS records, and the host-scoped repo files (`inventory.ini` line, `host_vars/ipapilot.yml`, `playbook-ipapilot.yml`); runbook 51's deliverables and the `[ipaclients]` group + `ipa_client` role stay for M4
+- [ ] Pilot torn down (§9): guest, host object, OTP secret, DNS records, and the host-scoped repo files (`inventory.ini` line, `host_vars/ipapilot.yml`, `playbook-ipapilot.yml`); the `[ipaclients]` group + `ipa_client` role stay for M4
 
 ## References
 
-- [Runbook 51 — operator account](51-freeipa-operator-account.md) (run first) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) · [ADR 34](../decisions/34-lan-tls-only.md) · [ADR 31](../decisions/31-static-address-scheme.md)
+- [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) · [ADR 34](../decisions/34-lan-tls-only.md) · [ADR 31](../decisions/31-static-address-scheme.md)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; stage-3 B2B analysis)
 - [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 owns the test-user lifecycle) · [runbook 48](48-freeipa-backup-restore.md) (M2) · [runbook 33](33-deploy-victorialogs.md) (LXC pattern)
 - [FreeIPA OTP tokens](https://freeipa.readthedocs.io/en/latest/plugins/otp.html)
