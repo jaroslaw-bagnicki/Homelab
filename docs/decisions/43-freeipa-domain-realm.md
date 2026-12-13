@@ -290,9 +290,11 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   regardless (item 10). Revisit triggers: a second human user, the ADR 44 guest amendment (guests must
   never obtain OS login), or a deny-by-default / central-`sudo` need.
 - **Operator authentication (rewritten 2026-11-30; supersedes the cloud-IdP leg).** The operator's
-  account (`jarek`) is a **local FreeIPA user**: `mail` = `jarek@lab.internal`, password set once by
-  hand (`ipa passwd jarek`, typed by the operator, stored nowhere — not in Key Vault, not in the repo;
-  rotation is another admin reset), plus a **TOTP token** `jarek-totp` registered once by hand
+  account (`jarek`) is a **local FreeIPA user**: `mail` = `jarek@lab.internal`. Admin sets a **one-time
+  initial password** (`ipa passwd jarek`, a throwaway typed at the prompt, stored nowhere — not in Key
+  Vault, not in the repo); the first login forces the operator to **generate a new password** (the
+  forced kpasswd change), then the **TOTP token `jarek-totp` is enrolled as MFA** (registered once by
+  hand
   (`ipa otptoken-add --type=totp --owner=jarek`, no `--key` — FreeIPA generates the seed and shows it once
   as a URI/QR, which is scanned into the operator's **uTrust FIDO2 NFC+** token with the uTrust Key
   Manager; OTP management requires the NFC+ SKU, the plain 905601 is rejected —
