@@ -211,8 +211,6 @@ The `freeipa_operator` role (all steps guarded/idempotent, secrets from AKV with
 
 1. `ipa hbacrule-add allow_all --usercat=all --hostcat=all --servicecat=all --desc=…` (the installer
    ran `--no-hbac-allow`, so no rule exists yet; explicit categories make the posture self-documenting).
-   The ephemeral M1 install-verification user (runbook 41 §9) is **pruned** (`ipa user-del`), so
-   `allow_all` serves only `jarek`; M4 proves HBAC refusal with a fresh test user.
 2. `ipa user-add jarek --first=… --last=… --shell=/bin/bash --email=jarek@lab.internal` — **no password
    at add time**.
 3. `ipa passwd jarek` with the AKV password fed over **stdin twice** (the confirmation prompt) on a
@@ -230,7 +228,7 @@ Verify on the guest:
 ssh fleetadm@192.168.2.250 'sudo -i'
 kinit admin            # password from AKV, over stdin
 ipa user-show jarek --all | grep -Ei 'mail|password'   # mail + Password: True
-ipa user-find | grep -c 'User login'                       # admin + jarek only — the M1 test user is pruned
+ipa user-find | grep 'User login'                        # admin + jarek only (M1 test user pruned at M1, runbook 41)
 ipa otptoken-show jarek-totp                            # type totp, owner jarek (the seed is never shown)
 ipa hbacrule-find      # allow_all with User/Host/Service category: all
 firewall-cmd --list-all | grep 389
@@ -346,8 +344,8 @@ codes are time-based, so client clock skew also breaks the OTP step.
 
 - `ipa hbacrule-find` shows exactly one rule, `allow_all`, with the deferral description — installed
   with `--no-hbac-allow` at M1 and added deliberately at M3.
-- Safe while `jarek` is the only human directory user — the ephemeral M1 test user is pruned at M3 (§5);
-  `svc-` workload users are `/sbin/nologin`.
+- Safe while `jarek` is the only human directory user (the ephemeral M1 test user is pruned at M1
+  completion — runbook 41 §9); `svc-` workload users are `/sbin/nologin`.
 - **Revisit triggers** (recorded in the ADR 43 amendment): a second human user, the ADR 44 guest
   amendment (guests must never obtain OS login), or a deny-by-default / central-`sudo` need.
 - The ADR 43 amendment (2026-11-30) records that interactive logins now depend only on the IPA guest —
@@ -385,7 +383,7 @@ the `ipa_client` role, and `freeipa-operator-playbook.yml` / `freeipa_operator` 
 - [ ] LXC 217 `ipapilot.lab.internal` created on `pve1`, base playbook green, certificate SSH works
 - [ ] `dig` A/PTR/SRV correct against Technitium (never `getent hosts`)
 - [ ] `New-HomelabFreeIpaPasswords.ps1` green — `freeipa-operator-password` + `freeipa-operator-totp-seed` in `homelab-bysxdb-kv`, never printed; seed programmed into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `freeipa-client-otp-ipapilot` set in §6
-- [ ] `freeipa-operator-playbook.yml` green: `allow_all` (all categories), ephemeral M1 test user pruned, `jarek` with `Password: True` + `mail jarek@lab.internal`, `jarek-totp` TOTP token registered (`--key`), 389 LAN rule
+- [ ] `freeipa-operator-playbook.yml` green: `allow_all` (all categories), `jarek` with `Password: True` + `mail jarek@lab.internal`, `jarek-totp` TOTP token registered (`--key`), 389 LAN rule
 - [ ] `freeipa-client-playbook.yml` green: host object + keytab, `sssd` active, `sshd -T` shows `kbdinteractiveauthentication yes`, `--no-dns-sshfp` (SSHFP empty)
 - [ ] `kinit jarek` = password (+ one-time forced change) + TOTP code → `jarek@LAB.INTERNAL` TGT (M3 gate)
 - [ ] SSH `jarek@192.168.2.217` with password + OTP recorded (pass, or the PAM/sshd issue documented)

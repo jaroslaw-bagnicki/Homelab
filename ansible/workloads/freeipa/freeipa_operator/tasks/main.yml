@@ -41,24 +41,6 @@
       - "--desc={{ freeipa_hbac_allow_all_desc }}"
   changed_when: true
 
-# ── Prune the ephemeral M1 test user ───────────────────────────────────────
-# The M1 install-verification user (runbook 41 §9) must not survive into the
-# M3 posture: with allow_all it could log in, so it is deleted, not just
-# disabled. M4 proves HBAC refusal with a fresh test user.
-
-- name: Check whether the M1 test user still exists
-  ansible.builtin.command:
-    argv: [ipa, user-show, m1test]
-  register: freeipa_m1test_show
-  changed_when: false
-  failed_when: false
-
-- name: Delete the ephemeral M1 test user
-  when: freeipa_m1test_show.rc == 0
-  ansible.builtin.command:
-    argv: [ipa, user-del, m1test]
-  changed_when: true
-
 # ── The local operator user ──────────────────────────────────────────────────
 # Created without a password at add time; the password is then set by admin
 # over stdin (never an argv entry). An admin-set password is a *reset*, so the

@@ -72,7 +72,8 @@ this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by h
 withdrawn 2026-11-30) —
 
 - `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
-  (explicit all-categories; the ephemeral M1 test user is pruned so the rule serves only the operator),
+  (explicit all-categories; the M1 test user is pruned at M1 completion — runbook 41 — so the rule
+  serves only the operator),
   the `jarek` user (`mail` = `jarek@lab.internal`) created without a password and then given an
   admin-set password (`ipa passwd` over stdin twice, `no_log`), the TOTP token `jarek-totp`
   (`ipa otptoken-add --key=<base32 seed>`), and the LAN-scoped 389/tcp firewall rule.

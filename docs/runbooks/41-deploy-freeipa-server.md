@@ -532,7 +532,8 @@ kinit m1test
 klist
 ```
 
-`admin` is created by the installer; `m1test` is the policy-test identity for M4.
+`admin` is created by the installer. `m1test` is an **ephemeral** install-verification user: it is
+pruned at the end of this section, and M4 proves HBAC refusal with a fresh test user instead.
 
 > **Executed 2026-11-22.** The password was set from
 > `homelab-bysxdb-kv/freeipa-test-user-password` (32 characters), fed over **stdin** — never as an
@@ -549,6 +550,18 @@ klist
 > | `ipa user-show m1test --all` | `Password: True` |
 > | `kinit m1test` after the forced change | ✅ no error |
 > | `klist` | `Default principal: m1test@LAB.INTERNAL`, TGT valid 2026-11-22 20:00:38Z → 2026-11-23 19:28:04Z |
+
+**Prune the test user once verification passes** (owner decision 2026-11-30 — the account is ephemeral
+and must not survive the setup; its name lives only in this runbook):
+
+```sh
+ipa user-del m1test
+ipa user-find | grep 'User login'    # only admin remains
+```
+
+> The 2026-11-22 execution above predates this step, so on the live server it is a **one-time manual
+> run before M3** (with `kinit admin`), not part of any Ansible role — the M3 `freeipa_operator` role
+> deliberately knows nothing about it.
 
 ## 10. Verification
 
