@@ -39,14 +39,14 @@ unchanged.
 - **Key Vault** — only the per-host `freeipa-client-otp-<host>` written in §5 (plus the M1 install
   secrets from runbook 41). Nothing else: no operator password, no TOTP seed, no test-user secret.
 - **The `ipa` server is not touched by this run** — it only needs the pre-existing server-side state:
-  `allow_all` and the 389 LAN rule (applied by the `freeipa_server_m3` role,
-  `freeipa-server-m3-playbook.yml`). No human account is needed here.
+  `allow_all` and the 389 LAN rule (applied by the `freeipa_server_m3` role within
+  the server playbook `freeipa-playbook.yml`). No human account is needed here.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
 - [ ] **389/tcp open LAN-scoped on the IPA server** (with `allow_all` in place) — server-side state
-      applied by the `freeipa_server_m3` role (`freeipa-server-m3-playbook.yml`); enrolment in §6 fails
+      applied by the `freeipa_server_m3` role within `freeipa-playbook.yml`; enrolment in §6 fails
       without it. No other runbook and no human directory account is a prerequisite of this run.
 - [x] `pve1` has room for a small LXC (~512 MB / 8 GB — check `free -m`, `pvesm status`); CT 217 and `.217` are free.
 - [x] Debian 13 template on `pve1` (`pveam available --section system | grep debian-13`; download if missing, [runbook 33](33-deploy-victorialogs.md) §1).
@@ -311,7 +311,7 @@ none of those are pilot-scoped.
 `ansible/inventory.ini`, delete `ansible/host_vars/ipapilot.yml` and
 `ansible/playbooks/playbook-ipapilot.yml`. Those three are **host-scoped** and die with the guest.
 What stays is the **group-scoped** recipe M4 reuses: `freeipa-client-playbook.yml` (`[ipaclients]`),
-the `ipa_client` role, and (server-side) `freeipa-server-m3-playbook.yml` / `freeipa_server_m3`.
+the `ipa_client` role, and (server-side) the `freeipa_server_m3` role in `freeipa-playbook.yml`.
 
 ## Verification checklist
 

@@ -14,6 +14,9 @@
 #   2. sign /root/ipa.csr with the offline root    -> ipa-ca.crt + root_ca.crt
 #   3. copy both to /root on the guest, run again  -> completes the install
 #
+# The freeipa_server_m3 role then applies the M3 server-side state
+# (allow_all HBAC posture, LAN-scoped 389/tcp) — guarded and idempotent.
+#
 # Run standalone (from a LAN workstation, after CR):
 #   ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml
 #
@@ -27,3 +30,4 @@
   become: true
   roles:
     - role: freeipa_server
+    - role: freeipa_server_m3
