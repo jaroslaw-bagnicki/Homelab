@@ -6,6 +6,6 @@
 
 - name: Restart sshd
   ansible.builtin.service:
-    # Debian's OpenSSH unit is `ssh`; EL (the ipa host) calls it `sshd`.
-    name: "{{ 'sshd' if ansible_os_family == 'RedHat' else 'ssh' }}"
+    # Only Debian names the unit `ssh`; EL, SUSE, Alpine, Arch all use `sshd`.
+    name: "{{ 'ssh' if ansible_os_family == 'Debian' else 'sshd' }}"
     state: restarted
