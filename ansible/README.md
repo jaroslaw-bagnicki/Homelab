@@ -79,7 +79,7 @@ ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml
 | `workloads/` | Self-contained workload recipes — playbook entrypoint, role recipes, ansible-side README, all co-located per workload |
 | `workloads/opencode/` | OpenCode per-project server workload — ♻️ co-supported per [ADR 53](../docs/decisions/53-adopt-mistral-vibe.md) (see [README](workloads/opencode/README.md)) |
 | `workloads/step-ca/` | Private CA — `step-ca` native service on the `ca` guest, TPM-bound intermediate and SSH CA keys (see [README](workloads/step-ca/README.md)) |
-| `workloads/freeipa/` | FreeIPA server — external-ca install, `admin` + test user, M1 verification (see [README](workloads/freeipa/README.md)) |
+| `workloads/freeipa/` | FreeIPA server — external-ca install, `admin`, M1 verification (see [README](workloads/freeipa/README.md)) |
 | `roles/` | Base shared roles — see the [roles index](roles/README.md) |
 
 ## Workloads

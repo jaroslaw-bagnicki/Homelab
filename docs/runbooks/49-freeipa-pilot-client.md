@@ -228,7 +228,7 @@ Verify on the guest:
 ssh fleetadm@192.168.2.250 'sudo -i'
 kinit admin            # password from AKV, over stdin
 ipa user-show jarek --all | grep -Ei 'mail|password'   # mail + Password: True
-ipa user-find | grep 'User login'                        # admin + jarek only (M1 test user pruned at M1, runbook 41)
+ipa user-find | grep 'User login'                        # admin + jarek only
 ipa otptoken-show jarek-totp                            # type totp, owner jarek (the seed is never shown)
 ipa hbacrule-find      # allow_all with User/Host/Service category: all
 firewall-cmd --list-all | grep 389
@@ -344,8 +344,7 @@ codes are time-based, so client clock skew also breaks the OTP step.
 
 - `ipa hbacrule-find` shows exactly one rule, `allow_all`, with the deferral description — installed
   with `--no-hbac-allow` at M1 and added deliberately at M3.
-- Safe while `jarek` is the only human directory user (the ephemeral M1 test user is pruned at M1
-  completion — runbook 41 §9); `svc-` workload users are `/sbin/nologin`.
+- Safe while `jarek` is the only human directory user; `svc-` workload users are `/sbin/nologin`.
 - **Revisit triggers** (recorded in the ADR 43 amendment): a second human user, the ADR 44 guest
   amendment (guests must never obtain OS login), or a deny-by-default / central-`sudo` need.
 - The ADR 43 amendment (2026-11-30) records that interactive logins now depend only on the IPA guest —

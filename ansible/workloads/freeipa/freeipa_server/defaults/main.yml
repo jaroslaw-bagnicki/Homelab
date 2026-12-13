@@ -48,6 +48,5 @@ freeipa_root_cert: /root/root_ca.crt
 # before the CA is signed, so the file is not a safe “install complete” test.
 freeipa_install_marker: /root/.freeipa-install-complete
 
-# No test user is created by the role: the M1 install-verification user is
-# ephemeral, lives only in runbook 41 §9 (created, verified and pruned by hand
-# there), and is never named in persisted code.
+# The role creates no extra users — M1 verification runs against `admin`
+# (runbook 41 §9).

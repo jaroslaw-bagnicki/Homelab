@@ -64,15 +64,14 @@ Run only after CR ([Ansible Verification](../../../AGENTS.md#ansible-verificatio
 
 ## Scope
 
-M1: server, external CA, test user, verification — **done**. M2: guest backup, which is **not a role in
+M1: server, external CA, verification — **done**. M2: guest backup, which is **not a role in
 this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by hand per
 [runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the operator as a
 **local user with password + TOTP** (uTrust FIDO2 NFC+ token; the 2026-11-28 Entra external-IdP leg was
 withdrawn 2026-11-30) —
 
 - `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
-  (explicit all-categories; the M1 test user is pruned at M1 completion — runbook 41 — so the rule
-  serves only the operator),
+  (explicit all-categories),
   the `jarek` user (`mail` = `jarek@lab.internal`) created without a password and then given an
   admin-set password (`ipa passwd` over stdin twice, `no_log`), the TOTP token `jarek-totp`
   (`ipa otptoken-add --key=<base32 seed>`), and the LAN-scoped 389/tcp firewall rule.
