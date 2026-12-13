@@ -4,3 +4,10 @@
   ansible.builtin.service:
     name: "{{ common_ntp_service }}"
     state: restarted
+
+- name: Restart patch posture timer
+  ansible.builtin.systemd_service:
+    name: patch-posture.timer
+    state: restarted
+    enabled: true
+    daemon_reload: true
