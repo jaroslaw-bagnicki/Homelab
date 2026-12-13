@@ -25,11 +25,11 @@
 > which the operator scans into the uTrust token with the Key Manager. The seed exists only in LDAP and
 > on the token.
 >
-> ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The Ansible step (§1) runs
-> with the `automation` certificate from a LAN workstation on `192.168.2.0/24`; §2–§6 are manual — §2/§3/§5
-> in the Web UI at `https://ipa.internal` (admin password from AKV), §5 also on a Windows workstation with
-> an NFC reader and the uTrust Key Manager, §4/§6 on the IPA guest. M2 (backup + rehearsed restore,
-> [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
+> **Where each step runs.** The Ansible step (§1) runs with the `automation` certificate from a LAN
+> workstation on `192.168.2.0/24`; §2/§3/§5 are manual in the Web UI at `https://ipa.internal` (admin
+> password from AKV), §5 also on a Windows workstation with an NFC reader and the uTrust Key Manager,
+> §4/§6 on the IPA guest. M2 (backup + rehearsed restore, [runbook 48](48-freeipa-backup-restore.md)) is a
+> **hard gate and is done** (2026-11-28).
 
 ## Why
 

@@ -10,10 +10,9 @@
 > posture is applied server-side by the `freeipa_operator` role and recorded in ADR 43. M2 (backup + rehearsed restore,
 > [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
 >
-> ⚠ **Execution note.** Author on the feature branch; **run only after CR**. The Ansible steps run with
-> the `automation` certificate from a LAN workstation on `192.168.2.0/24`. The LXC creation stays manual.
-> The only M3 value written to Key Vault is the per-host enrolment OTP (§5) — no operator credential is
-> provisioned or stored anywhere.
+> **Where each step runs.** The Ansible steps run with the `automation` certificate from a LAN
+> workstation on `192.168.2.0/24`; the LXC creation stays manual. The only M3 value written to Key Vault
+> is the per-host enrolment OTP (§5) — no operator credential is provisioned or stored anywhere.
 
 ## Why
 
