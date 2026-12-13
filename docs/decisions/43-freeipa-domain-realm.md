@@ -291,9 +291,13 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   regardless (item 10). Revisit triggers: a second human user, the ADR 44 guest amendment (guests must
   never obtain OS login), or a deny-by-default / central-`sudo` need.
 - **Operator authentication (rewritten 2026-11-30; supersedes the cloud-IdP leg).** The operator's
-  account (`jarek`) is a **local FreeIPA user**: `mail` = `jarek@lab.internal`. Admin sets a **one-time
-  initial password** (`ipa passwd jarek`, a throwaway typed at the prompt, stored nowhere — not in Key
-  Vault, not in the repo); the first login forces the operator to **generate a new password** (the
+  account (`jarek`) is a **local FreeIPA user** created **manually by admin in the FreeIPA Web UI**
+  (runbook 51 §2) — initial setup completes with `admin` alone and **no Ansible code references any
+  user account**; the `freeipa_operator` role only applies the `allow_all` posture and the 389 LAN
+  rule. `mail` = `jarek@lab.internal`. Admin then sets a **one-time initial password** via the UI
+  Reset Password (CLI equivalent `ipa passwd jarek`, a throwaway typed at the prompt, stored nowhere —
+  not in Key Vault, not in the repo); the first login forces the operator to **generate a new
+  password** (the
   forced kpasswd change), then the **TOTP token `jarek-totp` is enrolled as MFA** (registered once by
   hand
   (`ipa otptoken-add --type=totp --owner=jarek`, no `--key` — FreeIPA generates the seed and shows it once

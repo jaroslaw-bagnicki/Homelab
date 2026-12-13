@@ -71,13 +71,14 @@ this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by h
 withdrawn 2026-11-30) —
 
 - `freeipa-operator-playbook.yml` (hosts: `ipa`) — `freeipa_operator` role: `allow_all` HBAC posture
-  (explicit all-categories),
-  the `jarek` user (`mail` = `jarek@lab.internal`) created **without a password**, and the
-  LAN-scoped 389/tcp firewall rule. The operator password and the TOTP token `jarek-totp` are both
-  set once by hand in [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2/§4 —
-  `ipa passwd jarek` (one-time password typed by the operator) and `ipa otptoken-add` with no `--key`
-  (FreeIPA shows the seed URI/QR once for the uTrust Key Manager). Neither value is ever stored: no
-  Key Vault secret, no argv, no repo. The role's only Key Vault read is the admin password (kinit).
+  (explicit all-categories) and the LAN-scoped 389/tcp firewall rule. The role creates **no directory
+  users** — the operator account (`jarek`, `mail` = `jarek@lab.internal`) is created manually by admin in
+  the FreeIPA Web UI per [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2 (no
+  password at creation; admin Reset Password with a throwaway one-time password, so the first login forces
+  a new one; TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab or `ipa otptoken-add` with no
+  `--key` — FreeIPA shows the seed URI/QR once for the uTrust Key Manager). Neither the password nor the
+  seed is ever stored: no Key Vault secret, no argv, no repo, no Ansible variable. The role's only Key
+  Vault read is the admin password (kinit).
 - `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
   enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
   deploys the `50-ipaclient-otp.conf` sshd drop-in (`KbdInteractiveAuthentication yes`, overriding the

@@ -85,9 +85,13 @@ allow-the-operator; `svc-` workload users are `/sbin/nologin` and cannot log in 
 triggers: a second human user, the ADR 44 guest amendment (guests must never obtain OS login), or a need
 for deny-by-default / central `sudo`. LDAPS for Authentik (former M5) moved to stage 3 / #165.
 
-The operator's account is a **local FreeIPA user** (`jarek`, `mail` = `jarek@lab.internal`): password set
-by admin from Key Vault, plus a **TOTP token** whose base32 seed is generated once into Key Vault and
-programmed into the operator's **uTrust FIDO2 NFC+** token with the uTrust Key Manager (OTP management
+The operator's account is a **local FreeIPA user** (`jarek`, `mail` = `jarek@lab.internal`), created
+**manually by admin in the FreeIPA Web UI** — initial setup completes with `admin` alone and no Ansible
+code references any user account (the `freeipa_operator` role only applies `allow_all` + the 389 LAN
+rule). Admin sets a **one-time initial password** via the UI Reset Password (stored nowhere); the first
+login forces a newly generated password. The **TOTP token** is then enrolled on the operator's **uTrust
+FIDO2 NFC+** token via the UI OTP Tokens tab (CLI `ipa otptoken-add`, no `--key`) — FreeIPA generates the
+seed once and shows it once as a URI/QR; it is never stored in Key Vault or anywhere else (OTP management
 needs the NFC+ SKU — [research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)). `kinit jarek`
 is password + TOTP code and returns a `jarek@LAB.INTERNAL` TGT; over SSH the OTP uses PAM
 keyboard-interactive (a 50-* sshd drop-in overrides the `security` role's `no`, first-match-wins).

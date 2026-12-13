@@ -2,11 +2,11 @@
 # FreeIPA server-side M3 steps — self-contained recipe, part of the freeipa
 # workload.
 #
-# Runs on the `ipa` guest (VMID 250 on pve2): the allow_all HBAC posture, the
-# local operator user `jarek` (mail jarek@lab.internal, created WITHOUT a
-# password), and the LAN-scoped 389/tcp firewall rule client enrolment needs.
-# All idempotent. The operator password and the TOTP token `jarek-totp` are
-# both set once by hand in runbook 49 §5 — neither is ever stored anywhere.
+# Runs on the `ipa` guest (VMID 250 on pve2): the allow_all HBAC posture and
+# the LAN-scoped 389/tcp firewall rule client enrolment needs. All idempotent.
+# The role creates NO directory users — the operator account is created manually
+# by admin in the FreeIPA Web UI, see runbook 51 (this playbook runs first, then
+# the manual steps there).
 #
 # The only Key Vault value used at run time is the admin password (kinit).
 #
@@ -14,9 +14,9 @@
 #   ansible-playbook ansible/workloads/freeipa/freeipa-operator-playbook.yml --diff
 #
 # See:
-#   ansible/workloads/freeipa/README.md             ansible-side facts
-#   docs/runbooks/49-freeipa-pilot-client.md        operational steps
-#   docs/decisions/43-freeipa-domain-realm.md       decision (amended 2026-11-30)
+#   ansible/workloads/freeipa/README.md               ansible-side facts
+#   docs/runbooks/51-freeipa-operator-account.md      operational steps
+#   docs/decisions/43-freeipa-domain-realm.md         decision (amended 2026-11-30)
 - name: Configure the FreeIPA server-side M3 state on the ipa guest
   hosts: ipa
   become: true

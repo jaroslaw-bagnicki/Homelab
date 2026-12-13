@@ -1,9 +1,11 @@
 ---
-# Server-side M3 steps on the ipa guest (ADR 43 amendment 2026-11-30). Each step
-# is guarded so a re-run is a no-op; the admin ticket is acquired once from the
-# AKV password over stdin. The operator is a LOCAL directory user: password set
-# by admin (stdin, no_log) plus a TOTP token whose base32 seed is programmed
-# into the uTrust FIDO2 NFC+ token (runbook 49 §2).
+# Server-side M3 infrastructure steps on the ipa guest (ADR 43 amendment
+# 2026-11-30). Each step is guarded so a re-run is a no-op; the admin ticket
+# is acquired once from the AKV password over stdin.
+#
+# This role deliberately creates NO directory users: the operator account is
+# created manually by admin in the FreeIPA Web UI (runbook 51). No user name,
+# password, or token value appears anywhere in this role.
 
 - name: Load the Key Vault secrets
   ansible.builtin.include_tasks: secrets.yml
@@ -41,35 +43,8 @@
       - "--desc={{ freeipa_hbac_allow_all_desc }}"
   changed_when: true
 
-# ── The local operator user ──────────────────────────────────────────────────
-# Created WITHOUT a password — the role never handles it. The operator sets
-# it once by hand (`ipa passwd jarek`, runbook 49 §5) and stores it nowhere
-# (their own password manager if anywhere). An admin-set password is a reset,
-# so the first kinit forces a change; §8 completes it with the same value
-# (history size 0 permits reuse).
-
-- name: Check whether the operator user exists
-  ansible.builtin.command:
-    argv: [ipa, user-show, "{{ freeipa_operator_user }}"]
-  register: freeipa_operator_user_check
-  changed_when: false
-  failed_when: false
-
-- name: Create the operator user without a password
-  when: freeipa_operator_user_check.rc != 0
-  ansible.builtin.command:
-    argv:
-      - ipa
-      - user-add
-      - "{{ freeipa_operator_user }}"
-      - "--first={{ freeipa_operator_first }}"
-      - "--last={{ freeipa_operator_last }}"
-      - "--shell=/bin/bash"
-      - "--email={{ freeipa_operator_mail }}"
-  changed_when: true
-
 # ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
-# Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
+# Recorded in runbook 51 §1: enrolment and SSSD use 389 with SASL GSSAPI (no
 # credentials in cleartext); 636 LDAPS stays open from M1 for LDAPS consumers.
 
 - name: Allow LDAP/389 from the LAN
@@ -82,22 +57,6 @@
     state: enabled
 
 # ── Verification ─────────────────────────────────────────────────────────────
-
-- name: Show the operator user after the run
-  ansible.builtin.command:
-    argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
-  register: freeipa_operator_final
-  changed_when: false
-
-- name: Assert the operator user has a password and the mail attribute
-  ansible.builtin.assert:
-    that:
-      - freeipa_operator_mail in freeipa_operator_final.stdout
-    fail_msg: >-
-      M3 operator state is incomplete: the user must exist with the mail
-      attribute. (The password is set by hand and the TOTP token registered by
-      hand in runbook 49 §5 — verify both there: `Password: True` and
-      `ipa otptoken-show {{ freeipa_operator_totp_token }}`.)
 
 - name: Re-check the allow_all HBAC rule after the run
   ansible.builtin.command:

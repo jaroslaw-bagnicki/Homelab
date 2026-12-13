@@ -8,8 +8,8 @@
 >
 > **Companion runbook — run it first:** the operator account (`jarek@lab.internal`, password + uTrust
 > TOTP) is **[runbook 51](51-freeipa-operator-account.md)**, a separate permanent deliverable. Its
-> server-side role opens **389/tcp LAN-scoped** and creates `jarek` — both this runbook's enrolment (§6)
-> and its proof (§8) need. Execution order: **51, then 49.**
+> server-side role opens **389/tcp LAN-scoped**, which this runbook's enrolment (§6) needs, and the
+> operator account created manually there is what the §8 proof logs in as. Execution order: **51, then 49.**
 >
 > ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond stage 3** — the `allow_all`
 > posture is created and recorded in runbook 51 §6. M2 (backup + rehearsed restore,
