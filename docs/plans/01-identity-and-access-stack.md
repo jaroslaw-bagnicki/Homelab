@@ -88,7 +88,7 @@ for deny-by-default / central `sudo`. LDAPS for Authentik (former M5) moved to s
 
 The operator's account is a **local FreeIPA user** (`jarek`, `mail` = `jarek@bagnicki.net`), created
 **manually by admin in the FreeIPA Web UI** — initial setup completes with `admin` alone and no Ansible
-code references any user account (the `freeipa_server_m3` role only applies `allow_all` + the 389 LAN
+code references any user account (the `freeipa_server` role only applies `allow_all` + the 389 LAN
 rule). Admin sets a **one-time initial password** via the UI Reset Password (stored nowhere); the first
 login forces a newly generated password. The **TOTP token** is then enrolled on the operator's **uTrust
 FIDO2 NFC+** token via the UI OTP Tokens tab (CLI `ipa otptoken-add`, no `--key`) — FreeIPA generates the

@@ -293,7 +293,7 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
 - **Operator authentication (rewritten 2026-11-30; supersedes the cloud-IdP leg).** The operator's
   account (`jarek`) is a **local FreeIPA user** created **manually by admin in the FreeIPA Web UI**
   (runbook 51 §2) — initial setup completes with `admin` alone and **no Ansible code references any
-  user account**; the `freeipa_server_m3` role only applies the `allow_all` posture and the 389 LAN
+  user account**; the `freeipa_server` role only applies the `allow_all` posture and the 389 LAN
   rule. `mail` = `jarek@bagnicki.net`. Admin then sets a **one-time initial password** via the UI
   Reset Password (CLI equivalent `ipa passwd jarek`, a throwaway typed at the prompt, stored nowhere —
   not in Key Vault, not in the repo); the first login forces the operator to **generate a new

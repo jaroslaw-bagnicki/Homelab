@@ -140,6 +140,7 @@
         and '0 HBAC rules matched' not in freeipa_hbac.stdout
 
     - name: Assert no allow_all HBAC rule was installed
+      when: not freeipa_installed.stat.exists
       ansible.builtin.assert:
         that:
           - "'allow_all' not in freeipa_hbac.stdout"
@@ -161,3 +162,75 @@
         - httpd
         - pki-tomcatd@pki-tomcat
       changed_when: false
+
+# ── M3 server-side state (ADR 43 amendment 2026-11-30) ─────────────────────
+# The documented allow_all HBAC posture and LAN-scoped 389/tcp for client
+# enrolment and SSSD. This role creates NO directory users — human accounts are
+# managed manually in the IdP UI (runbook 51). The admin password was already
+# fetched above; re-acquire the ticket idempotently for this section.
+
+- name: Acquire an admin Kerberos ticket for the M3 section
+  ansible.builtin.command:
+    argv: [kinit, admin]
+    stdin: "{{ freeipa_admin_password }}\n"
+  changed_when: false
+  no_log: true
+
+# ── HBAC posture ─────────────────────────────────────────────────────────────
+# The installer ran with --no-hbac-allow, so no rule exists yet. M3 adds the
+# documented allow_all posture; HBAC proper is deferred beyond stage 3.
+
+- name: Check for the allow_all HBAC rule
+  ansible.builtin.command:
+    cmd: ipa hbacrule-find allow_all
+  register: freeipa_hbac_allow_all
+  changed_when: false
+  failed_when: >-
+    freeipa_hbac_allow_all.rc != 0
+    and '0 HBAC rules matched' not in freeipa_hbac_allow_all.stdout
+
+- name: Add the allow_all HBAC rule
+  when: "'0 HBAC rules matched' in freeipa_hbac_allow_all.stdout or freeipa_hbac_allow_all.rc != 0"
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - hbacrule-add
+      - allow_all
+      - --usercat=all
+      - --hostcat=all
+      - --servicecat=all
+      - "--desc={{ freeipa_hbac_allow_all_desc }}"
+  changed_when: true
+
+# ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
+# Recorded in runbook 51 §1: enrolment and SSSD use 389 with SASL GSSAPI (no
+# credentials in cleartext); 636 LDAPS stays open from M1 for LDAPS consumers.
+
+- name: Allow LDAP/389 from the LAN
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ freeipa_lan_cidr }}"
+      port port="{{ freeipa_client_ldap_port }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: enabled
+
+# ── Verification ─────────────────────────────────────────────────────────────
+
+- name: Re-check the allow_all HBAC rule after the run
+  ansible.builtin.command:
+    cmd: ipa hbacrule-find allow_all
+  register: freeipa_hbac_final
+  changed_when: false
+  failed_when: >-
+    freeipa_hbac_final.rc != 0
+    and '0 HBAC rules matched' not in freeipa_hbac_final.stdout
+
+- name: Assert the allow_all HBAC rule exists with all categories
+  ansible.builtin.assert:
+    that:
+      - "'allow_all' in freeipa_hbac_final.stdout"
+      - "'User category: all' in freeipa_hbac_final.stdout"
+      - "'Host category: all' in freeipa_hbac_final.stdout"
+      - "'Service category: all' in freeipa_hbac_final.stdout"
+    fail_msg: "The allow_all HBAC rule is missing or not all-categories after the run."
