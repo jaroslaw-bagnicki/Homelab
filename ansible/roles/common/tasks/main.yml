@@ -83,3 +83,89 @@
     exclusive: true
     key: "{{ lookup('file', role_path ~ '/files/ssh/fleetadm.pub') }}"
     key_options: "{{ common_ssh_fleet_key_options }}"
+
+# OS patching (ADR 55) — one owner for unattended-upgrades fleet-wide: the package, the
+# periodic apt config (replaces the zero-byte 20auto-upgrades), the role-owned policy file
+# and the timer. Retires lab's hand-built config (runbook 01 §6.3) and the edge_host UU
+# tasks, so a rebuilt host converges with no manual patching step.
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Enable periodic apt maintenance
+  ansible.builtin.copy:
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Download-Upgradeable-Packages "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Deploy the role-owned unattended-upgrades policy
+  ansible.builtin.template:
+    src: 50unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/50unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Enable the unattended-upgrades timer
+  ansible.builtin.service:
+    name: unattended-upgrades.timer
+    state: started
+    enabled: true
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+# Pending-patch posture (ADR 55): a daily one-shot reporting pending/security counts,
+# reboot-required, kernel drift and apt index age as one JSON line to journald
+# (SyslogIdentifier=patch-posture), shipped to VictoriaLogs by Fluent Bit (ADR 36).
+- name: Install the patch posture reporter
+  ansible.builtin.copy:
+    src: patch-posture.sh
+    dest: /usr/local/bin/patch-posture
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  notify: Restart patch posture timer
+
+- name: Deploy the patch posture systemd units
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: patch-posture.service.j2, dest: patch-posture.service }
+    - { src: patch-posture.timer.j2, dest: patch-posture.timer }
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  notify: Restart patch posture timer
+
+- name: Enable the patch posture timer
+  ansible.builtin.service:
+    name: patch-posture.timer
+    state: started
+    enabled: true
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'

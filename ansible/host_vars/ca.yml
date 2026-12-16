@@ -1,6 +1,9 @@
 ---
 common_enable_avahi: true
 
+# OS patching class (ADR 55) — standard origins, automatic reboot at 04:00.
+common_patch_class: standard
+
 security_ufw_deny_inbound_tcp_80: true
 security_ufw_allow_ssh_from: "192.168.2.0/24"
 security_ufw_allow_tcp_from: "192.168.2.0/24"

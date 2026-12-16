@@ -13,6 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
+| 55 | 2026-12-13 | [OS Patching Policy — Unattended-Upgrades Fleet-Wide, Reboots Enabled, Posture Visible](55-os-patching-policy.md) | Accepted |
 | 54 | 2026-11-08 | [VM Provisioning — Cloud Image + Cloud-Init, Never a Hand-Clicked Installer](54-vm-provisioning-cloud-image.md) | Accepted |
 | 53 | 2026-11-21 | [Adopt Mistral Vibe as the Homelab's AI Agent](53-adopt-mistral-vibe.md) | Accepted |
 | 52 | 2026-11-15 | [DevContainer Dependency Cadence — Weekly Dependabot for Features, Quarterly Review of Base and Pins](52-devcontainer-dependency-cadence.md) | Proposed |

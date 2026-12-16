@@ -1,0 +1,27 @@
+// Managed by Ansible — common role, OS patching policy (ADR 55). Do not edit by hand.
+// Class preset: {{ common_patch_class }} (host_vars override the effective vars).
+Unattended-Upgrade::Allowed-Origins {
+{% for origin in common_patch_allowed_origins %}
+	"{{ origin }}";
+{% endfor %}
+};
+
+Unattended-Upgrade::Package-Blacklist {
+{% for package in common_patch_package_blacklist %}
+	"{{ package }}";
+{% endfor %}
+};
+
+Unattended-Upgrade::Automatic-Reboot "{{ 'true' if common_patch_auto_reboot | bool else 'false' }}";
+Unattended-Upgrade::Automatic-Reboot-With-Users "{{ 'true' if common_patch_reboot_with_users | bool else 'false' }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ common_patch_reboot_time }}";
+
+// Housekeeping, and every run logged to syslog so a UU line reaches journald → Fluent Bit →
+// VictoriaLogs (ADR 36) within 24 h.
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+Unattended-Upgrade::MinimalSteps "true";
+Unattended-Upgrade::InstallOnShutdown "false";
+Unattended-Upgrade::SyslogEnable "true";
+Unattended-Upgrade::SyslogFacility "daemon";
