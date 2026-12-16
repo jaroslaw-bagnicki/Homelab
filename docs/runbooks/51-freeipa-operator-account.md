@@ -13,19 +13,20 @@
 > registration, no external domain, no external reachability dependency. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 > stays as analysis for the separate, optional stage-3 Authentik B2B source.
 >
-> **Where each step runs.** The Ansible step (§1) runs with the `automation` certificate from a LAN
-> workstation on `192.168.2.0/24`; §2/§3/§5 are manual in the Web UI at `https://ipa.internal` (admin
-> password from AKV), §5 also on a Windows workstation with an NFC reader and the uTrust Key Manager,
-> §4/§6 on the IPA guest. M2 (backup + rehearsed restore, [runbook 48](48-freeipa-backup-restore.md)) is a
+> **No SSH anywhere in this run.** §1 is one Ansible playbook (it reaches the guest itself); every other
+> step is a browser at **`https://ipa.internal`** — the account, its password, the token and the gate are
+> all managed and proven through the Web UI. §5 additionally uses a Windows workstation with an NFC reader
+> and the uTrust Key Manager. Nothing here shells into the guest, so the run needs only an admin browser
+> and the physical token. M2 (backup + rehearsed restore, [runbook 48](48-freeipa-backup-restore.md)) is a
 > **hard gate and is done** (2026-11-28).
 
 ## Why
 
 This run creates the human operator's identity and proves the login. It proves the operator can
-authenticate to the domain **with a second factor, entirely inside the lab** —
-`kinit jarek` asks for the password and then the TOTP code and returns a `jarek@LAB.INTERNAL` TGT (§6).
-No external IdP is involved, so a login depends only on the IPA guest being up; break-glass (fleet key
-+ local admins) is unchanged. The account is permanent — it is not torn down with the pilot.
+authenticate to the domain **with a second factor, entirely inside the lab** — the Web UI login at
+`https://ipa.internal` rejects the password alone and accepts password *plus* the token's current 6-digit
+code (§6). No external IdP is involved, so a login depends only on the IPA guest being up; break-glass
+(fleet key + local admins) is unchanged. The account is permanent — it is not torn down with the pilot.
 
 ## What changes
 
@@ -40,21 +41,23 @@ No external IdP is involved, so a login depends only on the IPA guest being up; 
 - **The operator account — created manually by admin in the FreeIPA Web UI** (§2), given a one-time
   initial password via the UI Reset Password (§3), a forced new password at first login (§4), and the
   TOTP token `jarek-totp` enrolled on the uTrust NFC+ token (§5).
-- **Key Vault** — no new secret. The role's only Key Vault read is the M1 admin password (kinit). The
-  operator password and the TOTP seed are never stored there or anywhere else.
+- **Key Vault** — no new secret. The role's only Key Vault read is the M1 admin password, used for its
+  own admin ticket. The operator password and the TOTP seed are never stored there or anywhere else.
 
 ## Prerequisites
 
 - [x] M1 + M2 complete — server on VM 250, restore drill passed ([runbooks 41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)).
-- [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible collections (`requirements.yml`).
-- [x] `automation` certificate in `ssh-agent`; `ansible-lint` available; `ipa` guest reachable from the controller.
-- [ ] A LAN workstation with a browser — admin access to the FreeIPA Web UI at **`https://ipa.internal`**
-      (admin password from AKV) for §2/§3/§5.
+- [x] The ephemeral M1 install-verification user is pruned — runbook 41 §9's `ipa user-del m1test`, so the
+      directory is `admin` only before §2 (done 2026-12-16).
+- [x] Controller has `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` and the Ansible
+      collections (`requirements.yml`); `automation` certificate in `ssh-agent`; `ansible-lint` available
+      (only §1's playbook uses them — no other step needs a shell).
+- [ ] A LAN workstation with a browser — **`https://ipa.internal`** reachable, admin password from AKV.
 - [ ] The operator present — they choose their real password at the first login (§4) and keep it in
       their own password manager; the one-time password of §3 is a throwaway typed by admin.
 - [ ] A **uTrust FIDO2 NFC+** token plus a Windows workstation with an NFC reader and the uTrust Key
-      Manager — used once in §5 to scan the registration URI; OTP management needs the **NFC+** SKU, the
-      plain 905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
+      Manager — used once in §5; OTP management needs the **NFC+** SKU, the plain 905601 is rejected
+      ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
 
 ---
 
@@ -66,106 +69,96 @@ ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 All role steps are guarded/idempotent, secrets from AKV with `no_log`. The role creates **no directory
-users** — at this point `ipa user-find` must still show `admin` only. Verify on the guest:
+users** and finishes by asserting the `allow_all` rule exists with **User / Host / Service category: all**
+— a green run *is* the §1 evidence, so nothing is checked by hand on the guest.
 
-```sh
-ssh fleetadm@192.168.2.250 'sudo -i'
-kinit admin            # admin password from AKV, over stdin
-ipa user-find | grep 'User login'                      # admin only — the operator does not exist yet
-ipa hbacrule-find                                      # allow_all with User/Host/Service category: all
-firewall-cmd --list-all | grep 389                     # 389/tcp from 192.168.2.0/24
-```
+Confirm the posture in the browser: **Policy → HBAC Rules** shows exactly one rule, `allow_all`,
+**Enabled**, carrying the deferral description; **Identity → Users** must still show `admin` only.
 
 **Firewall choice, recorded:** enrolment and steady-state SSSD use **LDAP 389** (SASL GSSAPI — no
 credentials in cleartext; ADR 34 governs plaintext *HTTP*, and 389 carries no plaintext auth), opened
 **LAN-scoped**. **636 LDAPS stays open** from M1 for LDAPS consumers (Authentik in #165). Port 80 stays
-closed.
+closed. The port is exercised for real at client enrolment (M4) — that is its proof, not a manual check.
 
 ## 2. Create the operator in the FreeIPA Web UI (admin — manual)
 
-On a LAN workstation, open **`https://ipa.internal`** and log in as **`admin`** (password from AKV):
+Log in to **`https://ipa.internal`** as **`admin`** (password from AKV), then **Identity → Users → Add**:
 
-1. **Identity → Users → Add**
-   - User login: `jarek`
-   - First name / Last name: the operator's
-   - E-mail address: `jarek@bagnicki.net`
-   - Login shell: `/bin/bash`
-   - **Leave the password empty** — the account stays disabled until a password is set.
-2. Save. Verify: **Identity → Users** lists `jarek`; `ipa user-show jarek` on the guest shows
-   `Password: False`.
+1. **User login**: `jarek`
+2. **First name** / **Last name**: the operator's (`Jarosław` / `Bagnicki`)
+3. **Email address**: overwrite the auto-filled value with **`jarek@bagnicki.net`** — the Add dialog
+   defaults to `jarek@lab.internal`, which is not a real mail domain and is not what ADR 43 records.
+4. **Login shell**: `/bin/bash`
+5. **Leave both password fields empty** — the account is created without a password.
+6. **Add and Edit**, confirm the field values the dialog did not carry over (email, shell), then **Save**.
 
-CLI equivalent (same result, still manual — never in Ansible):
-
-```sh
-ssh fleetadm@192.168.2.250 'sudo -i'
-kinit admin
-ipa user-add jarek --first=<first> --last=<last> --shell=/bin/bash --email=jarek@bagnicki.net
-```
+Verify: **Identity → Users** lists `jarek` as **Enabled** with mail `jarek@bagnicki.net`; the **Settings**
+tab shows **Password** unset and **`jarek@LAB.INTERNAL`** as the principal alias.
 
 ## 3. One-time initial password (admin Reset Password — stored nowhere)
 
-In the Web UI, on the `jarek` user page: **Actions → Reset Password**, and admin types a **throwaway
-one-time password**. An admin reset is marked *expired*, so the **first login forces a change** — §4 is
-the operator generating and entering their real password there. The one-time password is used exactly
-once and then ceases to exist; it is stored nowhere (not in Key Vault, not in argv, not in this repo).
+On the `jarek` user page: **Actions → Reset Password**, and admin types a **throwaway one-time password**
+into **New Password** and **Verify Password**, then **Reset Password**. The dialog has no field for the
+operator's real password — that value is never known to admin.
 
-CLI equivalent: `ipa passwd jarek` (type the throwaway twice if a confirmation prompt appears).
+An admin reset is marked *expired*, so the **first login forces a change** — §4 is the operator generating
+and entering their real password. The one-time password is used exactly once and then ceases to exist; it
+is stored nowhere (not in Key Vault, not in argv, not in this repo).
 
-## 4. First login, step 1 — forced new password
+## 4. First login — forced new password (Web UI)
 
-On the IPA guest (the guest is a Kerberos client of its own realm, so the whole flow runs there):
+In the browser, **Log out** so no admin session lingers, then log in at **`https://ipa.internal`** as
+**`jarek`** with the **one-time password** from §3.
 
-```sh
-ssh fleetadm@192.168.2.250
-kinit jarek
-# password prompt -> the ONE-TIME password from §3
-# then "Password expired. You must change it now." — kpasswd asks for the NEW password:
-# generate it now (e.g. openssl rand -base64 24 on your workstation), enter it twice,
-# keep it in your own password manager — never in Key Vault or the repo
-```
+The realm forces a change: the UI rejects the login and asks for a **new password**. The operator
+generates it in their own password manager (e.g. `openssl rand -base64 24` on their workstation), enters
+it twice, and keeps it — never in Key Vault or this repo. The UI then completes the login.
 
-That completes step 1 — the forced change replaces the one-time password (realm history size is 0, so
-the throwaway value is never reusable). Note `kinit` itself cannot prompt for a token; step 2 (§5) is
-the immediate next action.
+That completes step 1 — the forced change replaces the one-time password (realm history size is `0`, so
+the throwaway value is never reusable). A password login cannot prompt for a token, so §5 follows
+immediately; until the token exists the account is single-factor.
 
-## 5. First login, step 2 — enrol the TOTP token on the uTrust token
+## 5. Enrol the TOTP token on the uTrust token
 
-In the Web UI, on the `jarek` user page: **OTP Tokens → Add**, token ID `jarek-totp`, type TOTP. FreeIPA
-prints the token's **URI/QR (`otpauth://totp/...`) — copy it NOW, it is shown only once**.
+Still as **admin**, on the `jarek` user page: **Actions → Add OTP token**. (The global
+**Authentication → OTP Tokens → Add** page is equivalent, but it leaves **Owner** empty — the user-page
+action pre-fills `jarek`.) In the dialog:
+
+- **Type**: **Time-based (TOTP)** — pre-selected
+- **Unique ID**: `jarek-totp`
+- **Owner**: `jarek` — pre-filled
+- **Key**: **leave empty** — FreeIPA generates the seed; never paste one here
+- **Algorithm** `sha1`, **Digits** `6`, **Clock interval** `30` — the defaults, and exactly what the
+  uTrust Key Manager OATH-TOTP slot supports
+- **Add**. FreeIPA then shows the **`otpauth://totp/...` URI and its QR code — copy or scan it now, it is
+  shown only once.**
 
 On the Windows workstation with the NFC reader, scan/paste that URI into the **uTrust Key Manager**
-OATH-TOTP slot (SHA1, 6 digits, 30 s) of the **uTrust FIDO2 NFC+** token (NFC+ SKU required — the plain
-905601 is rejected, research 54).
+OATH-TOTP slot of the **uTrust FIDO2 NFC+** token (NFC+ SKU required — the plain 905601 is rejected,
+research 54). Confirm `jarek-totp` then appears under **Authentication → OTP Tokens** — owner `jarek`,
+**Enabled** — and the seed itself is never displayed again.
 
-CLI equivalent (admin ticket on the guest): `ipa otptoken-add jarek-totp --type=totp --owner=jarek` —
-no `--key`: FreeIPA generates the seed and shows it once as a URI/QR. The seed is never stored in Key
-Vault, argv, Ansible output, or this repo — it exists only in LDAP and the token. Lost token =
-`ipa otptoken-del jarek-totp` + re-run this step.
+The seed is never stored in Key Vault, argv, Ansible output, or this repo — it exists only in LDAP and on
+the token. A lost token is deleted on the OTP Tokens page and re-enrolled with this step.
 
-## 6. The M3 gate — `kinit jarek` with password + TOTP
+## 6. The M3 gate — Web UI login with password + TOTP
 
-```sh
-ssh fleetadm@192.168.2.250
-kinit jarek
-# password prompt -> your NEW password (§4); OTP prompt -> the current 6-digit code from the uTrust token
-klist    # Default principal: jarek@LAB.INTERNAL
-```
+Log out, then log in to **`https://ipa.internal`** as **`jarek`**:
 
-Expected: the TOTP prompt appears after the password, the token's code is accepted, and `kinit`
-returns a `jarek@LAB.INTERNAL` TGT. **That is the M3 gate.** Verify the token object:
+1. The password alone is **rejected** — the account now requires a second factor.
+2. The login form asks for the **OTP** — enter the current **6-digit code** from the uTrust token.
+3. The UI accepts it and the session starts as `jarek`.
 
-```sh
-ssh fleetadm@192.168.2.250 'sudo -i'
-kinit admin
-ipa otptoken-show jarek-totp    # type totp, owner jarek (the seed itself is shown only at add)
-```
+**That is the M3 gate**: a password + TOTP login to the domain with nothing handed to an external party.
+Sanity-check the token object as admin under **Authentication → OTP Tokens** — `jarek-totp`, owner
+`jarek`, type TOTP, enabled.
 
 A client-side cross-check (`kinit jarek` through SSSD on an enrolled host, SSH with OTP over
-keyboard-interactive) is first exercised at M4 fleet enrolment — this run's gate stands on the guest alone.
+keyboard-interactive) is first exercised at M4 fleet enrolment — this run's gate stands on the Web UI alone.
 
 ## 7. Record the `allow_all` HBAC posture
 
-- `ipa hbacrule-find` shows exactly one rule, `allow_all`, with the deferral description — installed
+- **Policy → HBAC Rules** shows exactly one rule, `allow_all`, with the deferral description — installed
   with `--no-hbac-allow` at M1 and added deliberately by the role in §1.
 - Safe while `jarek` is the only human directory user; `svc-` workload users are `/sbin/nologin`.
 - **Revisit triggers** (recorded in the ADR 43 amendment): a second human user, the ADR 44 guest
@@ -176,12 +169,13 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 
 ## Verification checklist
 
-- [ ] `freeipa-server-playbook.yml` green (`freeipa_server` + `freeipa_server`): `allow_all` (all categories) + 389/tcp LAN-scoped rich rule; the role created **no user** (`ipa user-find` shows `admin` only after §1)
-- [ ] §2 done: `jarek` created in the FreeIPA Web UI by admin (login `jarek`, mail `jarek@bagnicki.net`, shell `/bin/bash`, no password at creation)
-- [ ] §3 done: one-time initial password set via UI Reset Password (throwaway, stored nowhere)
-- [ ] §4 done: first login forced a password change; the operator generated and entered their new password
-- [ ] §5 done: TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab (CLI fallback, no `--key`); URI/QR scanned into the uTrust FIDO2 NFC+ token via the Key Manager (NFC+ SKU, research 54); `ipa otptoken-show jarek-totp` confirms; **no seed stored anywhere**
-- [ ] §6 M3 gate: `kinit jarek` = new password + TOTP code → `jarek@LAB.INTERNAL` TGT on the IPA guest
+- [x] M1 test user pruned before §1 — **Identity → Users** showed `admin` only (2026-12-16)
+- [x] §1 done: `freeipa-server-playbook.yml` green — `allow_all` (User/Host/Service category: all) + 389/tcp LAN-scoped rich rule, asserted by the role; the role created **no user** (2026-12-16, `changed=2`)
+- [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
+- [ ] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere)
+- [ ] §4 done: first Web UI login as `jarek` forced the password change; the operator generated and entered their real password
+- [ ] §5 done: `jarek-totp` enrolled via **Actions → Add OTP token** on the user page (**Key** empty, sha1/6/30, Owner pre-filled); the one-time `otpauth://` URI/QR scanned into the uTrust FIDO2 NFC+ via the Key Manager (NFC+ SKU, research 54); token listed **Enabled** under **Authentication → OTP Tokens**; **no seed stored anywhere**
+- [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
 - [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
 
@@ -189,5 +183,5 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 
 - [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 34](../decisions/34-lan-tls-only.md)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; stage-3 B2B analysis)
-- [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 forced-change pattern and the test-user lifecycle) · [runbook 48](48-freeipa-backup-restore.md) (M2)
+- [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 the ephemeral test user pruned here) · [runbook 48](48-freeipa-backup-restore.md) (M2)
 - [FreeIPA Web UI](https://ipa.internal) · [FreeIPA OTP tokens](https://freeipa.readthedocs.io/en/latest/plugins/otp.html)
