@@ -56,8 +56,9 @@ code (§6). No external IdP is involved, so a login depends only on the IPA gues
 - [ ] The operator present — they choose their real password at the first login (§4) and keep it in
       their own password manager; the one-time password of §3 is a throwaway typed by admin.
 - [ ] A **uTrust FIDO2 NFC+** token plus a Windows workstation with an NFC reader and the uTrust Key
-      Manager — used once in §5; OTP management needs the **NFC+** SKU, the plain 905601 is rejected
-      ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
+      Manager — used once in §5; the Key Manager programs the **OATH-TOTP slot with a hex secret**, so §5
+      supplies the key rather than converting FreeIPA's Base32. OTP management needs the **NFC+** SKU, the
+      plain 905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
 
 ---
 
@@ -122,26 +123,42 @@ immediately; until the token exists the account is single-factor.
 
 ## 5. Enrol the TOTP token on the uTrust token
 
-Still as **admin**, on the `jarek` user page: **Actions → Add OTP token**. (The global
-**Authentication → OTP Tokens → Add** page is equivalent, but it leaves **Owner** empty — the user-page
-action pre-fills `jarek`.) In the dialog:
+> **The uTrust Key Manager's OATH-TOTP slot takes a hex secret; FreeIPA displays Base32.** Do **not**
+> convert between them — a hand conversion silently mangles the seed (35 bytes of random data never
+> contains long `FF` runs, so a malformed hex string is recognisable by eye). Instead, **set the key
+> yourself** so both sides carry identical bytes.
 
-- **Type**: **Time-based (TOTP)** — pre-selected
-- **Unique ID**: `jarek-totp`
-- **Owner**: `jarek` — pre-filled
-- **Key**: **leave empty** — FreeIPA generates the seed; never paste one here
-- **Algorithm** `sha1`, **Digits** `6`, **Clock interval** `30` — the defaults, and exactly what the
-  uTrust Key Manager OATH-TOTP slot supports
-- **Add**. FreeIPA then shows the **`otpauth://totp/...` URI and its QR code — copy or scan it now, it is
-  shown only once.**
+**Step 1 — choose the shared secret** (operator's own workstation; never leaves it):
 
-On the Windows workstation with the NFC reader, scan/paste that URI into the **uTrust Key Manager**
-OATH-TOTP slot of the **uTrust FIDO2 NFC+** token (NFC+ SKU required — the plain 905601 is rejected,
-research 54). Confirm `jarek-totp` then appears under **Authentication → OTP Tokens** — owner `jarek`,
-**Enabled** — and the seed itself is never displayed again.
+```powershell
+openssl rand -hex 20      # 20 bytes = 40 hex chars, the OATH standard size
+```
 
-The seed is never stored in Key Vault, argv, Ansible output, or this repo — it exists only in LDAP and on
-the token. A lost token is deleted on the OTP Tokens page and re-enrolled with this step.
+**Step 2 — create the token as `admin`** (logged out of `jarek`). On the `jarek` user page:
+**Actions → Add OTP token**. The admin dialog is the only one with a **Key** field:
+
+| Field | Value |
+|---|---|
+| Type | **Time-based (TOTP)** |
+| Unique ID | `jarek-totp` |
+| Owner | `jarek` (pre-filled) |
+| **Key** | the **40 hex chars** from step 1 |
+| Algorithm | `sha1` |
+| Digits | `6` |
+| Clock interval (seconds) | `30` |
+
+**Step 3 — program the token** with the **same 40 hex** in the uTrust Key Manager
+(**Applications → OTP**, OATH-TOTP, SHA1 / 6 digits / 30 s) and **Finish** on *Key updated on token*.
+
+**Step 4 — verify the token alone** before involving FreeIPA: put the cursor in Notepad and press the
+token's button. A 6-digit code must appear and roll over every 30 s. Nothing appearing means the slot
+write failed — fix that before going further.
+
+**Step 5 — remove any earlier attempt.** Under **Authentication → OTP Tokens**, delete any auto-UUID
+token left from a self-service attempt so `jarek-totp` is the only token.
+
+The seed is never stored in Key Vault, argv, Ansible output, or this repo — it exists only on the token
+and as a hash in LDAP. A lost token is deleted under **OTP Tokens** and re-enrolled with this step.
 
 ## 6. The M3 gate — Web UI login with password + TOTP
 
@@ -177,8 +194,8 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 - [x] §1 done: `freeipa-server-playbook.yml` green — `allow_all` (User/Host/Service category: all) + 389/tcp LAN-scoped rich rule, asserted by the role; the role created **no user** (2026-12-16, `changed=2`)
 - [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
 - [x] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere) — password now `******`, expiry `2026-12-16 06:58:08Z`, so the forced change is armed (2026-12-16)
-- [ ] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; the operator generated and entered their real password
-- [ ] §5 done: `jarek-totp` enrolled via **Actions → Add OTP token** on the user page (**Key** empty, sha1/6/30, Owner pre-filled); the one-time `otpauth://` URI/QR scanned into the uTrust FIDO2 NFC+ via the Key Manager (NFC+ SKU, research 54); token listed **Enabled** under **Authentication → OTP Tokens**; **no seed stored anywhere**
+- [x] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; expiry moved to 2027-03-16 06:59:14Z (2026-12-16)
+- [ ] §5 done: shared secret chosen locally (`openssl rand -hex 20`); `jarek-totp` created **as admin** with that **Key** (sha1 / 6 / 30); the same 40 hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); a code verified in Notepad and rolling at 30 s; any self-service attempt deleted; **no seed stored anywhere**
 - [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
 - [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
