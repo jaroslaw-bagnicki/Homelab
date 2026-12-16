@@ -121,6 +121,13 @@ That completes step 1 — the forced change replaces the one-time password (real
 the throwaway value is never reusable). A password login cannot ask for a token, so §5 follows
 immediately; until the token exists the account is single-factor.
 
+> **Realm policy: Min lifetime 1 hour.** A *voluntary* change inside that window is refused with
+> `IPA Error 4203: DatabaseError — "Too soon to change password"` (the password policy tab shows
+> Max lifetime `90` days, Min lifetime `1` hour, History size `0`, Min length `8`). A *forced* change —
+> expired password, e.g. right after **Actions → Reset Password** — bypasses it, which is why §3→§4 works
+> back to back. To rotate a password sooner than the min lifetime, use the admin **Reset Password** path
+> and let the next login force the change.
+
 ## 5. Enrol the TOTP token on the uTrust token
 
 > **The two sides take different encodings of the same bytes.** FreeIPA's **Key** field is **Base32**
