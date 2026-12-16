@@ -188,6 +188,17 @@ Sanity-check the token object as admin under **Authentication → OTP Tokens** �
 A client-side cross-check (`kinit jarek` through SSSD on an enrolled host, SSH with OTP over
 keyboard-interactive) is first exercised at M4 fleet enrolment — this run's gate stands on the Web UI alone.
 
+### If the code is rejected — `Sync OTP Token` (drift only)
+
+The login page's **Sync OTP Token** button opens a form asking for **Username**, **Password**, **First OTP**,
+**Second OTP** and **Token ID**. It exists to correct **clock drift**, not a wrong seed: two consecutive
+codes let the server measure the token's offset instead of guessing a window. Use `jarek` / the password,
+the current code, the **next** code after it rolls (≤30 s), and `jarek-totp`.
+
+It cannot rescue a mis-programmed token — if the token produces no code at all in Notepad, or the seed on
+the two sides differs, delete `jarek-totp` under **OTP Tokens** and re-run §5 with a freshly generated
+20-byte secret.
+
 ## 7. Record the `allow_all` HBAC posture
 
 - **Policy → HBAC Rules** shows exactly one rule, `allow_all`, with the deferral description — installed
