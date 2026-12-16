@@ -228,6 +228,50 @@ the two sides differs, delete `jarek-totp` under **OTP Tokens** and re-run §5 w
   password + TOTP are both local to the domain; the withdrawn 2026-11-28 cloud-IdP leg had made them
   depend on Entra reachability. Break-glass (fleet key + local admins) is unchanged.
 
+## Execution status (paused 2026-12-16)
+
+§1–§4 are **done and verified** against the live realm. §5 created the token but its mode is unresolved, so
+**§6 has not passed yet**.
+
+| Step | State |
+|---|---|
+| `m1test` prune | ✅ directory is `admin` only |
+| §1 `allow_all` + 389/tcp | ✅ playbook green, `changed=2`, role assertion passed |
+| §2 `jarek` created | ✅ mail `jarek@bagnicki.net`, shell `/bin/bash`, no password at creation |
+| §3 one-time password | ✅ expiry `2026-12-16 06:58:08Z` (forced change armed) |
+| §4 forced change | ✅ expiry moved to `2027-03-16 06:59:14Z` |
+| §5 token enrolled | ⚠️ `jarek-totp` exists and is the only token (TOTP / sha1 / 6 / 30, no offset); stale auto-UUID token deleted |
+| §6 gate | ❌ **fails** — see the blocker below |
+
+### Open blocker: the token appears to be counter-based
+
+A login as `jarek` is rejected with *“The password or username you entered is incorrect”*, while the token
+does type 6 digits into Notepad (so the keyboard path and the slot write both work). Two observed facts:
+
+- **Each touch produces a new code.** A TOTP token must return the *same* six digits for the whole 30-second
+  window; a new code per touch is HOTP behaviour, which can never match a time-based token regardless of the
+  password.
+- **The Key Manager offers no mode selector.** On this unit, `Applications → OTP → OATH-OTP` shows only
+  **Secret Key (hex)** and **Finish** — no mode, digits or interval control, so the mode cannot be set from
+  that page as originally assumed.
+
+Because a HOTP code is rejected before the password is evaluated, **the password cannot yet be blamed or
+cleared**. Next step is to settle the mode from the vendor manual
+([`FIDO-uTrust-Key-Manager-Software-User-Manual.pdf`](../ca-signing-kit/v2-utrust-token/docs/FIDO-uTrust-Key-Manager-Software-User-Manual.pdf))
+and, if the applet is HOTP-only, decide between changing the token object's type in FreeIPA or using a
+different second factor.
+
+The seed FreeIPA holds decodes to hex `D8CA1541ADC1D7BAAF72505DE764A9F2EDA8AABC` (20 bytes) — use that exact
+value if the slot is reprogrammed; do **not** hand-convert Base32 to hex again.
+
+### Also outstanding
+
+- **Password rotation is deferred** (the value was captured in a screenshot during this run). A voluntary
+  change inside the realm's 1-hour min lifetime returns `IPA Error 4203`; **Actions → Reset Password** by
+  admin bypasses it because a forced change is exempt.
+- The user's authentication types read as **unset** in the UI even though the token is enrolled — worth
+  confirming `otp` is actually asserted once the gate passes.
+
 ## Verification checklist
 
 - [x] M1 test user pruned before §1 — **Identity → Users** showed `admin` only (2026-12-16)
@@ -235,8 +279,8 @@ the two sides differs, delete `jarek-totp` under **OTP Tokens** and re-run §5 w
 - [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
 - [x] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere) — password now `******`, expiry `2026-12-16 06:58:08Z`, so the forced change is armed (2026-12-16)
 - [x] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; expiry moved to 2027-03-16 06:59:14Z (2026-12-16)
-- [ ] §5 done: one random 20-byte secret encoded **two** ways (`openssl rand -hex 20` for the uTrust, Base32 for FreeIPA's Key field — the wrong encoding returns `IPA Error 903`); `jarek-totp` created **as admin** with the Base32 Key and **Clock interval 30**; the hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); a code verified in Notepad and rolling at 30 s; the stale auto-UUID token **deleted** so exactly one token remains (verified: TOTP / sha1 / 6 / 30 / no offset); **no seed stored anywhere** (2026-12-16)
-- [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone
+- [ ] §5 done: one random 20-byte secret encoded **two** ways (`openssl rand -hex 20` for the uTrust, Base32 for FreeIPA's Key field — the wrong encoding returns `IPA Error 903`); `jarek-totp` created **as admin** with the Base32 Key and **Clock interval 30**; the hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); **the token proven time-based** (two touches inside one 30 s window return the *same* code); the stale auto-UUID token **deleted** so exactly one token remains (verified: TOTP / sha1 / 6 / 30 / no offset); **no seed stored anywhere** — *(2026-12-16: token created, single, correct parameters, and it types codes — but it emits a new code per touch, so the time-based proof fails; see the blocker above)*
+- [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone — *(blocked: rejected as wrong credentials while the token may be counter-based)*
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
 - [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
 
