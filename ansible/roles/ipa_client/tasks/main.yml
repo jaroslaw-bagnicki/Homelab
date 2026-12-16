@@ -1,0 +1,154 @@
+---
+# FreeIPA client enrolment (ADR 43, issue #164 M3/M4). Enrolment is a one-shot
+# OTP join; every later run only verifies. The OTP is never written to disk and
+# the join command runs with no_log, matching the freeipa_server password rule.
+
+- name: Assert the guest FQDN is the expected one
+  ansible.builtin.assert:
+    that:
+      - ipa_client_expected_fqdn | length > 0
+      - ansible_fqdn == ipa_client_expected_fqdn
+    fail_msg: >-
+      FreeIPA needs `hostname -f` to be {{ ipa_client_expected_fqdn }}, but this guest
+      reports {{ ansible_fqdn }}. The OS hostname stays short; set common_fqdn in
+      host_vars so the /etc/hosts 127.0.1.1 line maps the FQDN (runbook 49 §3–§4).
+
+- name: Check whether the client is already enrolled
+  ansible.builtin.stat:
+    path: "{{ ipa_client_install_marker }}"
+  register: ipa_client_enrolled
+
+- name: Select the package list for the OS family
+  ansible.builtin.set_fact:
+    ipa_client_packages: >-
+      {{ ipa_client_el_packages if ansible_os_family == 'RedHat'
+         else ipa_client_debian_packages }}
+
+- name: Install the FreeIPA client packages
+  ansible.builtin.package:
+    name: "{{ ipa_client_packages }}"
+    state: present
+
+- name: Assert Azure controller credentials are set for the OTP lookup
+  when:
+    - not ipa_client_enrolled.stat.exists
+    - ipa_client_otp | length == 0
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.env', 'AZURE_CLIENT_ID', default='') | length > 0
+      - lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET', default='') | length > 0
+      - lookup('ansible.builtin.env', 'AZURE_TENANT_ID', default='') | length > 0
+    fail_msg: >-
+      AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TENANT_ID must be set on the
+      Ansible controller for the one-time-password Key Vault lookup.
+  delegate_to: localhost
+
+- name: Fetch the one-time password from Key Vault
+  when:
+    - not ipa_client_enrolled.stat.exists
+    - ipa_client_otp | length == 0
+  vars:
+    ipa_client_vault_url: "https://{{ ipa_client_keyvault_name }}.vault.azure.net"
+  ansible.builtin.set_fact:
+    ipa_client_otp: >-
+      {{ lookup('azure.azcollection.azure_keyvault_secret',
+      ipa_client_otp_secret, vault_url=ipa_client_vault_url,
+      client_id=lookup('ansible.builtin.env', 'AZURE_CLIENT_ID'),
+      secret=lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET'),
+      tenant=lookup('ansible.builtin.env', 'AZURE_TENANT_ID')) }}
+  delegate_to: localhost
+  no_log: true
+
+- name: Assert an OTP is available before enrolling
+  when: not ipa_client_enrolled.stat.exists
+  ansible.builtin.assert:
+    that:
+      - ipa_client_otp | length > 0
+    fail_msg: >-
+      No one-time password available. Run `ipa host-add {{ ipa_client_expected_fqdn }}
+      --random` on the server and store the OTP in AKV secret
+      '{{ ipa_client_otp_secret }}' (runbook 49 §6).
+
+- name: Enrol the client with the one-time password
+  when: not ipa_client_enrolled.stat.exists
+  ansible.builtin.command:
+    argv: >-
+      {{ ['ipa-client-install', '--unattended', '--password=' + ipa_client_otp,
+          '--server=' + ipa_client_server, '--domain=' + ipa_client_domain,
+          '--realm=' + ipa_client_realm, '--mkhomedir', '--no-ntp']
+         + (['--no-dns-sshfp'] if not ipa_client_publish_sshfp else []) }}
+  changed_when: true
+  no_log: true
+  notify: Restart sssd
+
+- name: Mark the enrolment complete
+  when: not ipa_client_enrolled.stat.exists
+  ansible.builtin.file:
+    path: "{{ ipa_client_install_marker }}"
+    state: touch
+    owner: root
+    group: root
+    mode: "0600"
+  changed_when: true
+
+- name: Enable and start sssd and oddjobd
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - sssd
+    - oddjobd
+  when: ansible_os_family == 'RedHat'
+
+- name: Enable and start sssd
+  ansible.builtin.service:
+    name: sssd
+    state: started
+    enabled: true
+  when: ansible_os_family != 'RedHat'
+
+- name: Allow SSH keyboard-interactive logins (OTP)
+  ansible.builtin.template:
+    src: 50-ipaclient-otp.conf.j2
+    dest: "{{ ipa_client_sshd_otp_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart sshd
+
+- name: Verify the enrolment marker exists
+  ansible.builtin.stat:
+    path: "{{ ipa_client_install_marker }}"
+  register: ipa_client_marker
+
+- name: Check the host keytab exists
+  ansible.builtin.stat:
+    path: "{{ ipa_client_keytab }}"
+  register: ipa_client_keytab_stat
+
+- name: Assert the client is enrolled
+  ansible.builtin.assert:
+    that:
+      - ipa_client_marker.stat.exists
+      - ipa_client_keytab_stat.stat.exists
+    fail_msg: >-
+      Enrolment incomplete: {{ ipa_client_install_marker }} or {{ ipa_client_keytab }}
+      is missing. If a previous join failed midway, run `ipa-client-install
+      --uninstall` first, then re-run this playbook.
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Assert sssd is running
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services['sssd.service'].state == 'running'
+    fail_msg: "sssd is not running after enrolment."
+
+- name: Resolve the IPA server from the client
+  ansible.builtin.command:
+    cmd: getent ahostsv4 {{ ipa_client_server }}
+  register: ipa_client_dns
+  changed_when: false
+  failed_when: ipa_client_dns.stdout | length == 0

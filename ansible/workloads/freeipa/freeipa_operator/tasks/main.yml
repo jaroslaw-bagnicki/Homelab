@@ -1,0 +1,163 @@
+---
+# Server-side M3 steps on the ipa guest (ADR 43 amendment 2026-11-30). Each step
+# is guarded so a re-run is a no-op; the admin ticket is acquired once from the
+# AKV password over stdin. The operator is a LOCAL directory user: password set
+# by admin (stdin, no_log) plus a TOTP token whose base32 seed is programmed
+# into the uTrust FIDO2 NFC+ token (runbook 49 §2).
+
+- name: Load the Key Vault secrets
+  ansible.builtin.include_tasks: secrets.yml
+
+- name: Acquire an admin Kerberos ticket
+  ansible.builtin.command:
+    argv: [kinit, admin]
+    stdin: "{{ freeipa_admin_password }}\n"
+  changed_when: false
+  no_log: true
+
+# ── HBAC posture ─────────────────────────────────────────────────────────────
+# The installer ran with --no-hbac-allow, so no rule exists yet. M3 adds the
+# documented allow_all posture; HBAC proper is deferred beyond stage 3.
+
+- name: Check for the allow_all HBAC rule
+  ansible.builtin.command:
+    cmd: ipa hbacrule-find allow_all
+  register: freeipa_hbac_allow_all
+  changed_when: false
+  failed_when: >-
+    freeipa_hbac_allow_all.rc != 0
+    and '0 HBAC rules matched' not in freeipa_hbac_allow_all.stdout
+
+- name: Add the allow_all HBAC rule
+  when: "'0 HBAC rules matched' in freeipa_hbac_allow_all.stdout or freeipa_hbac_allow_all.rc != 0"
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - hbacrule-add
+      - allow_all
+      - --usercat=all
+      - --hostcat=all
+      - --servicecat=all
+      - "--desc={{ freeipa_hbac_allow_all_desc }}"
+  changed_when: true
+
+# ── The local operator user ──────────────────────────────────────────────────
+# Created without a password at add time; the password is then set by admin
+# over stdin (never an argv entry). An admin-set password is a *reset*, so the
+# first kinit forces a change — runbook 49 §8 completes it with the same value
+# (realm history size 0 permits reuse, the runbook 41 §9 pattern).
+
+- name: Check whether the operator user exists
+  ansible.builtin.command:
+    argv: [ipa, user-show, "{{ freeipa_operator_user }}"]
+  register: freeipa_operator_user_check
+  changed_when: false
+  failed_when: false
+
+- name: Create the operator user without a password
+  when: freeipa_operator_user_check.rc != 0
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - user-add
+      - "{{ freeipa_operator_user }}"
+      - "--first={{ freeipa_operator_first }}"
+      - "--last={{ freeipa_operator_last }}"
+      - "--shell=/bin/bash"
+      - "--email={{ freeipa_operator_mail }}"
+  changed_when: true
+
+- name: Read the operator user
+  ansible.builtin.command:
+    argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
+  register: freeipa_operator_show
+  changed_when: false
+
+- name: Set the operator password (admin reset, over stdin)
+  when: "'Password: True' not in freeipa_operator_show.stdout"
+  ansible.builtin.command:
+    argv: [ipa, passwd, "{{ freeipa_operator_user }}"]
+    stdin: "{{ freeipa_operator_password }}\n"
+  changed_when: true
+  no_log: true
+
+# ── The operator's TOTP token ────────────────────────────────────────────────
+# The base32 seed is generated once into AKV and programmed into the operator's
+# uTrust FIDO2 NFC+ token with the uTrust Key Manager (runbook 49 §2) — OTP
+# management requires the NFC+ SKU, the plain 905601 is rejected (research 54).
+# `ipa otptoken-add --otpkey` takes base32 only; hex is rejected.
+
+- name: Check whether the operator TOTP token exists
+  ansible.builtin.command:
+    argv: [ipa, otptoken-show, "{{ freeipa_operator_totp_token }}"]
+  register: freeipa_totp_check
+  changed_when: false
+  failed_when: false
+
+- name: Register the operator TOTP token
+  when: freeipa_totp_check.rc != 0
+  ansible.builtin.command:
+    argv:
+      - ipa
+      - otptoken-add
+      - "{{ freeipa_operator_totp_token }}"
+      - --type=totp
+      - "--owner={{ freeipa_operator_user }}"
+      - "--otpkey={{ freeipa_operator_totp_seed }}"
+  changed_when: true
+  no_log: true
+
+# ── Firewall: open LDAP/389 LAN-scoped for client enrolment ──────────────────
+# Recorded in runbook 49 §7: enrolment and SSSD use 389 with SASL GSSAPI (no
+# credentials in cleartext); 636 LDAPS stays open from M1 for LDAPS consumers.
+
+- name: Allow LDAP/389 from the LAN
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ freeipa_lan_cidr }}"
+      port port="{{ freeipa_client_ldap_port }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: enabled
+
+# ── Verification ─────────────────────────────────────────────────────────────
+
+- name: Show the operator user after the run
+  ansible.builtin.command:
+    argv: [ipa, user-show, "{{ freeipa_operator_user }}", --all]
+  register: freeipa_operator_final
+  changed_when: false
+
+- name: List the operator's OTP tokens
+  ansible.builtin.command:
+    argv: [ipa, otptoken-find, "--owner={{ freeipa_operator_user }}"]
+  register: freeipa_totp_final
+  changed_when: false
+
+- name: Assert the operator user has a password, the mail attribute and the TOTP token
+  ansible.builtin.assert:
+    that:
+      - "'Password: True' in freeipa_operator_final.stdout"
+      - freeipa_operator_mail in freeipa_operator_final.stdout
+      - freeipa_operator_totp_token in freeipa_totp_final.stdout
+    fail_msg: >-
+      M3 operator state is incomplete: the user must have Password: True, the
+      mail attribute and the TOTP token registered.
+
+- name: Re-check the allow_all HBAC rule after the run
+  ansible.builtin.command:
+    cmd: ipa hbacrule-find allow_all
+  register: freeipa_hbac_final
+  changed_when: false
+  failed_when: >-
+    freeipa_hbac_final.rc != 0
+    and '0 HBAC rules matched' not in freeipa_hbac_final.stdout
+
+- name: Assert the allow_all HBAC rule exists with all categories
+  ansible.builtin.assert:
+    that:
+      - "'allow_all' in freeipa_hbac_final.stdout"
+      - "'User category: all' in freeipa_hbac_final.stdout"
+      - "'Host category: all' in freeipa_hbac_final.stdout"
+      - "'Service category: all' in freeipa_hbac_final.stdout"
+    fail_msg: "The allow_all HBAC rule is missing or not all-categories after the run."

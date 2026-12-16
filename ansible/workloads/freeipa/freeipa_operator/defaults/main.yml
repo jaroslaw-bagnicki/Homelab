@@ -1,0 +1,43 @@
+---
+# Server-side M3 pieces (ADR 43 amendment 2026-11-30, issue #164 M3): the
+# allow_all HBAC posture, the local operator user `jarek` with an admin-set
+# password plus a TOTP token, and the LAN-scoped 389/tcp rule client enrolment
+# needs. All steps are idempotent.
+#
+# The operator password and the TOTP seed live only in Key Vault — the public
+# repo carries the secret names only. The mail attribute is the local domain
+# address jarek@lab.internal.
+
+freeipa_keyvault_name: homelab-bysxdb-kv
+freeipa_admin_password_secret: freeipa-admin-password
+freeipa_admin_password: ""
+
+freeipa_operator_user: jarek
+freeipa_operator_mail: jarek@lab.internal
+freeipa_operator_first: Jarosław
+freeipa_operator_last: Bagnicki
+# Admin-set password (ipa passwd over stdin on a no_log task — never an argv
+# entry). An admin-set password is a reset, so the first kinit forces a change;
+# runbook 49 §8 completes it with the same value (history size 0 permits reuse).
+freeipa_operator_password_secret: freeipa-operator-password
+freeipa_operator_password: ""
+# TOTP seed, base32 (what `ipa otptoken-add --otpkey` accepts — hex is
+# rejected). Generated once by scripts/New-HomelabFreeIpaPasswords.ps1,
+# programmed into the operator's uTrust FIDO2 NFC+ token with the uTrust Key
+# Manager (runbook 49 §2), then registered here. AKV secret name only.
+freeipa_operator_totp_token: jarek-totp
+freeipa_operator_totp_secret: freeipa-operator-totp-seed
+freeipa_operator_totp_seed: ""
+
+# allow_all is the documented posture while HBAC is deferred beyond stage 3:
+# safe while the operator is the only human directory user (svc- users are
+# /sbin/nologin and cannot log in regardless). Revisit triggers are recorded in
+# ADR 43 (amendment 2026-11-30) and runbook 49.
+freeipa_hbac_allow_all_desc: >-
+  Deferred HBAC (ADR 43 amendment 2026-11-30): allow_all until stage 3 completes.
+  Revisit on a second human user, the ADR 44 guest amendment, or a deny-by-default need.
+
+# Client enrolment and SSSD use LDAP on 389; opened LAN-scoped at M3 and recorded
+# in runbook 49 §7. 636 (LDAPS) stays open from M1 for LDAPS consumers.
+freeipa_lan_cidr: 192.168.2.0/24
+freeipa_client_ldap_port: "389"
