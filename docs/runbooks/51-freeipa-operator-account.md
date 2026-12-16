@@ -172,6 +172,12 @@ The encoder matches the RFC 4226 / RFC 4648 vectors (`12345678901234567890` →
 token's button. A 6-digit code must appear and roll over every 30 s. Nothing appearing means the slot
 write failed — fix that before going further.
 
+> **Verify the token is time-based, not counter-based.** A TOTP token returns the **same six digits for the
+> whole 30-second window**; an HOTP (OATH) token returns a **new code on every touch**. Touch the pad twice
+> within a few seconds: identical digits = TOTP, different digits = HOTP. A counter-based token can never
+> match a TOTP token in FreeIPA, so the login fails no matter how correct the password is. The Key Manager's
+> three dropdowns above **Secret Key (hex)** decide this — set **TOTP / 6 / 30**, not OATH/HOTP.
+
 **Step 5 — remove any earlier attempt.** Under **Authentication → OTP Tokens**, delete any auto-UUID
 token left from a self-service attempt so `jarek-totp` is the only token.
 
