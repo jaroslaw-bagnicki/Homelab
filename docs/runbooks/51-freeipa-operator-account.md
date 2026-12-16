@@ -56,9 +56,9 @@ code (§6). No external IdP is involved, so a login depends only on the IPA gues
 - [ ] The operator present — they choose their real password at the first login (§4) and keep it in
       their own password manager; the one-time password of §3 is a throwaway typed by admin.
 - [ ] A **uTrust FIDO2 NFC+** token plus a Windows workstation with an NFC reader and the uTrust Key
-      Manager — used once in §5; the Key Manager programs the **OATH-TOTP slot with a hex secret**, so §5
-      supplies the key rather than converting FreeIPA's Base32. OTP management needs the **NFC+** SKU, the
-      plain 905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
+      Manager — used once in §5; note the **encoding split**: FreeIPA's Key field is Base32, the Key
+      Manager's slot is hex, both of the same bytes. OTP management needs the **NFC+** SKU, the plain
+      905601 is rejected ([research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).
 
 ---
 
@@ -123,16 +123,27 @@ immediately; until the token exists the account is single-factor.
 
 ## 5. Enrol the TOTP token on the uTrust token
 
-> **The uTrust Key Manager's OATH-TOTP slot takes a hex secret; FreeIPA displays Base32.** Do **not**
-> convert between them — a hand conversion silently mangles the seed (35 bytes of random data never
-> contains long `FF` runs, so a malformed hex string is recognisable by eye). Instead, **set the key
-> yourself** so both sides carry identical bytes.
+> **The two sides take different encodings of the same bytes.** FreeIPA's **Key** field is **Base32**
+> (uppercase `A–Z` + `2–7`, `=` padding) — it rejects hex with `IPA Error 903: InternalError`. The uTrust
+> Key Manager's OATH-TOTP slot is **hex**. Generate one random byte string and produce both.
 
-**Step 1 — choose the shared secret** (operator's own workstation; never leaves it):
+**Step 1 — one secret, two encodings** (operator's own workstation; never leaves it):
 
 ```powershell
-openssl rand -hex 20      # 20 bytes = 40 hex chars, the OATH standard size
+$hex = openssl rand -hex 20                       # 20 bytes — the OATH standard size
+$bytes = for ($i = 0; $i -lt $hex.Length; $i += 2) { [Convert]::ToByte($hex.Substring($i,2),16) }
+$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+$bits = -join ($bytes | ForEach-Object { [Convert]::ToString($_,2).PadLeft(8,'0') })
+while ($bits.Length % 5) { $bits += '0' }
+$b32 = -join (0..([math]::Floor($bits.Length/5)-1) | ForEach-Object { $alphabet[[Convert]::ToInt32($bits.Substring($_*5,5),2)] })
+while ($b32.Length % 8) { $b32 += '=' }
+
+"hex (uTrust):    $hex"
+"base32 (FreeIPA): $b32"        # 20 bytes -> exactly 32 chars, no padding
 ```
+
+The encoder matches the RFC 4226 / RFC 4648 vectors (`12345678901234567890` →
+`GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ`). If `$b32` is not **32 characters**, stop — the input was not 20 bytes.
 
 **Step 2 — create the token as `admin`** (logged out of `jarek`). On the `jarek` user page:
 **Actions → Add OTP token**. The admin dialog is the only one with a **Key** field:
@@ -142,12 +153,12 @@ openssl rand -hex 20      # 20 bytes = 40 hex chars, the OATH standard size
 | Type | **Time-based (TOTP)** |
 | Unique ID | `jarek-totp` |
 | Owner | `jarek` (pre-filled) |
-| **Key** | the **40 hex chars** from step 1 |
+| **Key** | the **Base32** value from step 1 — *not* hex |
 | Algorithm | `sha1` |
 | Digits | `6` |
-| Clock interval (seconds) | `30` |
+| Clock interval (seconds) | `30` — the field is blank by default and must be filled |
 
-**Step 3 — program the token** with the **same 40 hex** in the uTrust Key Manager
+**Step 3 — program the token** with the **hex** value from step 1 in the uTrust Key Manager
 (**Applications → OTP**, OATH-TOTP, SHA1 / 6 digits / 30 s) and **Finish** on *Key updated on token*.
 
 **Step 4 — verify the token alone** before involving FreeIPA: put the cursor in Notepad and press the
@@ -158,7 +169,7 @@ write failed — fix that before going further.
 token left from a self-service attempt so `jarek-totp` is the only token.
 
 The seed is never stored in Key Vault, argv, Ansible output, or this repo — it exists only on the token
-and as a hash in LDAP. A lost token is deleted under **OTP Tokens** and re-enrolled with this step.
+and as a value in LDAP. A lost token is deleted under **OTP Tokens** and re-enrolled with this step.
 
 ## 6. The M3 gate — Web UI login with password + TOTP
 
@@ -195,7 +206,7 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 - [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
 - [x] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere) — password now `******`, expiry `2026-12-16 06:58:08Z`, so the forced change is armed (2026-12-16)
 - [x] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; expiry moved to 2027-03-16 06:59:14Z (2026-12-16)
-- [ ] §5 done: shared secret chosen locally (`openssl rand -hex 20`); `jarek-totp` created **as admin** with that **Key** (sha1 / 6 / 30); the same 40 hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); a code verified in Notepad and rolling at 30 s; any self-service attempt deleted; **no seed stored anywhere**
+- [ ] §5 done: one random 20-byte secret encoded **two** ways (`openssl rand -hex 20` for the uTrust, Base32 for FreeIPA's Key field — the wrong encoding returns `IPA Error 903`); `jarek-totp` created **as admin** with the Base32 Key and **Clock interval 30**; the hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); a code verified in Notepad and rolling at 30 s; any self-service attempt deleted; **no seed stored anywhere**
 - [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
 - [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
