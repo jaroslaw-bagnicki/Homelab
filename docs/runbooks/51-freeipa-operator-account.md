@@ -231,7 +231,8 @@ the two sides differs, delete `jarek-totp` under **OTP Tokens** and re-run §5 w
 ## Execution status (paused 2026-12-16)
 
 §1–§4 are **done and verified** against the live realm. §5 created the token but its mode is unresolved, so
-**§6 has not passed yet**.
+**§6 has not passed yet**. The issue trail carries the same status:
+[#164 comment](https://github.com/jaroslaw-bagnicki/Homelab/issues/164#issuecomment-7762847490).
 
 | Step | State |
 |---|---|
