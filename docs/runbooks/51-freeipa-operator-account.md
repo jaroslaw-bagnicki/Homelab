@@ -175,6 +175,11 @@ write failed — fix that before going further.
 **Step 5 — remove any earlier attempt.** Under **Authentication → OTP Tokens**, delete any auto-UUID
 token left from a self-service attempt so `jarek-totp` is the only token.
 
+> **A stale second token is a silent trap.** IPA accepts **any enabled token** owned by the user, so a
+> leftover auto-UUID token lets a login succeed against the *wrong* seed and prove nothing. After step 5
+> the list must show **exactly one** row. Confirm the token's own page reads Type `TOTP`, Algorithm
+> `sha1`, Digits `6`, Clock interval `30`, Clock offset blank.
+
 The seed is never stored in Key Vault, argv, Ansible output, or this repo — it exists only on the token
 and as a value in LDAP. A lost token is deleted under **OTP Tokens** and re-enrolled with this step.
 
@@ -224,7 +229,7 @@ the two sides differs, delete `jarek-totp` under **OTP Tokens** and re-run §5 w
 - [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
 - [x] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere) — password now `******`, expiry `2026-12-16 06:58:08Z`, so the forced change is armed (2026-12-16)
 - [x] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; expiry moved to 2027-03-16 06:59:14Z (2026-12-16)
-- [ ] §5 done: one random 20-byte secret encoded **two** ways (`openssl rand -hex 20` for the uTrust, Base32 for FreeIPA's Key field — the wrong encoding returns `IPA Error 903`); `jarek-totp` created **as admin** with the Base32 Key and **Clock interval 30**; the hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); a code verified in Notepad and rolling at 30 s; any self-service attempt deleted; **no seed stored anywhere**
+- [ ] §5 done: one random 20-byte secret encoded **two** ways (`openssl rand -hex 20` for the uTrust, Base32 for FreeIPA's Key field — the wrong encoding returns `IPA Error 903`); `jarek-totp` created **as admin** with the Base32 Key and **Clock interval 30**; the hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); a code verified in Notepad and rolling at 30 s; the stale auto-UUID token **deleted** so exactly one token remains (verified: TOTP / sha1 / 6 / 30 / no offset); **no seed stored anywhere** (2026-12-16)
 - [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
 - [ ] `allow_all` posture recorded (ADR 43 amendment 2026-11-30); HBAC/sudo deferral noted
