@@ -110,12 +110,14 @@ is stored nowhere (not in Key Vault, not in argv, not in this repo).
 In the browser, **Log out** so no admin session lingers, then log in at **`https://ipa.internal`** as
 **`jarek`** with the **one-time password** from §3.
 
-The realm forces a change: the UI rejects the login and asks for a **new password**. The operator
-generates it in their own password manager (e.g. `openssl rand -base64 24` on their workstation), enters
-it twice, and keeps it — never in Key Vault or this repo. The UI then completes the login.
+The login page detects the expired password and switches to its inline change form — a
+**current password / new password / verify** trio under a **Reset Password and Log in** button. The
+operator generates the real password in their own password manager (e.g. `openssl rand -base64 24` on
+their workstation), enters it twice, and keeps it — never in Key Vault or this repo. The UI then completes
+the login.
 
 That completes step 1 — the forced change replaces the one-time password (realm history size is `0`, so
-the throwaway value is never reusable). A password login cannot prompt for a token, so §5 follows
+the throwaway value is never reusable). A password login cannot ask for a token, so §5 follows
 immediately; until the token exists the account is single-factor.
 
 ## 5. Enrol the TOTP token on the uTrust token
@@ -146,7 +148,9 @@ the token. A lost token is deleted on the OTP Tokens page and re-enrolled with t
 Log out, then log in to **`https://ipa.internal`** as **`jarek`**:
 
 1. The password alone is **rejected** — the account now requires a second factor.
-2. The login form asks for the **OTP** — enter the current **6-digit code** from the uTrust token.
+2. The password field's own placeholder is **“Password or Password+One-Time Password”**: IPA appends the
+   code to the password in **one field** rather than opening a separate prompt. Enter the real password
+   from §4 immediately followed by the token's current **6-digit code** — no space, no separator.
 3. The UI accepts it and the session starts as `jarek`.
 
 **That is the M3 gate**: a password + TOTP login to the domain with nothing handed to an external party.
@@ -172,8 +176,8 @@ keyboard-interactive) is first exercised at M4 fleet enrolment — this run's ga
 - [x] M1 test user pruned before §1 — **Identity → Users** showed `admin` only (2026-12-16)
 - [x] §1 done: `freeipa-server-playbook.yml` green — `allow_all` (User/Host/Service category: all) + 389/tcp LAN-scoped rich rule, asserted by the role; the role created **no user** (2026-12-16, `changed=2`)
 - [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
-- [ ] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere)
-- [ ] §4 done: first Web UI login as `jarek` forced the password change; the operator generated and entered their real password
+- [x] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere) — password now `******`, expiry `2026-12-16 06:58:08Z`, so the forced change is armed (2026-12-16)
+- [ ] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; the operator generated and entered their real password
 - [ ] §5 done: `jarek-totp` enrolled via **Actions → Add OTP token** on the user page (**Key** empty, sha1/6/30, Owner pre-filled); the one-time `otpauth://` URI/QR scanned into the uTrust FIDO2 NFC+ via the Key Manager (NFC+ SKU, research 54); token listed **Enabled** under **Authentication → OTP Tokens**; **no seed stored anywhere**
 - [ ] §6 M3 gate: Web UI login as `jarek` succeeds with **password + TOTP code**, and fails with the password alone
 - [ ] No operator account, password, or seed anywhere in the Ansible code (grep-verified: `grep -rn jarek ansible/` is empty) and none in Key Vault/argv/repo
