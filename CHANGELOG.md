@@ -11,6 +11,10 @@ entry. Notable changes only: no instruction-file tweaks, typo/link fixes, cross-
 corrections, or changelog bookkeeping.  
 Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month and newest entry first.
 
+## 2026‑12
+
+- **(docs)** Withdraw FreeIPA as the lab's domain — Authentik with local users becomes the identity tier, M1–M3 rolled back by runbook — [ADR 55](docs/decisions/55-withdraw-freeipa-domain.md) · [runbook 52](docs/runbooks/52-retire-freeipa-domain.md)
+
 ## 2026‑11
 
 - **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 50](docs/runbooks/50-opencode-oc-name-space.md)
