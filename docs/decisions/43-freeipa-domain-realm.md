@@ -1,7 +1,11 @@
 # FreeIPA as the Lab's Domain — `lab.internal`, Technitium Keeps DNS
 
 **Date:** 2026-10-25  
-**Status:** Accepted  
+**Status:** 🔴 **Superseded 2026-12-19** — FreeIPA is **not adopted**. The lab concluded it is overkill for a
+two-node homelab: a second directory, a Kerberos realm, a Dogtag CA and a backup/restore obligation, all to
+serve a handful of hosts that already have `step-ca` for TLS and SSH and a working local-admin break-glass
+path. Work stops; what was built stays only as documentation. The superseding decision record is authored
+separately — this ADR is retained as the history of the analysis, and **nothing below is current guidance**.
 **Amended:** 2026-11-07 — the server moves from `pve1` to `pve2` (VM 250, `.250`): `pve1`'s memory cannot carry it beside the Home Assistant guests, which are pinned there by the Zigbee coordinator. See the amendment note below.
 **Amended:** 2026-11-14 — the guest OS is AlmaLinux 9, not Fedora 45: no `ansible-core` release can manage Fedora 45's Python 3.15. See the second amendment note below.
 **Amended:** 2026-11-15 — the realm and DNS domain are `LAB.INTERNAL`/`lab.internal`, not
@@ -12,7 +16,7 @@
 **Amended:** 2026-11-28 — the rollout order is rescoped and `allow_all` HBAC becomes the documented
 posture until stage 3; LDAPS for Authentik moves to #165. See the fifth amendment note below.
 **Amended:** 2026-11-30 — the cloud-IdP authentication leg planned on 2026-11-28 is **withdrawn**: the
-operator is a **local user** (`jarek@bagnicki.net`) with a password plus a **TOTP token on the uTrust
+operator is a **local user** (`jarek@example.com`) with a password plus a **TOTP token on the uTrust
 FIDO2 NFC+**; no Entra app registration, no external-domain binding. See the fifth amendment note
 (rewritten 2026-11-30).
 
@@ -294,7 +298,7 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   account (`jarek`) is a **local FreeIPA user** created **manually by admin in the FreeIPA Web UI**
   (runbook 51 §2) — initial setup completes with `admin` alone and **no Ansible code references any
   user account**; the `freeipa_server` role only applies the `allow_all` posture and the 389 LAN
-  rule. `mail` = `jarek@bagnicki.net`. Admin then sets a **one-time initial password** via the UI
+  rule. `mail` = `jarek@example.com`. Admin then sets a **one-time initial password** via the UI
   Reset Password (CLI equivalent `ipa passwd jarek`, a throwaway typed at the prompt, stored nowhere —
   not in Key Vault, not in the repo); the first login forces the operator to **generate a new
   password** (the
@@ -311,7 +315,7 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   over the `security` role's `no`). Neither the password nor the seed is stored anywhere — the password
   lives only in the operator's head/password manager and the seed only in LDAP and the token.
   **No external IdP is involved** — the 2026-11-28 plan (Entra external IdP via
-  `ipa idp-add --provider microsoft`, app registration in the tenant, `bagnicki.net` address binding)
+  `ipa idp-add --provider microsoft`, app registration in the tenant, `example.com` address binding)
   is withdrawn; [research 59](../research/59-entra-id-freeipa-authentik-federation.md) remains as
   analysis for the separate, optional stage-3 Authentik B2B source.
 - **Consequences.** Interactive logins depend only on the **IPA guest** being up — password and TOTP

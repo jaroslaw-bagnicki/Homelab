@@ -1,8 +1,9 @@
 # Plan 01 — Identity and Access Stack Rollout
 
-**Status**: 🔨 Active — stage 1 delivered; stage 2 in progress (FreeIPA M1 server + M2 backup/restore done
-2026-11-28; M3 pilot client next; milestone rescope agreed 2026-11-28, operator-login leg rescoped to a
-local user with password + TOTP on 2026-11-30 — see stage 2)
+**Status**: 🪦 **Stage 2 abandoned 2026-12-19** — FreeIPA is **not adopted**; the lab concluded it is overkill
+for a two-node homelab. Stage 1 (SSH CA foundation) stays delivered and is unaffected. Stages 3–5 are
+re-evaluated against the superseding decision rather than against FreeIPA. Stage 2's artefacts are retained
+as documentation only. See [ADR 43](../decisions/43-freeipa-domain-realm.md) (Superseded).
 **Date**: 2026-10-27
 
 **Workstreams**: [SSH host + agent certs #161](https://github.com/jaroslaw-bagnicki/Homelab/issues/161) · [SSH identity loading #170](https://github.com/jaroslaw-bagnicki/Homelab/issues/170) · [SSH human certs #166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) · [FreeIPA #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) · [Authentik #165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) · [Workload identity #168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168)
@@ -76,6 +77,10 @@ Deliberately **not** in this stage: human user certificates. See "Why human cert
 
 ## Stage 2 — FreeIPA domain
 
+> 🔴 **Abandoned 2026-12-19.** FreeIPA is not adopted — overkill for a two-node homelab. Everything below
+> describes what *was* delivered and is kept as documentation only; none of it is a plan to continue.
+> [ADR 43](../decisions/43-freeipa-domain-realm.md) is Superseded.
+
 **Rescoped 2026-11-28** (ADR 43 item 9 amended by this change), **operator login rescoped again 2026-11-30**:
 server ✅ → `vzdump` + rehearsed restore ✅ → **operator account** (M3, [runbook 51](../runbooks/51-freeipa-operator-account.md))
 → **pilot client** (M3, [runbook 49](../runbooks/49-freeipa-pilot-client.md)) → **fleet
@@ -86,7 +91,7 @@ allow-the-operator; `svc-` workload users are `/sbin/nologin` and cannot log in 
 triggers: a second human user, the ADR 44 guest amendment (guests must never obtain OS login), or a need
 for deny-by-default / central `sudo`. LDAPS for Authentik (former M5) moved to stage 3 / #165.
 
-The operator's account is a **local FreeIPA user** (`jarek`, `mail` = `jarek@bagnicki.net`), created
+The operator's account is a **local FreeIPA user** (`jarek`, `mail` = `jarek@example.com`), created
 **manually by admin in the FreeIPA Web UI** — initial setup completes with `admin` alone and no Ansible
 code references any user account (the `freeipa_server` role only applies `allow_all` + the 389 LAN
 rule). Admin sets a **one-time initial password** via the UI Reset Password (stored nowhere); the first
@@ -242,7 +247,7 @@ supplied. Only one engine answers each question, which is why both ADRs can stan
 | ~~CA shape at IPA install — offline ceremony or self-signed interim~~ **Resolved 2026-11-22** — `--external-ca`, signed offline from the IronKey bundle; no client imports an IPA anchor, the fleet root is the anchor ([runbook 41](../runbooks/41-deploy-freeipa-server.md) §11) | stage 2 M1 | — |
 | Guest backup destination — where VM 250's artefact lives before the NAS exists | stage 2 M2 | **`pve2` `local` directory**, `keep-daily=7`, as an **expiry-bound bridge** ([runbook 48](../runbooks/48-freeipa-backup-restore.md)): it ends when the OMV → TrueNAS share exists, the job's storage is repointed, and [ADR 49](../decisions/49-backup-3-2-1-strategy.md)'s NAS copy plus [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)'s off-site leg follow. Not amended into ADR 49 — a short-lived bridge is an operational state, not a settled decision |
 | ~~Principal naming contract — IPA username as the principal~~ **Resolved 2026-11-28** — IPA username (`jarek`); the account is local with password + TOTP (rescoped 2026-11-30) | before stage 4 | — |
-| ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@bagnicki.net`: one-time initial password set by hand (`ipa passwd jarek`, stored nowhere), first login forces a newly generated password, then TOTP on the uTrust FIDO2 NFC+ token enrolled by hand (`ipa otptoken-add` with no `--key` — seed shown once, never stored; `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn** | stage 2 M3 | — |
+| ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@example.com`: one-time initial password set by hand (`ipa passwd jarek`, stored nowhere), first login forces a newly generated password, then TOTP on the uTrust FIDO2 NFC+ token enrolled by hand (`ipa otptoken-add` with no `--key` — seed shown once, never stored; `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn** | stage 2 M3 | — |
 | Entra ID B2B guest as an Authentik OAuth source | stage 3 (#165) | **Not adopted** — ADR 44 item 10 stands; research 59 §7 Q1 (VPN?) first; if adopted: ADR 44 amendment, guests group, lands on the existing FreeIPA user, never management planes / SSH certs |
 | Authentik outpost placement and the cross-LAN hop | stage 3 | embedded outpost over TLS, else an ADR 34 exception row |
 | Which hosts enrol as FreeIPA clients | stage 2 M4 | Linux hosts whose login policy is worth centralising; travel workstation first visible client; `pve2` never ([ADR 43](../decisions/43-freeipa-domain-realm.md) item 7) |
