@@ -13,6 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
+| 55 | 2026-12-19 | [Withdraw FreeIPA as the Lab's Domain — Authentik with Local Users as the Identity Tier](55-withdraw-freeipa-domain.md) | Accepted |
 | 54 | 2026-11-08 | [VM Provisioning — Cloud Image + Cloud-Init, Never a Hand-Clicked Installer](54-vm-provisioning-cloud-image.md) | Accepted |
 | 53 | 2026-11-21 | [Adopt Mistral Vibe as the Homelab's AI Agent](53-adopt-mistral-vibe.md) | Accepted |
 | 52 | 2026-11-15 | [DevContainer Dependency Cadence — Weekly Dependabot for Features, Quarterly Review of Base and Pins](52-devcontainer-dependency-cadence.md) | Proposed |
@@ -22,10 +23,10 @@ Significant architectural and technology choices recorded in
 | 48 | 2026-10-09 | [LAN Router — OPNsense on the Futro S930, Routing-First](48-lan-router-futro-s930.md) | Accepted |
 | 47 | 2026-11-06 | [Second Proxmox VE Node — pve2, a Two-Node Cluster and an Edge QDevice](47-second-proxmox-node-cluster-qdevice.md) | Accepted |
 | 46 | 2026-10-31 | [Observability Host — VictoriaLogs, Netdata Parent and Grafana in One LXC](46-grafana-logs-ui-victorialogs.md) | Proposed |
-| 45 | 2026-10-27 | [Workload Identity — One Mechanism per Protocol, Workloads as Directory Users](45-workload-identity.md) | Accepted |
-| 44 | 2026-10-27 | [Authentik as the Fleet Identity Provider — an LXC on `pve1`, FreeIPA Source, Management Planes on Break-Glass](44-authentik-identity-provider.md) | Accepted (corrected 2026-11-28) |
-| 43 | 2026-10-25 | [FreeIPA as the Lab's Domain — `lab.internal`, Technitium Keeps DNS](43-freeipa-domain-realm.md) | Accepted |
-| 42 | 2026-10-25 | [PKI Topology — One Offline Root, Sibling Subordinate CAs](42-pki-topology-sibling-cas.md) | Accepted |
+| 45 | 2026-10-27 | [Workload Identity — One Mechanism per Protocol, Workloads as Directory Users](45-workload-identity.md) | Accepted (amended 2026-12-19) |
+| 44 | 2026-10-27 | [Authentik as the Fleet Identity Provider — an LXC on `pve1`, FreeIPA Source, Management Planes on Break-Glass](44-authentik-identity-provider.md) | Accepted (corrected 2026-11-28, amended 2026-12-19) |
+| 43 | 2026-10-25 | [FreeIPA as the Lab's Domain — `lab.internal`, Technitium Keeps DNS](43-freeipa-domain-realm.md) | Superseded by [ADR 55](55-withdraw-freeipa-domain.md) |
+| 42 | 2026-10-25 | [PKI Topology — One Offline Root, Sibling Subordinate CAs](42-pki-topology-sibling-cas.md) | Accepted (amended 2026-12-19) |
 | 41 | 2026-10-18 | [SSH Access — step-ca Certificates, Authentik Identity, Shared AI-Agent Identity](41-ssh-certificates-step-ca.md) | Accepted |
 | 40 | 2026-10-17 | [Internal DNS and Reverse Proxy — Technitium + Caddy on the Edge Node](40-internal-dns-proxy-edge.md) | Accepted |
 | 39 | 2026-10-11 | [NUT Server Host-Native on the pve1 Node](39-nut-host-native.md) | Accepted |

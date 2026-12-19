@@ -1,7 +1,7 @@
 # FreeIPA as the Lab's Domain — `lab.internal`, Technitium Keeps DNS
 
 **Date:** 2026-10-25  
-**Status:** Accepted  
+**Status:** Superseded by [ADR 55](55-withdraw-freeipa-domain.md) — FreeIPA is withdrawn as the lab's domain (2026-12-19)  
 **Amended:** 2026-11-07 — the server moves from `pve1` to `pve2` (VM 250, `.250`): `pve1`'s memory cannot carry it beside the Home Assistant guests, which are pinned there by the Zigbee coordinator. See the amendment note below.
 **Amended:** 2026-11-14 — the guest OS is AlmaLinux 9, not Fedora 45: no `ansible-core` release can manage Fedora 45's Python 3.15. See the second amendment note below.
 **Amended:** 2026-11-15 — the realm and DNS domain are `LAB.INTERNAL`/`lab.internal`, not
@@ -15,6 +15,9 @@ posture until stage 3; LDAPS for Authentik moves to #165. See the fifth amendmen
 operator is a **local user** (`jarek@bagnicki.net`) with a password plus a **TOTP token on the uTrust
 FIDO2 NFC+**; no Entra app registration, no external-domain binding. See the fifth amendment note
 (rewritten 2026-11-30).
+**Superseded:** 2026-12-19 — the adoption is reversed: [ADR 55](55-withdraw-freeipa-domain.md) withdraws
+FreeIPA as the lab's domain and [runbook 52](../runbooks/52-retire-freeipa-domain.md) rolls the deployment
+back. The body below is kept as history.
 
 ---
 

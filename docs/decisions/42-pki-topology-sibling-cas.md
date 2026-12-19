@@ -2,6 +2,9 @@
 
 **Date:** 2026-10-25  
 **Status:** Accepted  
+**Amended:** 2026-12-19 — the Dogtag sibling is retired with the FreeIPA withdrawal
+([ADR 55](55-withdraw-freeipa-domain.md)); `step-ca` is the only online subordinate under the root. See
+the amendment note below.
 
 ---
 
@@ -91,6 +94,22 @@ and storage to a five-node fleet. Available later as a sibling, not as a substit
 **One intermediate shared by both engines.** Rejected: FreeIPA expects its own CA and manages its
 certificates through `certmonger`; sharing an intermediate couples two engines' lifecycles and makes
 either one's rotation a change to the other.
+
+### Amendment — 2026-12-19 — one sibling, not two
+
+[ADR 55](55-withdraw-freeipa-domain.md) withdraws FreeIPA, retiring the Dogtag CA this ADR made a second
+direct child of the root. What changes:
+
+- **Decision #2** — `step-ca`'s intermediate is the **only** online subordinate CA under the offline
+  root; the Dogtag sibling is retired — its signed certificate's serial is recorded in
+  [runbook 52](../runbooks/52-retire-freeipa-domain.md) and the private key dies with VM 250.
+- **Decision #5's Dogtag scope and #6's interim self-signed IPA CA** are moot — historical text.
+- **Consequences** naming "neither CA" and the LDAPS endpoint Authentik binds to are historical; the
+  name-constraints open item now applies to `step-ca`'s intermediate alone, and root ceremonies batch
+  only for future siblings (the idea-14 Vault/OpenBao intermediate, still only an idea).
+
+What does not change: one offline root as the single trust anchor, two-certificate chains on the wire,
+no CA signing another CA, `ca_trust` distributing the root.
 
 ## References
 
