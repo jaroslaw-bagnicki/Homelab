@@ -130,7 +130,7 @@ rehearsed restore) and a **break-glass path** for the day `pve` does not boot.
 ## Phased plan
 
 1. **Server** — LXC on `pve`, DNS off, realm per the naming decision, SRV records in Technitium, `admin` +
-   one test user; `kinit`/`klist` verified.
+   the admin account; `kinit`/`klist` verified.
 2. **Backup before anyone joins** — `ipa-backup` and a rehearsed restore; LDAP + Kerberos keys + CA
    material in one artefact.
 3. **First clients** — a disposable Debian guest, then the desktop ([idea 12](12-travel-workstation-arm-linux.md));

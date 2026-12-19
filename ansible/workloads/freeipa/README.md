@@ -33,7 +33,6 @@ The role refuses to complete Phase 2 until both signed files exist.
 | `freeipa_ds_password_secret` | `freeipa-directory-manager-password` | AKV secret for Directory Manager |
 | `freeipa_admin_password_secret` | `freeipa-admin-password` | AKV secret for `admin` |
 | `freeipa_ds_password` / `freeipa_admin_password` | `""` | Override to skip the AKV lookup (tests) |
-| `freeipa_test_user` | `m1test` | M1 test user; its password is set interactively in the runbook |
 
 The realm, domain, FQDN and address are fixed in `defaults/main.yml` and must match
 `host_vars/ipa.yml` and Technitium. The hostname (`ipa.internal`) deliberately differs from the
@@ -53,19 +52,36 @@ uses `freeipa_server_package` so either name works without changing the tasks.
 
 ```powershell
 # phase 1 — emits /root/ipa.csr on the ipa VM
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 
 # sign /root/ipa.csr with the offline root, copy ipa-ca.crt + root_ca.crt back to /root
 
 # phase 2 — completes the install
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
-
-Run only after CR ([Ansible Verification](../../../AGENTS.md#ansible-verification)).
 
 ## Scope
 
-M1: server, external CA, test user, verification — **done**. M2: guest backup, which is **not a role in
+M1: server, external CA, verification — **done**. M2: guest backup, which is **not a role in
 this workload** — it is Proxmox's own `vzdump` job for VM 250, configured by hand per
-[runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). Clients, HBAC/sudo and LDAPS are later
-milestones.
+[runbook 48](../../../docs/runbooks/48-freeipa-backup-restore.md). M3: pilot client + the human account as a
+**local user with password + TOTP** (uTrust FIDO2 NFC+ token; the 2026-11-28 Entra external-IdP leg was
+withdrawn 2026-11-30) —
+
+- `freeipa-server-playbook.yml` (hosts: `ipa`) — roles `freeipa_server` (M1 install) + `freeipa_server` (`allow_all` HBAC posture
+  (explicit all-categories) and the LAN-scoped 389/tcp firewall rule. The role creates **no directory
+  users** — the human account (`jarek`, `mail` = `jarek@bagnicki.net`) is created manually by admin in
+  the FreeIPA Web UI per [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2 (no
+  password at creation; admin Reset Password with a throwaway one-time password, so the first login forces
+  a new one; TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab or `ipa otptoken-add` with no
+  `--key` — FreeIPA shows the seed URI/QR once for the uTrust Key Manager). Neither the password nor the
+  seed is ever stored: no Key Vault secret, no argv, no repo, no Ansible variable. The role's only Key
+  Vault read is the admin password (kinit).
+- `freeipa-client-playbook.yml` (hosts: `ipaclients`) — the shared `ansible/roles/ipa_client` role
+  enrols each host with the OTP from `ipa host-add <fqdn> --random` (stored per host in AKV) and
+  deploys the `50-ipaclient-otp.conf` sshd drop-in (`KbdInteractiveAuthentication yes`, overriding the
+  `security` role's `no` — first-match-wins) so OTP logins work over SSH. M4 adds the fleet hosts to
+  the `[ipaclients]` inventory group.
+
+Operational steps: [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) and [runbook 49](../../../docs/runbooks/49-freeipa-pilot-client.md) (disposable pilot client).
+HBAC/sudo proper and the LDAPS endpoint moved to issue #165 / stage 3.
