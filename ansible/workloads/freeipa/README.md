@@ -70,7 +70,7 @@ withdrawn 2026-11-30) —
 
 - `freeipa-server-playbook.yml` (hosts: `ipa`) — roles `freeipa_server` (M1 install) + `freeipa_server` (`allow_all` HBAC posture
   (explicit all-categories) and the LAN-scoped 389/tcp firewall rule. The role creates **no directory
-  users** — the human account (`jarek`, `mail` = `jarek@example.com`) is created manually by admin in
+  users** — the human account (`jarek`, `mail` = `jarek@bagnicki.net`) is created manually by admin in
   the FreeIPA Web UI per [runbook 51](../../../docs/runbooks/51-freeipa-operator-account.md) §2 (no
   password at creation; admin Reset Password with a throwaway one-time password, so the first login forces
   a new one; TOTP token `jarek-totp` enrolled via the UI OTP Tokens tab or `ipa otptoken-add` with no

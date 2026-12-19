@@ -1,6 +1,6 @@
-# FreeIPA M3 — Operator Account (local user `jarek@example.com`, password + uTrust TOTP)
+# FreeIPA M3 — Operator Account (local user `jarek@bagnicki.net`, password + uTrust TOTP)
 
-> Creates the human operator as a **local FreeIPA user `jarek@example.com`** whose login is
+> Creates the human operator as a **local FreeIPA user `jarek@bagnicki.net`** whose login is
 > **password + TOTP**, the token registered on the **uTrust FIDO2 NFC+** hardware token — entirely
 > inside the lab, no external IdP. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended
 > 2026-11-28, rewritten 2026-11-30 — the cloud-IdP leg is withdrawn, see the amendment); tracker:
@@ -9,7 +9,7 @@
 > [research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md).
 >
 > ⚠ **Rescope 2026-11-30 (owner decision).** The 2026-11-28 plan to make the operator passwordless via an
-> **Entra ID external IdP** (app registration + `example.com` address binding) is **withdrawn** — no app
+> **Entra ID external IdP** (app registration + `bagnicki.net` address binding) is **withdrawn** — no app
 > registration, no external domain, no external reachability dependency. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 > stays as analysis for the separate, optional stage-3 Authentik B2B source.
 >
@@ -87,13 +87,13 @@ Log in to **`https://ipa.internal`** as **`admin`** (password from AKV), then **
 
 1. **User login**: `jarek`
 2. **First name** / **Last name**: the operator's (`Jarosław` / `Bagnicki`)
-3. **Email address**: overwrite the auto-filled value with **`jarek@example.com`** — the Add dialog
+3. **Email address**: overwrite the auto-filled value with **`jarek@bagnicki.net`** — the Add dialog
    defaults to `jarek@lab.internal`, which is not a real mail domain and is not what ADR 43 records.
 4. **Login shell**: `/bin/bash`
 5. **Leave both password fields empty** — the account is created without a password.
 6. **Add and Edit**, confirm the field values the dialog did not carry over (email, shell), then **Save**.
 
-Verify: **Identity → Users** lists `jarek` as **Enabled** with mail `jarek@example.com`; the **Settings**
+Verify: **Identity → Users** lists `jarek` as **Enabled** with mail `jarek@bagnicki.net`; the **Settings**
 tab shows **Password** unset and **`jarek@LAB.INTERNAL`** as the principal alias.
 
 ## 3. One-time initial password (admin Reset Password — stored nowhere)
@@ -238,7 +238,7 @@ the two sides differs, delete `jarek-totp` under **OTP Tokens** and re-run §5 w
 |---|---|
 | `m1test` prune | ✅ directory is `admin` only |
 | §1 `allow_all` + 389/tcp | ✅ playbook green, `changed=2`, role assertion passed |
-| §2 `jarek` created | ✅ mail `jarek@example.com`, shell `/bin/bash`, no password at creation |
+| §2 `jarek` created | ✅ mail `jarek@bagnicki.net`, shell `/bin/bash`, no password at creation |
 | §3 one-time password | ✅ expiry `2026-12-16 06:58:08Z` (forced change armed) |
 | §4 forced change | ✅ expiry moved to `2027-03-16 06:59:14Z` |
 | §5 token enrolled | ⚠️ `jarek-totp` exists and is the only token (TOTP / sha1 / 6 / 30, no offset); stale auto-UUID token deleted |
@@ -277,7 +277,7 @@ value if the slot is reprogrammed; do **not** hand-convert Base32 to hex again.
 
 - [x] M1 test user pruned before §1 — **Identity → Users** showed `admin` only (2026-12-16)
 - [x] §1 done: `freeipa-server-playbook.yml` green — `allow_all` (User/Host/Service category: all) + 389/tcp LAN-scoped rich rule, asserted by the role; the role created **no user** (2026-12-16, `changed=2`)
-- [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@example.com`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
+- [x] §2 done: `jarek` created in the Web UI by admin — login `jarek`, mail **`jarek@bagnicki.net`** (auto-filled `@lab.internal` overwritten), shell `/bin/bash`, no password at creation (2026-12-16)
 - [x] §3 done: one-time initial password set via **Actions → Reset Password** (throwaway, stored nowhere) — password now `******`, expiry `2026-12-16 06:58:08Z`, so the forced change is armed (2026-12-16)
 - [x] §4 done: first Web UI login as `jarek` forced the password change via the inline **Reset Password and Log in** form; expiry moved to 2027-03-16 06:59:14Z (2026-12-16)
 - [ ] §5 done: one random 20-byte secret encoded **two** ways (`openssl rand -hex 20` for the uTrust, Base32 for FreeIPA's Key field — the wrong encoding returns `IPA Error 903`); `jarek-totp` created **as admin** with the Base32 Key and **Clock interval 30**; the hex programmed into the uTrust FIDO2 NFC+ OATH-TOTP slot (NFC+ SKU, research 54); **the token proven time-based** (two touches inside one 30 s window return the *same* code); the stale auto-UUID token **deleted** so exactly one token remains (verified: TOTP / sha1 / 6 / 30 / no offset); **no seed stored anywhere** — *(2026-12-16: token created, single, correct parameters, and it types codes — but it emits a new code per touch, so the time-based proof fails; see the blocker above)*
