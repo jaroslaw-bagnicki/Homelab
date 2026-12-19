@@ -280,11 +280,11 @@ order.
 account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
 
 - **Rollout order (item 9).** M1 server and M2 backup/restore are done (runbooks
-  [41](41-deploy-freeipa-server.md), [48](48-freeipa-backup-restore.md)). M3 is the **pilot client +
+  [41](../runbooks/41-deploy-freeipa-server.md), [48](../runbooks/48-freeipa-backup-restore.md)). M3 is the **pilot client +
   the operator account**; M4 is fleet enrolment (former M6). The HBAC + central `sudo` milestone
   (former M4) is **deferred beyond stage 3**, and the LDAPS endpoint + `svc-authentik` bind account
-  (former M5) moved to #165 / stage 3. Runbooks: [51](51-freeipa-operator-account.md) (operator account —
-  run first) and [49](49-freeipa-pilot-client.md) (disposable pilot client).
+  (former M5) moved to #165 / stage 3. Runbooks: [51](../runbooks/51-freeipa-operator-account.md) (operator account —
+  run first) and [49](../runbooks/49-freeipa-pilot-client.md) (disposable pilot client).
 - **`allow_all` HBAC posture.** The server was installed with `--no-hbac-allow`; M3 deliberately adds
   the `allow_all` rule and documents it. This is safe while the operator is the
   **only human directory user** — `svc-` workload users are `/sbin/nologin` and cannot log in

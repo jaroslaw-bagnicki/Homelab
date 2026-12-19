@@ -1,8 +1,8 @@
 # ipa_client role
 
 Idempotent FreeIPA **client enrolment** — issue [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164)
-M3 (pilot) and M4 (fleet), decision [ADR 43](../../../../docs/decisions/43-freeipa-domain-realm.md),
-runbook [49](../../../../docs/runbooks/49-freeipa-pilot-client.md).
+M3 (pilot) and M4 (fleet), decision [ADR 43](../../../docs/decisions/43-freeipa-domain-realm.md),
+runbook [49](../../../docs/runbooks/49-freeipa-pilot-client.md).
 
 ## What it does
 
