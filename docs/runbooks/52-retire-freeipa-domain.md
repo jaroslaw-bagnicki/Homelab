@@ -327,6 +327,28 @@ Per the state-docs rule, the map changes in the same change as the teardown:
   inventory entries and `playbook-ipa.yml` / `playbook-ipapilot.yml`; add retired banners to the ca-signing-kit IPA docs, research 41/46/48/51/59 and idea 13.
   The ADRs themselves already carry their amendments — no further edits there.
 
+> **Execution record — 2026-12-20** · operator-directed onto this branch (the "separate PR" note
+> above overridden by the operator):
+>
+> - **Trackers** — #164 closing comment posted (CA serial `368CFCE5393D43159345FC04C42719DC` +
+>   executed checklist; the issue was already closed after PR #220); #165 and #168 commented
+>   (ADR 55 + amended ADRs 44/45) and closed as *Not planned*.
+> - **Repo wind-down** — removed `ansible/workloads/freeipa/` (incl. its `freeipa_server` role),
+>   roles `ipa_host`/`ipa_client`, `host_vars/ipa.yml` + `ipapilot.yml`, the `ipa` inventory entry
+>   and the `[ipaclients]` group, `playbook-ipa.yml`/`playbook-ipapilot.yml`, and
+>   `scripts/New-HomelabFreeIpaPasswords.ps1` (removed beyond the list above: it would have
+>   recreated the purged Key Vault secrets — flagged to the operator). References cleaned in
+>   `playbook-security.yml`, `ansible/README.md`, `roles/README.md`, `docs/workloads.md`,
+>   `docs/plans/01` and runbook 40; inventory re-validated (`ansible-inventory --list`) and
+>   `playbook-security.yml` re-linted (0 failures). Retired banners added to the ca-signing-kit
+>   IPA docs (v1 `04-signing-ipa-ca.md`, v2 `New-IpaCa.ps1`, both kit READMEs) and research
+>   41/46/48/51/59 + idea 13. Runbooks 41/48/49/51 already carried retired banners (headers +
+>   index) from PR #220; ADRs untouched per above.
+> - **Open caveats** — the CA-serial checklist box stays unchecked: the `nas` (192.168.2.209)
+>   trust store is unverified (SSH unreachable during the run; operator to confirm manually).
+>   Tenda port forwards toward `.250`/`.217` also remain operator-confirmed (OPNsense was never
+>   deployed; the live gateway is the Tenda Nova mesh).
+
 ## Verification checklist
 
 - [x] §1 detection table recorded in the #164 comment before any change
@@ -338,7 +360,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [x] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
 - [x] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
-- [ ] #164 closed with the summary comment; #165 and #168 commented
+- [x] #164 closed with the summary comment; #165 and #168 commented
 
 ## References
 

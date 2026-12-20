@@ -184,7 +184,7 @@ ansible-playbook ansible/playbooks/playbook-ca.yml --diff
 > targets exactly one host, so applying a `security` change fleet-wide costs one full run per node —
 > ~19 min for seven, measured 2026-11-15. `playbook-security.yml` covers the fleet in **one play**, so
 > `forks` parallelises it and the wall time is the slowest host (~1 min). It applies `ca_trust` then
-> `security` and nothing else; `router` (FreeBSD, REST API) and `ipa` (EL guest, `ipa_host`) are
+> `security` and nothing else; `router` (FreeBSD, REST API) is
 > excluded.
 >
 > ```powershell

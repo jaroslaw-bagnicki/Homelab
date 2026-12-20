@@ -1,5 +1,10 @@
 # 04 — Signing the FreeIPA CA
 
+> 🪦 **Retired 2026-12-20** — the FreeIPA CA signed here belonged to the withdrawn domain
+> ([ADR 55](../../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history;
+> the CA is retired per [runbook 52 §9](../../runbooks/52-retire-freeipa-domain.md) — serial
+> `368CFCE5393D43159345FC04C42719DC`, private key destroyed with VM 250. **Do not execute.**
+
 Signs `ipa.csr` with the offline root, making the FreeIPA CA a sibling under the fleet root
 ([ADR 42](../../decisions/42-pki-topology-sibling-cas.md)). This is [runbook 41](../../runbooks/41-deploy-freeipa-server.md) §7.
 
