@@ -248,6 +248,18 @@ Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv | Where-Object Name -like 'fre
 Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -InRemovedState | Where-Object Name -like 'freeipa*'
 ```
 
+> **Execution record — 2026-12-20** · operator-confirmed, executed from the dev container
+> (Azure PowerShell):
+>
+> - Removed the 3 active secrets (`freeipa-admin-password`, `freeipa-directory-manager-password`,
+>   `freeipa-test-user-password`); all 3 appeared in the soft-deleted state and were **purged**
+>   (`-InRemovedState -Force`) — unrecoverable. (`freeipa-client-otp-ipapilot` never existed.)
+> - Verified: active list `[]` and `-InRemovedState` list `[]` — no `freeipa*` secrets remain in
+>   either list.
+>
+> **Next:** §9 (retire the Dogtag CA record — serial from the signing workstation) awaits operator
+> confirmation.
+
 ## 9. Retire the Dogtag CA record
 
 The IPA CA certificate was signed by the offline fleet root in the ca-signing-kit ceremony
@@ -296,7 +308,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [x] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
 - [x] No IPA port rules on the `pve2` host firewall or OPNsense
 - [x] uTrust OTP slot cleared
-- [ ] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
+- [x] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
 - [ ] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
 - [ ] #164 closed with the summary comment; #165 and #168 commented
