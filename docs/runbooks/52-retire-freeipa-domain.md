@@ -286,8 +286,9 @@ any `ipa-ca.crt` found in a client's trust store was a hand import and must be d
 >   the whole retirement.
 > - Trust stores: `ca_trust` role grep — no IPA entries. Subject search (`LAB.INTERNAL`) across
 >   `/etc/ssl/certs` + `/usr/local/share/ca-certificates` on `lab`, `pve1`, `pve2`, `edge`,
->   `vtstack`, `ca`: **no host carries the IPA CA**. `nas` (192.168.2.209) could not be checked —
->   SSH timed out twice; operator to verify manually or retry.
+>   `vtstack`, `ca`: **no host carries the IPA CA**. `nas` (192.168.2.209) was offline during the
+>   run (ARP INCOMPLETE — could not be checked); the operator confirmed on 2026-12-20 that the
+>   Dogtag CA was **never installed on `nas`**, closing the gap.
 >
 > **Next:** §10 (state docs tombstones) awaits operator confirmation.
 
@@ -344,10 +345,11 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 >   IPA docs (v1 `04-signing-ipa-ca.md`, v2 `New-IpaCa.ps1`, both kit READMEs) and research
 >   41/46/48/51/59 + idea 13. Runbooks 41/48/49/51 already carried retired banners (headers +
 >   index) from PR #220; ADRs untouched per above.
-> - **Open caveats** — the CA-serial checklist box stays unchecked: the `nas` (192.168.2.209)
->   trust store is unverified (SSH unreachable during the run; operator to confirm manually).
->   Tenda port forwards toward `.250`/`.217` also remain operator-confirmed (OPNsense was never
->   deployed; the live gateway is the Tenda Nova mesh).
+> - **Caveats** — the `nas` (192.168.2.209) trust store could not be checked during the run (host
+>   offline, ARP INCOMPLETE); the operator confirmed on 2026-12-20 that the Dogtag CA was never
+>   installed on `nas`, so the CA-serial checklist box is checked. Tenda port forwards toward
+>   `.250`/`.217` remain operator-confirmed (OPNsense was never deployed; the live gateway is the
+>   Tenda Nova mesh).
 
 ## Verification checklist
 
@@ -358,7 +360,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [x] No IPA port rules on the `pve2` host firewall or OPNsense
 - [x] uTrust OTP slot cleared
 - [x] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
-- [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
+- [x] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
 - [x] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
 - [x] #164 closed with the summary comment; #165 and #168 commented
 
