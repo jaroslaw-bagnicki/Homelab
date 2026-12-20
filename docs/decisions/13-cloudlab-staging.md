@@ -1,8 +1,15 @@
 # Use Contabo Cloud VPS 10 as Staging Environment for Homelab
 
 **Date:** 2026-06-16
-**Last revised:** 2026-07-26
-**Status:** Implemented
+**Last revised:** 2026-12-20
+**Status:** Implemented (retired 2026-12-16)
+
+> 🪦 **Retired 2026-12-16** — the VPS was destroyed (Contabo termination) and its operational
+> config removed in [PR #227](https://github.com/jaroslaw-bagnicki/Homelab/pull/227). This ADR
+> stays as the decision record and the rebuild map: provisioning per
+> [runbook 10](../runbooks/10-vps-playground.md) and [runbook 11](../runbooks/11-cntb-cli.md),
+> teardown procedure per [runbook 53](../runbooks/53-retire-fleet-node.md), deleted config
+> recoverable from git history.
 
 ---
 
