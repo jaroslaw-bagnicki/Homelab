@@ -37,7 +37,7 @@ metrics. A disposable **Contabo VPS** hosts the staging workloads.
 | **OMV NAS** — HP ProLiant ML110 | incumbent backup target |
 | **Edge Ingress** — Dell Wyse 3040 (`edge`) | dedicated public ingress — `cloudflared` + Caddy |
 | **OPNsense Router** — Fujitsu Futro S930 | LAN edge router / firewall |
-| **Cloudlab VPS** — Contabo | staging for Ansible + hosted workloads |
+| **Cloudlab VPS** — Contabo 🪦 | retired 2026-12-16 — was staging for Ansible + hosted workloads |
 
 Hardware roster only — statuses, workloads and sequencing live on the
 [Overview](docs/overview.md) board, and per-node specs in [Hardware](docs/hardware.md).

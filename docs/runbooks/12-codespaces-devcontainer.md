@@ -137,14 +137,7 @@ az version              # Azure CLI
 ## SSH to the VPS from the DevContainer
 
 The dev container starts `ssh-agent` but loads **no** SSH identity: an `ssh` call or an Ansible run
-fails until you load one deliberately. `cloudlab` (the Contabo VPS) is not certificate-enabled, so it
-keeps its own key:
-
-```powershell
-./scripts/Import-HomelabCloudlabKey.ps1
-```
-
-Everything else on the fleet takes a step-ca certificate instead — `automation` for operator
+fails until you load one deliberately. Everything on the fleet takes a step-ca certificate instead — `automation` for operator
 automation, `agent-ai` for an AI agent, and the fleet key only for break-glass. The
 [`fleet-connect` skill](../../.github/skills/fleet-connect/SKILL.md) lists the loaders; each one runs
 `Reset-HomelabSshIdentity.ps1` first, so a new identity replaces the previous one instead of

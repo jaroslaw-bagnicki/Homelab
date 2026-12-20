@@ -72,13 +72,9 @@ and writes **no** journal line, so a long outage is indistinguishable from a qui
 `storage.keep.rejected` needs filesystem storage, which
 [ADR 24](../decisions/24-edge-ingress-appliance.md) forbids on the eMMC.
 
-**The `docker_host` rotation is role-wide, so `cloudlab` gets it too.** The cap was added for the
-collector's benefit but lives in a shared role, and `ansible/playbooks/playbook.yml` runs `docker_host`
-against the VPS: its next run **creates `/etc/docker/daemon.json` and restarts Docker**, bouncing every
-container there (Caddy, `cloudflared`, Zot, three OpenCode instances, Portainer). `cloudlab` has **no
-collector** — [ADR 36](../decisions/36-log-collector-fluentbit.md) keeps it off-LAN — and its existing
-containers keep unbounded logs until they are recreated, so the only immediate effect is the restart.
-Apply that playbook deliberately, not as a side effect of this rollout.
+> *(Retired 2026-12-20: this paragraph recorded the one-time Docker restart `cloudlab` would have taken
+> from the role-wide `docker_host` log cap via the since-removed `playbook.yml`. The VPS is destroyed
+> and the playbook is gone; the cap itself is unchanged and still role-wide.)*
 
 ## Prerequisites
 

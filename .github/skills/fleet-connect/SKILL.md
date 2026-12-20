@@ -1,27 +1,24 @@
 ---
 name: fleet-connect
 description: >-
-  SSH connectivity to any Homelab fleet node (cloudlab VPS, lab M910q, edge
-  Wyse 3040, pve1 Wyse 5070 Proxmox, pve2 OptiPlex 7050 Proxmox, nas Beetle M-III) from the right control node — for
+  SSH connectivity to any Homelab fleet node (lab M910q, edge Wyse 3040, pve1 Wyse 5070
+  Proxmox, pve2 OptiPlex 7050 Proxmox, nas Beetle M-III) from the right control node — for
   Ansible playbooks, ad-hoc shell access, file transfer, and AI agents
   (opencode, Copilot, …) that need to reach a node. Covers the step-ca SSH
   certificate (the daily path, ADR 41), the break-glass fleet key, ssh-agent
   setup, per-host reachability, known connectivity pitfalls, and verification.
-  USE FOR: running ansible-playbook against cloudlab/lab/pve1/pve2/edge/nas/vtstack/ca,
+  USE FOR: running ansible-playbook against lab/pve1/pve2/edge/nas/vtstack/ca,
   SSH/SCP to a fleet node, getting an agent-ai or automation certificate, loading the
   break-glass fleet key, AI agent SSH access to a node, troubleshooting SSH to a
   fleet node.
-  DO NOT USE FOR: provisioning the VPS (use cntb CLI), modifying the VPS in the
-  Contabo portal, setting up the physical nodes (use runbooks 24/25/28/32/42).
+  DO NOT USE FOR: setting up the physical nodes (use runbooks 24/25/28/32/42).
 when:
-  - "ansible-playbook cloudlab"
   - "ansible-playbook lab"
   - "ansible-playbook edge"
   - "ansible-playbook pve1"
   - "ansible-playbook pve2"
   - "ansible-playbook nas"
   - "run playbook against a fleet node"
-  - "ssh to cloudlab"
   - "ssh to lab"
   - "ssh to edge"
   - "ssh to pve1"
@@ -29,7 +26,6 @@ when:
   - "ssh to nas"
   - "SSH key fleet"
   - "load fleet key"
-  - "connect to cloudlab"
   - "connect to lab"
   - "connect to edge"
   - "connect to pve1"
@@ -50,7 +46,7 @@ when:
 
 # Fleet SSH Connectivity
 
-Every fleet node (`cloudlab`, `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, `ca`) accepts SSH as
+Every fleet node (`lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, `ca`) accepts SSH as
 **`fleetadm`**. Since [ADR 41](../../../docs/decisions/41-ssh-certificates-step-ca.md) you
 get in with a **certificate issued by step-ca**, not with a key: an **`agent-ai`**
 certificate for AI agents, an **`automation`** certificate for Ansible. Both are
@@ -96,9 +92,6 @@ $env:AZURE_CLIENT_SECRET = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Na
 - **`AZURE_*` is the controller service principal**, `codespaces-sp-*` in `homelab-bysxdb-kv` — not
   the interactive account. The `azure.azcollection` lookups inside the roles read it from the
   environment, and each role asserts it before doing anything.
-- **`cloudlab` uses a different preflight** — it is not certificate-enabled: run
-  `./scripts/Import-HomelabCloudlabKey.ps1` in the shell that runs its playbook.
-
 ## Certificate (daily path)
 
 `profile.ps1` starts `ssh-agent` and establishes the Azure context each session — but it loads
@@ -142,23 +135,10 @@ Use it when the CA is down, a certificate cannot be issued, or a rebuilt host ha
 bootstrap role of this key. It is added with a 1 h lifetime (`ssh-add -t 1h`); drop it earlier
 with `ssh-add -D`.
 
-## `cloudlab`: the VPS key
-
-`cloudlab` has no route to `ca.internal`, so it is not certificate-enabled and keeps its own key —
-`cloudlab-vps-key-priv` in `homelab-bysxdb-kv` — loaded explicitly:
-
-```powershell
-./scripts/Import-HomelabCloudlabKey.ps1
-```
-
-Run it in the shell that will run the playbook: it starts an `ssh-agent`, exports the socket and
-loads the key. Nothing loads it at session start.
-
 ## Per-host reachability
 
 | Node | IP | Reachable from | Playbook |
 |---|---|---|---|
-| `cloudlab` | `173.249.27.13` | anywhere (public IP) | `ansible/playbooks/playbook.yml` |
 | `lab` | `192.168.2.200` | LAN workstation (`192.168.2.0/24`) | `ansible/playbooks/playbook-lab.yml` |
 | `pve1` | `192.168.2.201` | LAN workstation (`192.168.2.0/24`) | `ansible/playbooks/playbook-pve1.yml` |
 | `pve2` | `192.168.2.202` | LAN workstation (`192.168.2.0/24`) | `ansible/playbooks/playbook-pve2.yml` |
@@ -172,24 +152,17 @@ playbooks) from a machine on `192.168.2.0/24`, with a certificate or the break-g
 its agent (see runbooks 24/25/28/32/42). All nodes are on `fleetadm` (ADR 28) and each has a
 playbook in the table above.
 
-**`cloudlab` is the exception**: it has no route to `ca.internal`, so it is not
-certificate-enabled — it keeps the pinned host key and authenticates with the
-`cloudlab-vps-key-priv` key (`scripts/Import-HomelabCloudlabKey.ps1`), or the break-glass fleet key
-([ADR 41](../../../docs/decisions/41-ssh-certificates-step-ca.md)). The retired ML110 NAS
-(`omv`, `192.168.2.210`) is not a connection target; `nas` — the Wincor Beetle M-III — is
-its successor
-([ADR 29](../../../docs/decisions/29-nas-backup-target-beetle-m3-omv.md)).
+The retired ML110 NAS (`omv`, `192.168.2.210`) is not a connection target; `nas` — the Wincor
+Beetle M-III — is its successor ([ADR 29](../../../docs/decisions/29-nas-backup-target-beetle-m3-omv.md)).
 
 ## Connecting to a Node
 
 ### Ansible playbooks
 
-From the repo root, with the `automation` certificate — or the cloudlab key for `cloudlab` —
-in the agent:
+From the repo root, with the `automation` certificate in the agent:
 
 ```powershell
 cd /workspaces/Homelab
-ansible-playbook ansible/playbooks/playbook.yml          # cloudlab
 ansible-playbook ansible/playbooks/playbook-lab.yml      # lab (LAN workstation)
 ansible-playbook ansible/playbooks/playbook-pve1.yml      # pve1 (LAN workstation)
 ansible-playbook ansible/playbooks/playbook-pve2.yml      # pve2 (LAN workstation)
@@ -206,7 +179,6 @@ ansible-playbook ansible/playbooks/playbook-nas.yml      # nas (LAN workstation)
 ### Direct SSH & file transfer (ad-hoc)
 
 ```powershell
-ssh cloudlab                        # dev container
 ssh fleetadm@192.168.2.200          # lab from a LAN workstation
 scp file.txt fleetadm@192.168.2.200:/tmp/   # copy to lab (LAN workstation)
 ```
@@ -230,8 +202,6 @@ certificate — one shared principal, a per-agent key ID:
 - An agent's `ssh-agent` dies with the terminal that started it. Pin a stable socket so a
   later shell — or a playbook run — still finds the certificate:
   `SSH_AUTH_SOCK=/tmp/agent-ai.sock ssh-agent -a /tmp/agent-ai.sock`.
-- An agent on `cloudlab` that must reach another node needs the credential loaded in
-  *cloudlab's* agent; nothing propagates it for you.
 - LAN-only nodes require the agent to run on a machine on `192.168.2.0/24` (runbooks
   24/25/28/32).
 - The principal is shared by design: a host can deny the AI class, not one agent. Deleting
@@ -328,8 +298,7 @@ read `ansible.cfg` from world-writable directories as a security measure.
 | Principal mapping | `/etc/ssh/auth_principals/<user>` on each host |
 | Client trust | `@cert-authority *.internal,192.168.2.*` in `~/.ssh/known_hosts` |
 | Break-glass key | `homelab-bysxdb-kv/fleetadm-key-priv` (comment `fleetadm@homelab`), 1 h lifetime |
-| `cloudlab` key | `homelab-bysxdb-kv/cloudlab-vps-key-priv` — `scripts/Import-HomelabCloudlabKey.ps1` |
-| Identity loaders | `Initialize-HomelabFleetSession.ps1` (preflight — agent + certificate + AKV principal) · `Get-HomelabSshAutomationCert.ps1` · `Get-HomelabSshAgentCert.ps1 -Agent <name>` · `Import-HomelabFleetKey.ps1` · `Import-HomelabCloudlabKey.ps1` |
+| Identity loaders | `Initialize-HomelabFleetSession.ps1` (preflight — agent + certificate + AKV principal) · `Get-HomelabSshAutomationCert.ps1` · `Get-HomelabSshAgentCert.ps1 -Agent <name>` · `Import-HomelabFleetKey.ps1` |
 | Identity reset | `scripts/Reset-HomelabSshIdentity.ps1` — empties the agent and clears `~/.ansible/cp` on every load |
 | Key Vault | `homelab-bysxdb-kv` |
 | Ansible inventory | `ansible/inventory.ini` |

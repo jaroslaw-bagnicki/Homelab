@@ -63,7 +63,6 @@ after `security`:
 | `edge` | `ansible/playbooks/playbook-edge.yml` |
 | `nas` | `ansible/playbooks/playbook-nas.yml` |
 | `vtstack` | `ansible/playbooks/playbook-logs.yml` |
-| `cloudlab` | `ansible/playbooks/playbook.yml` |
 
 Run the rollout **twice**: the first run installs the root and fires `update-ca-certificates`; the
 second must report `changed=0` for the `ca_trust` tasks.
