@@ -1,7 +1,7 @@
 ---
 common_enable_avahi: false
-# Fleet resolver (ADR 40) — Technitium on `edge`. Empty disables the pin (cloudlab has
-# no LAN route; edge owns its own resolver). Only the host writes it: guest containers
+# Fleet resolver (ADR 40) — Technitium on `edge`. Empty disables the pin (edge owns its
+# own resolver). Only the host writes it: guest containers
 # inherit it, because PVE rewrites their /etc/resolv.conf from this file at every start.
 common_dns_server: "192.168.2.240"
 common_dns_search: internal
@@ -20,7 +20,7 @@ common_ssh_fleet_key_options: "no-port-forwarding,no-agent-forwarding,no-X11-for
 # OS patching (ADR 57) — this role is the single owner of unattended-upgrades on every
 # Debian/Ubuntu host. host_vars pick the class (`common_patch_class`) and may override any
 # effective var; `common_patch_enabled: false` is an active off-switch (nas until the
-# OMV → TrueNAS move #187, cloudlab while decommissioning #65): a lexically-last override
+# OMV → TrueNAS move #187): a lexically-last override
 # drop-in gates off the unattended run and the posture reporter is removed, without
 # touching files the role does not own. ${distro_id}/${distro_codename}
 # in the origins are expanded by apt itself, not by Ansible.

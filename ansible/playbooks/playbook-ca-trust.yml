@@ -3,8 +3,7 @@
 # without re-running the base, security, NUT, Netdata or Fluent Bit roles.
 # Needs AZURE_CLIENT_ID / AZURE_CLIENT_SECRET / AZURE_TENANT_ID for the CA root lookup.
 # `ca` is excluded: the CA guest installs root + intermediate for its own TLS (runbook 35 §7).
-# Control node per host: `cloudlab` from the dev container (`--limit cloudlab`), the LAN nodes
-# from a workstation (`--limit 'physical:proxmox_guests'`).
+# Control node: the LAN nodes from a workstation (`--limit 'physical:proxmox_guests'`).
 # `router` is excluded too: it is a FreeBSD appliance driven over its REST API, and this
 # role's trust-store steps are Linux-only (apt / update-ca-certificates).
 - name: Apply the fleet CA root trust
