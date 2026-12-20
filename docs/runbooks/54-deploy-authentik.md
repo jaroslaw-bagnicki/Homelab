@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§6 done, §7 steps 1–4 done (2026-12-20), §8–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§7 done (2026-12-20), §8–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -344,7 +344,7 @@ check loops. The outpost hop (`edge` → `pve2`) is TLS per ADR 44 item 9; if th
 outpost's HTTPS listener proves unusable, the fallback is an external proxy outpost on
 `edge` and earns an ADR 34 exception row — never a plaintext path.
 
-## 7. Local identity + MFA — in progress (steps 1–3 done; WebAuthn MFA enrolled 2026-12-20)
+## 7. Local identity + MFA — done 2026-12-20
 
 Authentik-local users are the only source (ADR 44 amendment 2026-12-19) — no LDAPS bind,
 no directory sync. **First login:** on first start Authentik prints a one-time initial `akadmin`
@@ -426,9 +426,11 @@ against the pinned release.) Then:
 >   IdP-independent path (Proxmox PAM via `fleetadm`, or console) is still required and
 >   untested ([ADR 44](../decisions/44-authentik-identity-provider.md) item 6).
 >
-> **Remaining (operator-hands-on):** set `akadmin`'s email (still `root@example.com`).
-> jarek's initial password was rotated by the operator (2026-12-20); the stale initial
-> password was removed from Key Vault (soft-deleted, auto-purges after the 7-day retention).
+> **§7 closed 2026-12-20:** `akadmin`'s email set to `jarek@bagnicki.net` via API PATCH
+> (operator-directed — both accounts now share the operator address for notifications).
+> jarek's initial password was rotated by the operator and the stale initial password
+> removed from Key Vault (soft-deleted, auto-purges after the 7-day retention).
+> MFA enforcement decision recorded in Follow-ups: never block `akadmin`.
 >
 > ⚠ **Gap found — MFA is not mandatory for group members.** Verified on the live instance
 > (2026-12-20) with the API — note the correction to the first reading of this stage:
@@ -556,7 +558,7 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§6 done, §7 in progress; §8–§10 pending — run step-by-step
+Executed on: **2026-12-20** (§1–§7 done; §8–§10 pending — run step-by-step
 with operator confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
@@ -569,7 +571,7 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [x] §7 WebAuthn MFA enrolled on the uTrust FIDO2 token (AAGUID verified, no seed created) (2026-12-20)
 - [x] §7 operator login with MFA works end-to-end (device `last_used` matches the login); `akadmin` break-glass login verified 2026-12-20
 - [x] §7 jarek's initial password rotated (operator-confirmed 2026-12-20; stale copy removed from KV)
-- [ ] §7 `akadmin` email set (still `root@example.com`)
+- [x] §7 `akadmin` email set to `jarek@bagnicki.net` (2026-12-20) — §7 complete
 - [ ] §7 **MFA enforced** — deferred by operator decision (2026-12-20): enforcing MFA must
       never block `akadmin` (owns no device); `not_configured_action` stays `skip` until a
       scoped policy can exempt the break-glass account (§7 gap)
