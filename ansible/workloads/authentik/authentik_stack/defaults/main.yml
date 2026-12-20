@@ -1,7 +1,7 @@
 ---
 # Authentik stack (ADR 44, stage 3 / #226) — tunables for the Compose deploy on the
 # `auth` guest (LXC 250 on pve2). Image tags are pinned here; verify them against the
-# current Authentik release notes at execution time (runbook 53 §5).
+# current Authentik release notes at execution time (runbook 54 §5).
 
 authentik_dir: /opt/authentik
 authentik_env_file: "{{ authentik_dir }}/authentik.env"

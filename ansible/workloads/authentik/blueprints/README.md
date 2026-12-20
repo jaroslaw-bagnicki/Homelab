@@ -5,7 +5,7 @@ exploring, the repository is the source. The role copies this directory to
 `/opt/authentik/blueprints/` on the guest (mounted into the server container at
 `/blueprints:ro`).
 
-**Applying** happens at execution time (runbook 53 §7–§8), against the pinned release —
+**Applying** happens at execution time (runbook 54 §7–§8), against the pinned release —
 validate every file then; blueprint schema drifts between releases. Initial content:
 
 - `00-groups.yml` — the authorization groups. `homelab-ssh` membership gates the

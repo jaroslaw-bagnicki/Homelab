@@ -15,7 +15,7 @@
 # See:
 #   ansible/workloads/authentik/README.md        ansible-side facts
 #   docs/workloads.md                            general rules + index
-#   docs/runbooks/53-deploy-authentik.md         operational steps
+#   docs/runbooks/54-deploy-authentik.md         operational steps
 - name: Deploy the Authentik identity provider on the auth guest
   hosts: auth
   become: true

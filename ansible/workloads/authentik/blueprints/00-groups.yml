@@ -1,5 +1,5 @@
 # Initial blueprint — the authorization groups (ADR 44, stage 3 / #226 M3).
-# Applied at execution time; validate against the pinned Authentik release (runbook 53 §7).
+# Applied at execution time; validate against the pinned Authentik release (runbook 54 §7).
 version: 1
 metadata:
   name: homelab-groups

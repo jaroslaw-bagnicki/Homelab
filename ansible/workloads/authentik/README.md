@@ -4,7 +4,7 @@ Deploys the fleet identity provider on the `auth` guest (**LXC 250, `192.168.2.2
 `pve2`**) per [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) and
 [ADR 44](../../../docs/decisions/44-authentik-identity-provider.md) (amended 2026-12-19:
 **Authentik-local users** are the only source). Operational steps:
-[runbook 53](../../../docs/runbooks/53-deploy-authentik.md).
+[runbook 54](../../../docs/runbooks/54-deploy-authentik.md).
 
 ## Shape
 
@@ -27,7 +27,7 @@ Deploys the fleet identity provider on the `auth` guest (**LXC 250, `192.168.2.2
   root-only `authentik.env` (mode `0600`); the Compose file carries no secret.
 - **Blueprints** — `blueprints/` holds the configuration-as-code (ADR 44 item 11); the
   UI is for exploring, the repository is the source. Applied at deploy/execution time;
-  validate each file against the pinned release (runbook 53 §7).
+  validate each file against the pinned release (runbook 54 §7).
 
 ## Idempotency nuance (measured pattern from runbook 33)
 
@@ -42,7 +42,7 @@ are deliberate: edit the tag in `defaults/main.yml`, re-run with `--diff`.
 - Env flag names in `templates/authentik.env.j2` (`AUTHENTIK_DISABLE_UPDATE_CHECK`,
   `AUTHENTIK_ERROR_REPORTING__ENABLED`, `AUTHENTIK_BOOTSTRAP_TOKEN`) against the pinned
   release's documentation.
-- Health endpoints used in runbook 53 §5 (`/-/health/live/`, `/-/health/ready/`).
+- Health endpoints used in runbook 54 §5 (`/-/health/live/`, `/-/health/ready/`).
 
 ## Run
 

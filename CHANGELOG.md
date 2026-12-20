@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
-- **(feat)** Author the Authentik stage-3 implementation — runbook 53, the `authentik` Ansible workload + blueprints, LXC 250 `auth` (`.250`) on `pve2`, local users per ADR 44 — [runbook 53](docs/runbooks/53-deploy-authentik.md) · [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)
+- **(feat)** Author the Authentik stage-3 implementation — runbook 54, the `authentik` Ansible workload + blueprints, LXC 250 `auth` (`.250`) on `pve2`, local users per ADR 44 — [runbook 54](docs/runbooks/54-deploy-authentik.md) · [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)
 
 - **(feat)** Fleet-wide OS patching policy — `unattended-upgrades` via the `common` role with per-class reboots and daily posture in VictoriaLogs — [ADR 57](docs/decisions/57-os-patching-policy.md)
 - **(fix)** Pin the Azure Arc Microsoft repo to its keyring — apt cache updates failed on lab after Microsoft's signing-key rotation — [azure_arc role](ansible/roles/azure_arc/tasks/main.yml)
