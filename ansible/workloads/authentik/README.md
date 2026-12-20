@@ -26,8 +26,12 @@ Deploys the fleet identity provider on the `auth` guest (**LXC 250, `192.168.2.2
   `authentik-postgres-password`, `authentik-bootstrap-token`. They land only in the
   root-only `authentik.env` (mode `0600`); the Compose file carries no secret.
 - **Blueprints** — `blueprints/` holds the configuration-as-code (ADR 44 item 11); the
-  UI is for exploring, the repository is the source. Applied at deploy/execution time;
-  validate each file against the pinned release (runbook 54 §7).
+  UI is for exploring, the repository is the source. Mounted at `/blueprints/custom`
+  (subpath — mounting over the whole `/blueprints` shadows the image's system
+  blueprints and crash-loops the server). **Auto-discovery does not pick the subpath
+  up** (observed 2026-12-20 on 2026.11.1): apply explicitly via
+  `POST /api/v3/managed/blueprints/validate/` then `/import/` (multipart `file` field,
+  bootstrap token or admin session) — runbook 54 §7.
 
 ## Idempotency nuance (measured pattern from runbook 33)
 
