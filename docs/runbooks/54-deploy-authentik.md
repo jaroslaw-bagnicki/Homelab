@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§6 done, §7 in progress (2026-12-20), §8–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§6 done, §7 steps 1–4 done (2026-12-20), §8–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -344,7 +344,7 @@ check loops. The outpost hop (`edge` → `pve2`) is TLS per ADR 44 item 9; if th
 outpost's HTTPS listener proves unusable, the fallback is an external proxy outpost on
 `edge` and earns an ADR 34 exception row — never a plaintext path.
 
-## 7. Local identity + MFA — in progress (steps 1–3 done 2026-12-20)
+## 7. Local identity + MFA — in progress (steps 1–3 done; WebAuthn MFA enrolled 2026-12-20)
 
 Authentik-local users are the only source (ADR 44 amendment 2026-12-19) — no LDAPS bind,
 no directory sync. **First login:** on first start Authentik prints a one-time initial `akadmin`
@@ -360,9 +360,12 @@ against the pinned release.) Then:
    schema at execution** (it drifts between releases).
 2. Create the **operator user** (`jarek`) locally; add it to **`homelab-ssh`** (the group
    that gates the step-ca OIDC application in §8) and to the admin group of your choice.
-3. **Enrol MFA on the uTrust FIDO2 NFC+ token with a FRESH seed** — the previous OTP hex
-   is compromised in git history (runbook 51/52) and must never be reused. Store no seed
-   anywhere; the token holds it.
+3. **Enrol MFA on the uTrust FIDO2 NFC+ token** — **WebAuthn (FIDO2/passkey), not TOTP.**
+   The earlier requirement was a *fresh TOTP seed* because the FreeIPA OTP hex is
+   compromised in git history (runbook 51/52); enrolling the token as a WebAuthn
+   authenticator avoids that entirely — **no seed is created or stored anywhere**, the
+   credential is generated on-device and never leaves it. (A TOTP slot would reintroduce
+   the compromised-OTP lineage for no benefit; FIDO2 also gives phishing resistance.)
 4. Keep **`akadmin` as break-glass** — credential in Key Vault (`authentik-akadmin-password`,
    stored above), documented and tested before any service is gated (ADR 44 item 6).
 5. Declare further providers/flows/apps as **blueprints in Git**
@@ -388,10 +391,36 @@ against the pinned release.) Then:
 >   permission gate did not block the bootstrap token; effective superuser comes via the
 >   group.
 >
-> **Remaining (operator-hands-on):** MFA enrolment on the uTrust FIDO2 with a fresh seed
-> (browser + physical token; fleet root must be trusted on workstation AND phone, runbook
-> 39), login verification (jarek + MFA, incognito refusal, akadmin break-glass), and
-> rotating jarek's initial password.
+> **Execution record — 2026-12-20 (step 3 — MFA enrolled)** · operator confirmed the
+> browser prompt; enrolment driven through the UI at `https://auth.internal/if/user/settings/credentials`
+> → **MFA Devices → Enroll → WebAuthn device** (the `default-authenticator-webauthn-setup`
+> flow), token attached and touched when prompted.
+>
+> - Device **`uTrust FIDO2 Security Key`** created, `type: WebAuthn Device`,
+>   `confirmed: true`, no MFA devices existed before — this is the first.
+> - **AAGUID `73402251-f2a8-4f03-873e-3cb6db604b03`** matches the uTrust FIDO2 family value
+>   from [research 54 §3](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) — so this is
+>   genuinely the hardware token, **not** Windows Hello / platform authenticator.
+> - WebAuthn stage `default-authenticator-webauthn-setup` defaults confirmed on 2026.11.1:
+>   `user_verification: preferred`, `resident_key_requirement: preferred`.
+> - Token's FIDO2 PIN is set (from the earlier diagnostic); enrolment needs touch, not PIN.
+>
+> **Remaining (operator-hands-on):** login verification (jarek + MFA end-to-end, incognito
+> refusal, `akadmin` break-glass) and rotating jarek's initial password.
+>
+> ⚠ **Gap found — MFA is not mandatory for group members.** The
+> `default-authentication-mfa-validation` stage (`20460f26…`) is bound at order 30 in
+> `default-authentication-flow` with **no policy bindings** and
+> **`not_configured_action: skip`** — a user who has enrolled no device passes the stage
+> unauthenticated by a second factor. Two consequences:
+> - The §8 exit gate (group-gated OIDC for `step-ca`) still holds — a non-member is refused
+>   the flow regardless of MFA — but **MFA itself is opt-in**. A `homelab-ssh` member who
+>   never enrols gets an SSH certificate with password-only login.
+> - Enforcing it needs a stage-policy binding (`not_configured_action: deny` bound to a
+>   group/expression, or an enrolment enforcer flow). Recommended shape: set the stage to
+>   `deny` and bind it to `homelab-ssh`, so group membership implies MFA. Tracked as a
+>   follow-up below — **not** applied here, since it changes the login flow for every user
+>   and must be a confirmed, separate change.
 
 **Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
 MFA is refused; `akadmin` break-glass login documented and tested.
@@ -497,13 +526,19 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [x] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN (2026-12-20)
 - [x] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design) (2026-12-20)
 - [x] §6 `https://auth.internal` serves a fleet-CA leaf (2026-12-20); WebAuthn trust on workstation + phone still operator-side (runbook 39)
-- [ ] §7 operator login with fresh-seed MFA works; `akadmin` break-glass tested
+- [x] §7 WebAuthn MFA enrolled on the uTrust FIDO2 token (AAGUID verified, no seed created) (2026-12-20)
+- [ ] §7 operator login with MFA works end-to-end; `akadmin` break-glass tested; jarek's initial password rotated
+- [ ] §7 **MFA enforced** — stage `not_configured_action` is `skip`, so enrolment is opt-in (§7 gap)
 - [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
 - [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
 - [ ] §10 backup pair restored in a rehearsal; rebuild gate proven; RTO recorded
 
 ## Follow-ups
 
+- **Make MFA mandatory** — bind `default-authentication-mfa-validation` with
+  `not_configured_action: deny` to `homelab-ssh` (or add an enrolment enforcer flow), so
+  group membership implies a second factor. Without it §7 enrolment stays opt-in and a
+  member who never enrols gets a password-only SSH certificate (§7 gap, 2026-12-20).
 - **Stage 4 (#166)** — human SSH certificates consume the §8 OIDC application.
 - **Backup re-point** — move the pair from interim B2 to the TrueNAS target when the
   cutover (idea 17 → superseding ADR 29) lands (ADR 44 amendment 2026-12-20).
