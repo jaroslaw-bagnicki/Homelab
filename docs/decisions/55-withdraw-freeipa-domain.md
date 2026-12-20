@@ -2,7 +2,10 @@
 
 **Date:** 2026-12-19  
 **Status:** Accepted  
-**Supersedes:** [ADR 43](43-freeipa-domain-realm.md)
+**Supersedes:** [ADR 43](43-freeipa-domain-realm.md)  
+**Amended:** 2026-12-20 — the Kerberized-SMB follow-up (decision #4 and the open follow-up in Consequences)
+is resolved by [ADR 56](56-mit-kdc-kerberized-smb.md): a bare MIT KDC adopted for passwordless SMB.
+This ADR's withdrawal stands unchanged.
 
 ---
 
