@@ -6,7 +6,8 @@
 identities become Authentik-local service accounts; the keytab question is deferred to the Kerberized-SMB
 follow-up ADR (2026-12-20). See the amendment note below.
 **Amended:** 2026-12-20 — the deferred keytab question is resolved by
-[ADR 56](56-mit-kdc-kerberized-smb.md): the SMB/NFS row re-establishes with a bare MIT KDC as owner. See the
+[ADR 56](56-mit-kdc-kerberized-smb.md): only the SMB portion of the mechanism-table row re-establishes with
+a bare MIT KDC as owner — NFS, GSSAPI LDAP and kernel-level file access stay withdrawn. See the
 amendment note below.
 
 ---
@@ -144,8 +145,8 @@ What does not change: one mechanism per protocol, OIDC `client_credentials` for 
 
 [ADR 56](56-mit-kdc-kerberized-smb.md) resolves the deferred keytab question: a bare MIT KDC (realm
 `INTERNAL`, LXC on `pve2`) becomes the Kerberos authority for SMB file access — machine and workload
-principals only, no human principals, no directory. The mechanism table's SMB/NFS row is re-established with
-the MIT KDC as owner; keytab custody (items 4–6: Key Vault, tmpfs injection, rotation) applies as written,
+principals only, no human principals, no directory. Only the **SMB** portion of the mechanism table's row is re-established with the MIT KDC as owner — NFS,
+GSSAPI LDAP and kernel-level file access remain withdrawn with the directory; keytab custody (items 4–6: Key Vault, tmpfs injection, rotation) applies as written,
 with rotation a managed runbook step because TrueNAS does not auto-refresh a dedicated keytab. What does not
 change: one mechanism per protocol, Authentik-local `svc-` accounts for HTTP, `step-ca` for SSH.
 

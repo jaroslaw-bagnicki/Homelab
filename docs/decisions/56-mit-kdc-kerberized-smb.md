@@ -78,8 +78,8 @@ people/HTTP authority and `step-ca` the SSH/TLS authority; the KDC owns only the
   two-authority procedure.
 - Single-KDC availability risk for *new* SMB mounts; existing tickets and break-glass local credentials
   bound it.
-- [ADR 45](45-workload-identity.md)'s mechanism table completes: the SMB/NFS row re-establishes with the MIT
-  KDC as owner (amendment note added there).
+- [ADR 45](45-workload-identity.md)'s mechanism table completes for SMB only: the SMB portion of its row re-establishes with the MIT KDC as
+  owner — NFS, GSSAPI LDAP and kernel-level file access stay withdrawn (amendment note added there).
 
 ### Alternatives Considered
 

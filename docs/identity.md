@@ -29,7 +29,7 @@ KDC stand on their own.
 |---|---|---|---|---|
 | **Authentik** | People, and `svc-` workload accounts for HTTP | "May this person use this web service?" — SSO, MFA, group gating | HTTP: OIDC, forward auth | [ADR 44](decisions/44-authentik-identity-provider.md) |
 | **step-ca** | Humans, hosts, AI agents | "Does this key belong to this person, host or agent?" — short-lived certificates | SSH (user + host), TLS, mTLS for services | [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [ADR 41](decisions/41-ssh-certificates-step-ca.md) · [ADR 42](decisions/42-pki-topology-sibling-cas.md) |
-| **MIT KDC** (Proposed) | Machines and workloads | "May this machine or workload mount this share?" — tickets from keytabs | SMB / NFS file access | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) |
+| **MIT KDC** (Proposed) | Machines and workloads | "May this machine or workload mount this share?" — tickets from keytabs | SMB file access | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) |
 
 Platform-native identity stays with its platform and is not part of this model's authorities: Entra service
 principals for Azure ([ADR 16](decisions/16-agent-identity-pattern.md)), k3s service-account tokens inside
