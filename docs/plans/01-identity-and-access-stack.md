@@ -2,11 +2,11 @@
 
 **Status**: 🔨 Active — stage 1 delivered; **stage 2 withdrawn 2026-12-19** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)
 supersedes ADR 43; rollback in [runbook 52](../runbooks/52-retire-freeipa-domain.md)); stages 3–5 rescoped to
-Authentik-local identities — see the stage notes below
+Authentik-local identities — see the stage notes below; **stage 6 (Kerberized SMB) added 2026-12-20** — [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed) resolves the deferred keytab question
 **Date**: 2026-10-27
 
 **Workstreams**: [SSH host + agent certs #161](https://github.com/jaroslaw-bagnicki/Homelab/issues/161) · [SSH identity loading #170](https://github.com/jaroslaw-bagnicki/Homelab/issues/170) · [SSH human certs #166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) · [FreeIPA #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) *(withdrawn 2026-12-19)* · [Authentik #165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) · [Workload identity #168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168)
-**Decisions**: [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (Accepted) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) (Accepted, amended 2026-12-19) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (Superseded by ADR 55) · [ADR 44](../decisions/44-authentik-identity-provider.md) (Accepted, amended 2026-12-19) · [ADR 45](../decisions/45-workload-identity.md) (Accepted, amended 2026-12-19) · [ADR 55](../decisions/55-withdraw-freeipa-domain.md) (Accepted 2026-12-19)
+**Decisions**: [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (Accepted) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) (Accepted, amended 2026-12-19) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (Superseded by ADR 55) · [ADR 44](../decisions/44-authentik-identity-provider.md) (Accepted, amended 2026-12-19) · [ADR 45](../decisions/45-workload-identity.md) (Accepted, amended 2026-12-19) · [ADR 55](../decisions/55-withdraw-freeipa-domain.md) (Accepted 2026-12-19) · [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed 2026-12-20)
 **Analysis**: [research 41](../research/41-machine-identity-kerberos.md) · [research 42](../research/42-authentik-hosting.md) · [research 43](../research/43-ssh-certificates-step-ca.md) · [research 46](../research/46-identity-and-access-stack.md) · [research 48](../research/48-pki-topology-step-ca-freeipa.md) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 **Ideas**: [11 Authentik](../ideas/11-authentik-idp.md) · [13 FreeIPA](../ideas/13-freeipa-domain-controller.md) · [15 second Proxmox node](../ideas/15-second-proxmox-node.md)
 
@@ -40,7 +40,8 @@ disagree, the ADR wins and this document is corrected.
 | **2** | ~~**FreeIPA domain**~~ — **withdrawn 2026-12-19** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)): M1+M2 delivered, M3 built but never passed its gate; rollback in [runbook 52](../runbooks/52-retire-freeipa-domain.md). Section kept as history below | [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) | — | — |
 | **3** | **Authentik IdP** — LXC on `pve2`, `auth.internal`, **Authentik-local users** (ADR 44 amendment 2026-12-19 — no LDAPS source, no directory sync), group-gated OIDC, first protected services, backup pair (now carrying people + MFA enrolment) | [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) | stage 1 only — no dependency on the withdrawn stage 2 | A group-less user is refused by the OIDC application; PostgreSQL dump + `AUTHENTIK_SECRET_KEY` restored together |
 | **4** | **Human certificates** — OIDC provisioner, `admin@internal` `enableSSHCA: false`, principals on final names, runbook, close-out (split out of #161) | [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) | stage 3 | A non-member **cannot** obtain a certificate; no human-held JWK path can mint an SSH certificate |
-| **5** | **Workload identity** — dev container and agent workloads: **Authentik-local `svc-` service accounts** (ADR 45 amendment 2026-12-19), Authentik client credentials, shared `agent-ai` certificates with per-agent key IDs; **keytab question deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) | [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) | stages 1, 3, 4 — one slice attaches to each | A workload obtains a token with no credential in git, the image or a persistent volume; a deactivated identity stops issuing immediately; the shared `agent-ai` principal carries a per-agent key ID |
+| **5** | **Workload identity** — dev container and agent workloads: **Authentik-local `svc-` service accounts** (ADR 45 amendment 2026-12-19), Authentik client credentials, shared `agent-ai` certificates with per-agent key IDs; **keytab question resolved 2026-12-20** by ADR 56 (stage 6) | [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) | stages 1, 3, 4 — one slice attaches to each | A workload obtains a token with no credential in git, the image or a persistent volume; a deactivated identity stops issuing immediately; the shared `agent-ai` principal carries a per-agent key ID |
+| **6** | **Kerberized SMB** — bare MIT KDC (realm `INTERNAL`) in an LXC on `pve2` for passwordless SMB; POC on TrueNAS first, then machine principals and workload keytabs | [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed) — owner issue TBD | stages 3, 5 + the TrueNAS target ([idea 17](../ideas/17-truenas-vs-omv-nas-os.md)) | A `sec=krb5` mount on TrueNAS works with a KDC-issued ticket; a workload mounts with no credential on disk |
 
 ## Stage 0 — Decisions
 
@@ -182,18 +183,16 @@ where they are proven together.
 | Authentik client-credentials provider | stage 3 (#165) | the HTTP identity, secret in Key Vault |
 | `agent-ai` certificate (opencode, Copilot, Hermes) | stage 1 (#161 M5) | the shared SSH identity; per-agent key ID for audit |
 | Dev-container credential flow | stages 1, 3, 4 | fleet root trusted in-container, device flow for the operator, `client_credentials` when unattended |
-| Keytab — **deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) | — | passwordless SMB requirement; MIT KDC + LLDAP vs Samba AD DC vs narrowed FreeIPA under evaluation |
+| Keytab — **resolved 2026-12-20** by [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed): bare MIT KDC, realm `INTERNAL`; built in stage 6 | stage 6 | passwordless SMB for machines and workloads; the TrueNAS POC is the gate |
 
 The boundaries the stage exists to hold ([ADR 45](../decisions/45-workload-identity.md)):
 
 - **Mechanism per protocol, one per service** — HTTP → Authentik; SSH → `step-ca`; Azure → Entra
-  ([ADR 16](../decisions/16-agent-identity-pattern.md)); pod internals → k3s service-account token. Kerberos
-  is **deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) — SMB speaks no OIDC.
+  ([ADR 16](../decisions/16-agent-identity-pattern.md)); pod internals → k3s service-account token. Kerberos is **resolved** by [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (2026-12-20, Proposed) — SMB speaks no OIDC; built in stage 6.
 - **IdP-local identities** — the identity is created once in Authentik; there is no directory to project
   from and no second authority to reconcile (ADR 44 amendment).
 - **A keytab only for a consumer that exists — and one now does.** Passwordless SMB (2026-12-20) is the
-  consumer; the keytab question (machine and workload tickets) is deferred to the Kerberized-SMB
-  follow-up ADR.
+  consumer; the keytab question (machine and workload tickets) is resolved by [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) — built in stage 6.
 - **A credential never rests** in git, the image, `devcontainer.json` or a persistent volume; it is fetched
   at start from Key Vault, as [ADR 16](../decisions/16-agent-identity-pattern.md) already does.
 
@@ -201,6 +200,25 @@ Exit gates: a workload obtains a token with no credential on disk; a user outsid
 refused (stage 3's gate, re-run against the workload application); a deactivated `svc-` identity stops
 issuing immediately (Authentik-local, ADR 45 amendment); the shared `agent-ai` principal carries the issuing agent's key ID and
 the broker (when deployed) is the per-agent revocation point.
+
+## Stage 6 — Kerberized SMB (added 2026-12-20)
+
+The follow-up [ADR 55](../decisions/55-withdraw-freeipa-domain.md) deferred — passwordless SMB for
+machines and workloads — is resolved by [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed): a
+**bare MIT KDC** (`krb5-kdc`, realm `INTERNAL`) in an LXC on `pve2`, with principals for machines and
+workloads only — no directory, no domain join, no human principals. Authentik and `step-ca` are untouched;
+the KDC owns only the file protocols.
+
+Order inside the stage: **POC first** — prove a `sec=krb5` mount against TrueNAS (the NAS target per
+[idea 17](../ideas/17-truenas-vs-omv-nas-os.md); the OMV-era paths in
+[research 44](../research/44-omv-identity-integration.md) are out of scope) via the dedicated-keytab path,
+before any production share moves. Then the KDC LXC + Technitium SRV records, then machine principals, then
+workload keytabs (Key Vault custody per ADR 45 item 5; rotation a managed runbook step — TrueNAS does not
+auto-refresh a dedicated keytab).
+
+Exit gate: a `sec=krb5` mount on TrueNAS works with a KDC-issued ticket, and a workload mounts with no
+credential on disk or in the image. Fallback if the POC fails: Samba AD DC (ADR 56's recorded alternative) —
+a new amendment, never a FreeIPA revival.
 
 ## Ordering rationale
 
@@ -235,7 +253,7 @@ different question from "who may obtain a certificate".
 **Why not a standalone MIT KDC.** FreeIPA *is* a MIT KDC, with 389 Directory Server, HBAC, central
 `sudo`, host objects and `certmonger` on top. A bare KDC gives ticket mechanics and nothing else — no
 directory, so no "which user", no "who may log in where", no host registry — and FreeIPA or OpenLDAP
-would still follow. It stays a sandbox exercise, not a stage. *(Reopened 2026-12-20 — the Kerberized-SMB follow-up ADR evaluates a bare MIT KDC among the options.)*
+would still follow. It stays a sandbox exercise, not a stage. *(Resolved 2026-12-20 — [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) adopts a bare MIT KDC for SMB file access only; built as stage 6.)*
 
 **Why certificates and HBAC do not conflict.** They compose along the authentication / authorization
 split: the certificate proves *who* (and which principal), `AuthorizedPrincipalsFile` decides *which Unix
@@ -257,7 +275,7 @@ adopted; ADR 55 accepts per-service local login.)*
 | ~~Which hosts enrol as FreeIPA clients~~ **Withdrawn 2026-12-19** — no clients will enrol (ADR 55) | — | — |
 | ~~HBAC + central `sudo` (refusal proven) — deferred beyond stage 3~~ **Not adopted 2026-12-19** — ADR 55 accepts per-service local login; revisit on a second human user | — | — |
 | ~~Authentik LDAP-source scoping~~ **Moot 2026-12-19** — no LDAP source (ADR 44 amendment); service accounts are Authentik-local (ADR 45 amendment) | — | — |
-| When the keytab slice is built — **deferred 2026-12-20** to the Kerberized-SMB follow-up ADR (passwordless SMB for machines and workloads) | follow-up ADR | MIT KDC + LLDAP vs Samba AD DC vs narrowed FreeIPA |
+| When the keytab slice is built — **resolved 2026-12-20**: [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed) adopts a bare MIT KDC; built in stage 6, gated on the TrueNAS POC | stage 6 | bare MIT KDC; Samba AD DC as the recorded fallback |
 | Whether the fleet key is ever removed from `authorized_keys` | after stage 4 | it stays as break-glass |
 
 ## Documentation rules for every stage

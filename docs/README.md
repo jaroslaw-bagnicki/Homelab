@@ -8,6 +8,7 @@
 |---|---|
 | [Overview](overview.md) | Homelab at a glance — nodes, workloads, observability, topology |
 | [Hardware](hardware.md) | Per-node hardware inventory + network appliances |
+| [Identity & Auth Model](identity.md) | Who is who and how each principal proves it — one page; the ADRs remain the authority |
 | [Decisions](decisions/README.md) | Architecture Decision Records (ADRs) — settled design rationale in MADR format |
 | [Ideas](ideas/README.md) | Pre-decision brainstorming — ideas, possibilities, and early-stage exploration |
 | [Research](research/README.md) | Exploratory research — topic investigations, comparisons, trade-off analyses |

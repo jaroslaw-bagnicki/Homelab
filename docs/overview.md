@@ -2,7 +2,8 @@
 
 High-level view of the current homelab: nodes and workloads. For the full per-node  
 hardware detail see [Hardware Inventory](hardware.md); for change history see  
-[CHANGELOG](../CHANGELOG.md); for step-by-step setup see the [Runbooks](runbooks/README.md).
+[CHANGELOG](../CHANGELOG.md); for step-by-step setup see the [Runbooks](runbooks/README.md); for the
+identity & auth model see [Identity & Auth Model](identity.md).
 
 **Status legend**: ✅ running · 🔨 in progress · 📋 planned · 🧠 idea · 💤 standby (retained, powered off) · 🪦 retired
 
@@ -100,6 +101,7 @@ once it is ready to start — a row leaves the table with the PR that completes 
 
 | Item | Effort | Next step | Refs |
 |---|---|---|---|
+| **Kerberized SMB (MIT KDC)** | ⭐⭐ | **ADR 56 Proposed** — POC the non-AD MIT KDC path on TrueNAS (dedicated keytab + `sec=krb5`), then the KDC LXC on `pve2` (realm `INTERNAL`), machine principals, workload keytabs; Samba AD DC is the recorded fallback | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) · [idea 17](ideas/17-truenas-vs-omv-nas-os.md) · [plan 01 stage 6](plans/01-identity-and-access-stack.md) |
 | **Guest storage `local-lvm` → `zfspool` on pve1/pve2** | ⭐⭐ | Pick pve2's pool shape ([research 52](research/52-optiplex7050-hardware-diagnostic.md)), create a same-ID `zfspool` on both nodes, `move-disk`/`move-volume` the guests, then enable `pvesr` replication — prerequisite for HA ([ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md)); NFS-instead-of-`local` file content rides with #187 | [#191](https://github.com/jaroslaw-bagnicki/Homelab/issues/191) · [ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md) · [runbook 43](runbooks/43-proxmox-cluster-qdevice.md) |
 | **Power monitoring (Zigbee/Z2M)** | ⭐⭐ | Zigbee energy plugs → Prometheus, bootstrapped standalone on the M910q (ADR 26 — independent of Home Assistant) — sequenced **before** k3s | [#73](https://github.com/jaroslaw-bagnicki/Homelab/issues/73) · [ADR 26](decisions/26-zigbee-energy-monitoring.md) |
 | **YUMI multiboot USB standard** | ⭐ | Author the YUMI ADR (number on landing) + manage-YUMI runbook; de-conflate the Ventoy references | [#107](https://github.com/jaroslaw-bagnicki/Homelab/issues/107) · [research 12](research/12-first-boot-setup.md) |
