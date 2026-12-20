@@ -3,8 +3,11 @@
 # re-running the base, security, NUT or Fluent Bit roles.
 # Needs AZURE_CLIENT_ID / AZURE_CLIENT_SECRET / AZURE_TENANT_ID for the stream-key lookup
 # (or netdata_stream_api_key passed in).
+# `ms_prod_repo_pin` runs first — it repairs the Microsoft repo list before
+# netdata's first cache refresh.
 - name: Apply Netdata
   hosts: physical
   become: true
   roles:
+    - ms_prod_repo_pin
     - netdata

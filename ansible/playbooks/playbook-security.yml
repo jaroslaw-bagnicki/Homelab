@@ -23,11 +23,14 @@
 #
 # Control node per host: `cloudlab` from the dev container (`--limit cloudlab`), the LAN nodes
 # from a workstation (`--limit 'physical:proxmox_guests'`).
+# `ms_prod_repo_pin` runs first in play 1 — it repairs the Microsoft repo list
+# before ca_trust's first cache refresh (a broken list fails any update_cache task).
 
 - name: Trust the fleet CA root on the fleet
   hosts: all:!ca:!router
   become: true
   roles:
+    - ms_prod_repo_pin
     - ca_trust
 
 - name: Apply host hardening and SSH certificate trust

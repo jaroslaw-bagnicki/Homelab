@@ -12,27 +12,11 @@
   ansible.builtin.apt:
     deb: https://packages.microsoft.com/config/ubuntu/22.04/packages-microsoft-prod.deb
 
-- name: Check for the Microsoft prod repo list
-  ansible.builtin.stat:
-    path: /etc/apt/sources.list.d/microsoft-prod.list
-  register: azure_arc_microsoft_prod_list
-
-- name: Check for the Microsoft prod keyring
-  ansible.builtin.stat:
-    path: /usr/share/keyrings/microsoft-prod.gpg
-  register: azure_arc_microsoft_prod_keyring
-
 - name: Pin the Microsoft prod repo to its keyring
-  # Microsoft rotated the repo signing key; a list without signed-by makes
-  # libapt's cache update fail hard (NO_PUBKEY), which breaks any apt task
-  # with update_cache on the host. The keyring ships in packages-microsoft-prod.
-  ansible.builtin.replace:
-    path: /etc/apt/sources.list.d/microsoft-prod.list
-    regexp: '^deb \[(?!.*signed-by)([^\]]*)\] '
-    replace: 'deb [\1 signed-by=/usr/share/keyrings/microsoft-prod.gpg] '
-  when:
-    - azure_arc_microsoft_prod_list.stat.exists
-    - azure_arc_microsoft_prod_keyring.stat.exists
+  # Fresh installs: the deb writes the list, this pins it immediately.
+  # Already-broken hosts are repaired earlier, by the playbook's first role.
+  ansible.builtin.include_role:
+    name: ms_prod_repo_pin
 
 - name: Install azcmagent
   ansible.builtin.apt:

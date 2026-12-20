@@ -7,8 +7,11 @@
 # from a workstation (`--limit 'physical:proxmox_guests'`).
 # `router` is excluded too: it is a FreeBSD appliance driven over its REST API, and this
 # role's trust-store steps are Linux-only (apt / update-ca-certificates).
+# `ms_prod_repo_pin` runs first — it repairs the Microsoft repo list before
+# ca_trust's first cache refresh.
 - name: Apply the fleet CA root trust
   hosts: all:!ca:!router
   become: true
   roles:
+    - ms_prod_repo_pin
     - ca_trust
