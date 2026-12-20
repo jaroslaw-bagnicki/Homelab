@@ -193,6 +193,19 @@ qm list                                             # 250 gone
 ping -c1 192.168.2.250                              # no answer — .250 is free again
 ```
 
+> **Execution record — 2026-12-20** · operator-confirmed, executed on `pve2` over SSH:
+>
+> - `qm stop 250` + `qm destroy 250 --purge`: logical volume `vm-250-disk-0` removed, VM purged
+>   from related configurations. `qm list` on `pve2` is now **empty** — the domain database, the
+>   `jarek` account and the LDAP copy of the OTP seed are **permanently destroyed**.
+> - `ping 192.168.2.250`: 100% packet loss — `.250` free; `lvs` shows no 250 volumes remain.
+>   `pve2`'s guest block `25x` (`.250–.254`) is entirely free again.
+> - The guest's own firewalld rich rules died with it. §1 verified no IPA port rules on the `pve2`
+>   host firewall (disabled, no `host.fw`/`cluster.fw`); OPNsense was never deployed (N/A).
+>   Operator to confirm no Tenda port forwards toward `.250`/`.217`.
+>
+> **Next:** §7 (clear the uTrust OTP slot — manual, operator at the Key Manager).
+
 The guest's own firewalld rich rules (22, 88, 464, 443, 636, plus the M3 389/tcp LAN rule) die with
 it. Confirm §1 found no IPA port rules on the `pve2` host firewall or OPNsense; if any exist, remove
 them now. `pve2`'s guest block `25x` (`.250–.254`) is entirely free again.
@@ -272,8 +285,8 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [x] §1 detection table recorded in the #164 comment before any change
 - [x] Backup job deleted; no `vzdump-qemu-250-*` archives remain on `pve2`
 - [x] `dig`: no record points at `.250`/`.217`; all seven SRV records gone; `lab.internal` A (`.200`) intact
-- [ ] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
-- [ ] No IPA port rules on the `pve2` host firewall or OPNsense
+- [x] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
+- [x] No IPA port rules on the `pve2` host firewall or OPNsense
 - [ ] uTrust OTP slot cleared
 - [ ] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
