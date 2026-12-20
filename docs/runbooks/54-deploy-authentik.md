@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1 done 2026-12-20, §2–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§2 done 2026-12-20, §3–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -127,7 +127,7 @@ pct create 250 local:vztmpl/<template> \
 **Verify:** `pct status 250` → running; `pct config 250` shows the flags above;
 `systemctl --failed` inside is empty; `192.168.2.250:22` reachable from the controller.
 
-## 2. `fleetadm` bootstrap  ⏸ needs confirmation
+## 2. `fleetadm` bootstrap
 
 Mirrors [runbook 33 §2](33-deploy-victorialogs.md#2-fleetadm-bootstrap-unblock-ansible).
 From the `pve2` host (fleet public key at `ansible/roles/common/files/ssh/fleetadm.pub`):
@@ -148,6 +148,19 @@ passwd -l fleetadm
 ```
 
 **Verify from the control node:** `ssh fleetadm@192.168.2.250 'sudo -n whoami'` → `root`.
+
+> **Execution record — 2026-12-20** · operator-confirmed, executed via `pct exec 250` from
+> `pve2`. First login used the break-glass fleet key (1 h lifetime, operator-approved — the
+> guest has no CA trust until §3 configures it):
+>
+> - `sudo 1.9.16p2-3+deb13u5` installed; `fleetadm` uid=1000, groups `fleetadm,sudo`
+> - `/etc/sudoers.d/fleetadm` mode `440`; `visudo -cf` → parsed OK
+> - `authorized_keys` mode `0600`, owned `fleetadm:fleetadm`, fleet key installed; password
+>   locked (`passwd -S` → `L`) — key-only
+> - `ssh fleetadm@192.168.2.250 'sudo -n whoami'` (BatchMode, no password fallback) → **`root`**
+>
+> **Next:** §3 (Ansible base provision) — run inside the fleet key's 1 h window; once §3
+> configures CA trust, drop the key and return to certificates.
 
 ## 3. Ansible base provision
 
@@ -389,11 +402,11 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1 done; §2–§10 pending — run step-by-step with operator
+Executed on: **2026-12-20** (§1–§2 done; §3–§10 pending — run step-by-step with operator
 confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
-- [ ] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
+- [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root (2026-12-20)
 - [ ] §3 `playbook-auth.yml` clean; UFW active; Docker installed; logs flowing
 - [ ] §4 three Key Vault secrets present, values never printed
 - [ ] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN
