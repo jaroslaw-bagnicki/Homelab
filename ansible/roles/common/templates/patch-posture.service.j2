@@ -1,0 +1,7 @@
+[Unit]
+Description=Report the OS patch posture to the journal (ADR 57)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/patch-posture
+SyslogIdentifier=patch-posture

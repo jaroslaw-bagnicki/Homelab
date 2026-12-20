@@ -10,3 +10,6 @@ security_ssh_certs_enabled: false
 
 # No LAN route to the fleet resolver — cloudlab keeps its own resolvers.
 common_dns_server: ""
+
+# No patching policy while the VPS is stripped for decommissioning (#65, ADR 57 scope).
+common_patch_enabled: false

@@ -2,6 +2,8 @@
 arc_machine_name: lab
 docker_users: []
 common_enable_avahi: true
+# OS patching class (ADR 57) — standard origins, automatic reboot at 04:00.
+common_patch_class: standard
 security_ufw_allow_ssh_from: "192.168.2.0/24"
 
 # Docker workload stack migrated from cloudlab as-is (#44 intermediate step, runbook 47).

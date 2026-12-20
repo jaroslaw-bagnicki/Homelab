@@ -1,6 +1,11 @@
 ---
 common_enable_avahi: true
 
+# OS patching class (ADR 57) — proxmox, with a reboot window staggered against pve1's 03:00
+# so the cluster never reboots both nodes at once (ADR 47).
+common_patch_class: proxmox
+common_patch_reboot_time: "05:00"
+
 security_ufw_allow_ssh_from: "192.168.2.0/24"
 security_ufw_allow_tcp_from: "192.168.2.0/24"
 security_ufw_allow_tcp_ports:
