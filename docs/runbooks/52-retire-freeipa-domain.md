@@ -44,11 +44,40 @@ Run each check and record the result in the #164 comment **before** changing any
 
 > **Do not copy secrets into the issue or this runbook.** Record names and states only — no passwords,
 > no OTP seed hex. (Runbook 51 recorded the seed hex during M3; the line is scrubbed in this PR — §7.)
+>
+> **Execution record — 2026-12-20** · read-only, from the dev container; full table in
+> [#164 — comment 7885422537](https://github.com/jaroslaw-bagnicki/Homelab/issues/164#issuecomment-7885422537),
+> recorded before any change:
+>
+> - VM 250 `ipa` on `pve2`: **exists, running** — as expected.
+> - LXC 217 `ipapilot` on `pve1`: **exists, running** — deviation from "probably absent". Debian 13,
+>   unprivileged, `fleetadm`+sudo, but **no freeipa-client, no `/etc/ipa`** → created, never enrolled
+>   (runbook 49 stopped before client install). §5 applies, not N/A.
+> - Backup job: **exists** — id `cb498751-e59c-4355-8636-912f1001cbbd` (node `pve2`, vmid 250, daily
+>   `02:30`, storage `local`, snapshot, zstd, `keep-daily=7`, enabled).
+> - Backup archives: **exist** — 8 sets in `/var/lib/vz/dump/` on `pve2` (manual 2026-11-28 + daily
+>   12-14 → 12-20, ~2.6–2.9 GB each); eight despite `keep-daily=7` (initial manual + 7 dailies).
+> - DNS @192.168.2.240: A `ipa.internal`→`.250`, PTR 250, **all 7 SRV records exist**; A
+>   `ipapilot.lab.internal` and PTR 217 **absent**; `lab.internal` A→`.200` intact (keep).
+> - Key Vault `homelab-bysxdb-kv`: 3 active `freeipa*` secrets (`freeipa-admin-password`,
+>   `freeipa-directory-manager-password`, `freeipa-test-user-password`); **no**
+>   `freeipa-client-otp-ipapilot`; soft-deleted list **empty**.
+> - Firewall beyond the guest: `pve2` host firewall **disabled**, no rules. **OPNsense was never
+>   deployed** — the live gateway `192.168.2.1` is the **Tenda Nova mesh**, so that leg is N/A.
+>   Operator to confirm no Tenda port forwards toward `.250`/`.217`.
+> - uTrust OTP slot: manual check pending — operator at Key Manager → Applications → OTP.
 
 ## 2. Record the domain's final state
 
 For the history record only: paste the `ipa user-find` / `ipa otptoken-find` **output lists** (names,
 no secrets) into the #164 comment. Then `kdestroy`. This is the last authenticated look at the realm.
+
+> **Execution record — 2026-12-20** · last authenticated look at the realm; names only, no secrets
+> (also in the #164 comment above). All ticket caches then destroyed on the guest (`kdestroy -A`,
+> verified with `klist`):
+>
+> - `ipa user-find`: **admin**, **jarek** (Jarosław Bagnicki, UID 160200004)
+> - `ipa otptoken-find`: **jarek-totp** (TOTP, owner jarek)
 
 ## 3. Stop the backup job, then delete the archives
 
@@ -69,6 +98,17 @@ rm /var/lib/vz/dump/vzdump-qemu-250-*
 
 The overview "What's Next" row *FreeIPA backup off `pve2`'s root disk* ends here — its bridge exists
 only for a domain that no longer exists (§10 removes the row).
+
+> **Execution record — 2026-12-20** · operator-confirmed, executed on `pve2` over SSH:
+>
+> - Backup job `cb498751-e59c-4355-8636-912f1001cbbd` deleted (`pvesh delete /cluster/backup/<id>`);
+>   `pvesh get /cluster/backup` now returns `[]` — **no backup jobs remain in the cluster**.
+> - All 8 `vzdump-qemu-250-*` sets removed from `/var/lib/vz/dump/` on `pve2` (manual 2026-11-28 +
+>   daily 12-14 → 12-20 — logs, `.vma.zst`, `.notes`, `.protected`); the directory is now **empty**.
+>   The domain database, the `jarek` account and the OTP seed survive only in VM 250 itself (§6)
+>   and the Key Vault secrets (§8).
+>
+> **Next:** §4 (Technitium DNS records) awaits operator confirmation.
 
 ## 4. Remove the Technitium DNS records
 
@@ -211,58 +251,6 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
 - [ ] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
 - [ ] #164 closed with the summary comment; #165 and #168 commented
-
-## Execution log
-
-> Live record, appended after each step. The operator confirms before every destructive step;
-> execution stops after each step and that step's output is summarized to the operator.
-> GH issue comments are added only on operator request.
-
-### 2026-12-20 — §1 Detect what exists · §2 Record the domain's final state
-
-Executed read-only from the dev container (agent SSH certificate `agent-mistral-vibe`). Full table
-posted to [#164 — comment 7885422537](https://github.com/jaroslaw-bagnicki/Homelab/issues/164#issuecomment-7885422537)
-before any change.
-
-- VM 250 `ipa` on `pve2`: **exists, running** — as expected.
-- LXC 217 `ipapilot` on `pve1`: **exists, running** — deviation from "probably absent". Debian 13,
-  unprivileged, `fleetadm`+sudo present, but **no freeipa-client, no `/etc/ipa`** → the container was
-  created but never enrolled (runbook 49 stopped before client install). §5 applies, not N/A.
-- Backup job: **exists** — id `cb498751-e59c-4355-8636-912f1001cbbd` (node `pve2`, vmid 250, daily
-  `02:30`, storage `local`, snapshot, zstd, `keep-daily=7`, enabled).
-- Backup archives: **exist** — 8 sets in `/var/lib/vz/dump/` on `pve2`: manual 2026-11-28 (with
-  `.protected` marker) + daily 12-14 → 12-20, ~2.6–2.9 GB each. Eight sets despite `keep-daily=7`
-  (initial manual + 7 dailies).
-- DNS @192.168.2.240: A `ipa.internal`→`.250` **exists**; PTR 250 **exists**; **all 7 SRV records
-  exist**. A `ipapilot.lab.internal` and PTR 217 **absent** (consistent with enrolment never
-  running). `lab.internal` A→`.200` intact (keep).
-- Directory (§2): `ipa user-find` → **admin**, **jarek**; `ipa otptoken-find` → **jarek-totp**
-  (TOTP, owner jarek). All ticket caches destroyed on the guest (`kdestroy -A`, verified `klist`).
-- Key Vault `homelab-bysxdb-kv`: 3 active `freeipa*` secrets (`freeipa-admin-password`,
-  `freeipa-directory-manager-password`, `freeipa-test-user-password`); **no**
-  `freeipa-client-otp-ipapilot`; soft-deleted list **empty**.
-- Firewall beyond the guest: `pve2` host firewall **disabled**, no `host.fw`/`cluster.fw` → no rules.
-  **OPNsense was never deployed** (hardware.md: "planned") — the live gateway `192.168.2.1` is the
-  **Tenda Nova mesh**, so the OPNsense leg of this check is N/A. Operator to confirm no Tenda port
-  forwards toward `.250`/`.217`.
-- uTrust OTP slot: manual check pending — operator at uTrust Key Manager → Applications → OTP.
-
-**Stop:** operator paused execution after §2; §3 awaits confirmation.
-
-### 2026-12-20 — §3 Stop the backup job, then delete the archives
-
-Operator confirmed §3. Executed on `pve2` over SSH (agent certificate):
-
-- Backup job `cb498751-e59c-4355-8636-912f1001cbbd` deleted (`pvesh delete /cluster/backup/<id>`);
-  `pvesh get /cluster/backup` now returns `[]` — **no backup jobs remain in the cluster**.
-- All 8 `vzdump-qemu-250-*` sets removed from `/var/lib/vz/dump/` on `pve2` (manual 2026-11-28 +
-  daily 12-14 → 12-20 — logs, `.vma.zst`, `.notes`, `.protected`); the directory is now **empty**.
-  The domain database, the `jarek` account and the OTP seed survive only in VM 250 itself (§6)
-  and the Key Vault secrets (§8).
-- The *FreeIPA backup off `pve2`'s root disk* "What's Next" row loses its bridge here; §10 removes
-  the row.
-
-**Stop:** §3 verified complete; §4 (Technitium DNS records) awaits operator confirmation.
 
 ## References
 
