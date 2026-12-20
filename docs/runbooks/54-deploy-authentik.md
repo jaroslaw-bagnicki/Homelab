@@ -485,6 +485,15 @@ MFA is refused; `akadmin` break-glass login documented and tested.
 5. Declare the provider/application as a blueprint in `blueprints/` (validated at
    execution), so the app is reproducible from Git.
 
+> **Execution note — 2026-12-20 (pre-§8 policy audit, read-only):** the live CA authority
+> policy allows user principals **only** `automation` + `agent-ai` and user emails **only**
+> `@internal` — but the operator's address is `@bagnicki.net`. An OIDC-issued human
+> certificate would be **silently denied** unless §8/stage 4 additively extends the policy
+> (human principal + email domain) or maps the SSH principal to `preferred_username` and
+> keeps email out of the certificate principals. Machine accounts (`automation`,
+> `agent-ai`) are unaffected either way — their JWK provisioner path never touches
+> Authentik.
+
 **Verify — the stage 3 exit gate (plan 01):** a user **outside** `homelab-ssh` is
 **refused** the OIDC flow (no token `step-ca` will accept); a member completes it.
 
