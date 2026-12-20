@@ -13,8 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§7 done (2026-12-20), §8 in progress (refusal gate proven;
-> member test pending), §9–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§8 done (2026-12-20), §9–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -468,7 +467,7 @@ against the pinned release.) Then:
 **Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
 MFA is refused; `akadmin` break-glass login documented and tested.
 
-## 8. OIDC application for `step-ca` — in progress (refusal gate proven 2026-12-20; member test with operator)
+## 8. OIDC application for `step-ca` — done 2026-12-20 (stage 3 exit gate passed)
 
 1. Create an **OAuth2/OIDC provider + application** in Authentik, bound to the
    **`homelab-ssh` group** — non-members cannot complete the flow. The gate lives here
@@ -526,10 +525,17 @@ MFA is refused; `akadmin` break-glass login documented and tested.
 >   password-only — MFA stage skipped, no device) → the authorize endpoint returned
 >   **"Permission denied … Policy binding 'Binding from step-ca SSH certificates #0 to
 >   Policy stepca-homelab-ssh-members' returned result 'False'"**; no code issued.
-> - **Member gate PENDING:** operator browser test as `jarek` (WebAuthn not drivable via
->   curl; the temporary-test-user option was declined). Success = browser lands on
->   `http://127.0.0.1:10000/?code=…` (connection refused is expected — nothing listens
->   yet); "Permission denied" would mean the gate wrongly blocks members.
+> - **Member gate PROVEN (operator browser test):** `jarek` completed the flow in the
+>   browser and landed on `http://127.0.0.1:10000/?code=…&state=gatetest` (connection
+>   refused, as expected — nothing listens yet). The single-use code was then exchanged
+>   server-side at the token endpoint (HTTP 200, Bearer, 1 h) — the signed `id_token`
+>   claims are the authoritative proof: `preferred_username: jarek`,
+>   `email: jarek@bagnicki.net`, `groups: ['authentik Admins', 'homelab-ssh']`,
+>   `aud: step-ca`. (The browser reused the existing session, so `last_login` did not
+>   change — the signed claims, not the login timestamp, prove the member path.) The
+>   agreed SSH-principal claim `preferred_username` is present and correct for stage 4.
+> - **Stage 3 exit gate PASSED both directions:** non-member refused (no code), member
+>   completes (code → token → claims).
 
 ## 9. First protected services  ⏸ needs confirmation per service
 
@@ -601,8 +607,7 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§7 done; §8 in progress — refusal proven, member test
-pending; §9–§10 pending — run step-by-step
+Executed on: **2026-12-20** (§1–§8 done; §9–§10 pending — run step-by-step
 with operator confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
@@ -619,8 +624,9 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [ ] §7 **MFA enforced** — deferred by operator decision (2026-12-20): enforcing MFA must
       never block `akadmin` (owns no device); `not_configured_action` stays `skip` until a
       scoped policy can exempt the break-glass account (§7 gap)
-- [ ] §8 exit gate — **refusal proven** 2026-12-20 (akadmin denied by the homelab-ssh
-      policy binding, no code issued); member completion pending operator browser test
+- [x] §8 exit gate passed 2026-12-20 — akadmin (non-member) denied, no code issued;
+      jarek (member) received a code, exchanged server-side for an id_token with
+      `preferred_username: jarek` + `homelab-ssh` group claim
 - [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
 - [ ] §10 backup pair restored in a rehearsal; rebuild gate proven; RTO recorded
 
