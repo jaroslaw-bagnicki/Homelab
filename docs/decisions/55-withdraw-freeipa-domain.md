@@ -71,8 +71,9 @@ per-service local.**
   not just configuration.
 - **A live credential was scrubbed.** Runbook 51 recorded the OTP seed hex for reprogramming the uTrust
   slot; the line is redacted in this PR, and the rollback ([runbook 52](../runbooks/52-retire-freeipa-domain.md)
-  §7) clears the slot and destroys the LDAP copy. The hex remains in git history — the credential's
-  death at teardown is what makes that harmless, so the teardown should not be deferred.
+  §7) clears the slot and destroys the LDAP copy. The hex remains in git history — **permanently
+  compromised**: clearing the live copies revokes the credential, but the disclosed value must never be
+  reused, so the teardown should not be deferred.
 
 ### Alternatives Considered
 

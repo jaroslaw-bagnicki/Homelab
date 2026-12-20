@@ -43,7 +43,7 @@ Run each check and record the result in the #164 comment **before** changing any
 | Firewall rules beyond the guest | `pve2` host firewall, OPNsense rules for 88/389/464/636 toward `.250` | none expected — the rich rules lived in the **guest's own** firewalld |
 
 > **Do not copy secrets into the issue or this runbook.** Record names and states only — no passwords,
-> no OTP seed hex. (Runbook 51 already carries the seed hex; §7 and §11 deal with it.)
+> no OTP seed hex. (Runbook 51 recorded the seed hex during M3; the line is scrubbed in this PR — §7.)
 
 ## 2. Record the domain's final state
 
@@ -110,7 +110,8 @@ harmless; what matters is that no record points at `.250`/`.217` anymore.
 On `pve1` — skip and mark N/A if §1 showed it was never created:
 
 ```sh
-pct stop 217 && pct destroy 217
+pct stop 217 || true                                   # no-op when already stopped
+pct destroy 217
 pct list                                            # 217 gone
 ping -c1 192.168.2.217                              # no answer — .217 is free again
 ```
@@ -118,7 +119,8 @@ ping -c1 192.168.2.217                              # no answer — .217 is free
 ## 6. Destroy VM 250 `ipa` on `pve2`
 
 ```sh
-qm stop 250 && qm destroy 250 --purge               # --purge removes the disk from storage
+qm stop 250 || true                                    # no-op when already stopped
+qm destroy 250 --purge                                 # --purge removes the disk from storage
 qm list                                             # 250 gone
 ping -c1 192.168.2.250                              # no answer — .250 is free again
 ```
@@ -129,9 +131,10 @@ them now. `pve2`'s guest block `25x` (`.250–.254`) is entirely free again.
 
 ## 7. Clear the uTrust FIDO2 NFC+ OTP slot
 
-In the uTrust Key Manager: **Applications → OTP → delete the OATH slot**. The seed existed in exactly
-two places — the LDAP copy (destroyed with VM 250) and this slot — so clearing it ends the
-credential's life.
+In the uTrust Key Manager: **Applications → OTP → delete the OATH slot**. The seed existed in three
+places: the LDAP copy (destroyed with VM 250, §6), this slot (cleared here), and **public git history** —
+that copy is permanently compromised. Clearing the live copies revokes the credential, but the
+disclosed value must **never be reused**: any future TOTP enrolment generates a fresh seed.
 
 > **Scrubbed in the wind-down PR** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)): runbook 51
 > recorded the seed hex for reprogramming; that line is redacted there. The credential itself dies in
@@ -148,7 +151,13 @@ Remove-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name <name> -Force   # eac
 
 If the vault has soft-delete enabled, purge each removed secret
 (`Remove-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name <name> -InRemovedState -Force`) so the
-install passwords are unrecoverable. Re-run the `Get` — the list must be empty.
+install passwords are unrecoverable. Then verify **both** lists are empty — the active list and the
+soft-deleted list (a failed purge leaves a recoverable secret the active list cannot see):
+
+```powershell
+Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv | Where-Object Name -like 'freeipa*'
+Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -InRemovedState | Where-Object Name -like 'freeipa*'
+```
 
 ## 9. Retire the Dogtag CA record
 
@@ -198,7 +207,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [ ] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
 - [ ] No IPA port rules on the `pve2` host firewall or OPNsense
 - [ ] uTrust OTP slot cleared
-- [ ] `Get-AzKeyVaultSecret`: no `freeipa*` secrets remain (purged, not just soft-deleted)
+- [ ] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
 - [ ] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
 - [ ] #164 closed with the summary comment; #165 and #168 commented
