@@ -75,3 +75,10 @@ caddy_sites:
   - name: omv.internal
     upstream: "https://192.168.2.209:443"
     tls_skip_verify: true
+  # Authentik IdP (ADR 44, stage 3 / #226) — LXC 250 `auth` on pve2 serves its own
+  # certificate on :9443; the client-facing leg is the step-ca leaf and the
+  # edge → pve2 hop stays TLS (ADR 34 / ADR 44 item 9). Technitium's `*.internal`
+  # wildcard already points auth.internal at this box — no DNS change.
+  - name: auth.internal
+    upstream: "https://192.168.2.250:9443"
+    tls_skip_verify: true

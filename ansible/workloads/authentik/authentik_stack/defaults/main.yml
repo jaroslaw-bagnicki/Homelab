@@ -1,0 +1,45 @@
+---
+# Authentik stack (ADR 44, stage 3 / #226) — tunables for the Compose deploy on the
+# `auth` guest (LXC 250 on pve2). Image tags are pinned here; verify them against the
+# current Authentik release notes at execution time (runbook 53 §5).
+
+authentik_dir: /opt/authentik
+authentik_env_file: "{{ authentik_dir }}/authentik.env"
+authentik_media_dir: "{{ authentik_dir }}/media"
+authentik_templates_dir: "{{ authentik_dir }}/templates"
+authentik_certs_dir: "{{ authentik_dir }}/certs"
+authentik_geoip_dir: "{{ authentik_dir }}/geoip"
+authentik_postgres_dir: "{{ authentik_dir }}/postgresql"
+authentik_blueprints_dir: "{{ authentik_dir }}/blueprints"
+
+# Images — pinned; bump deliberately in this file, never `latest`.
+# ⚠ verify against the current release at execution (workload README).
+authentik_image: "ghcr.io/goauthentik/server"
+authentik_tag: "2025.10.1"
+authentik_postgres_image: "docker.io/library/postgres"
+authentik_postgres_tag: "16-alpine"
+
+# Listener ports inside the guest. 9000 is published on 127.0.0.1 only (plaintext
+# never reaches the LAN, ADR 34); 9443 is the TLS listener the edge Caddy proxies to
+# (ADR 44 item 9).
+authentik_port_http: 9000
+authentik_port_https: 9443
+
+# Container resource limits — the 8 GiB pve2 budget (ADR 44 item 1 / #226 M1); VM 250's
+# ~3 GiB was freed by runbook 52, the future KDC (ADR 56) is ~15 MB.
+authentik_server_memory: 1g
+authentik_worker_memory: 1g
+authentik_postgres_memory: 512m
+
+# Key Vault (ADR 16 pattern) — secrets fetched at deploy time, never committed.
+authentik_keyvault_name: homelab-bysxdb-kv
+authentik_secret_key_name: authentik-secret-key
+authentik_postgres_password_name: authentik-postgres-password
+authentik_bootstrap_token_name: authentik-bootstrap-token
+authentik_postgres_user: authentik
+authentik_postgres_db: authentik
+
+# Overrides to skip the Key Vault lookups (tests); normally left empty.
+authentik_secret_key: ""
+authentik_postgres_password: ""
+authentik_bootstrap_token: ""
