@@ -28,9 +28,11 @@ restic init                                                # first use only
 ssh fleetadm@192.168.2.250 'sudo docker compose -f /opt/authentik/docker-compose.yml exec -T postgresql \
   pg_dump -U authentik authentik' > /secure/tmp/authentik-pg.sql
 
-# 2. place the secret key beside the dump in a root-only temp file (never printed)
+# 2. place the secret key beside the dump in a root-only temp file (never printed).
+#    Aborts on an empty Key Vault lookup; WriteAllText adds no trailing newline, so the
+#    restored key stays byte-identical to the Key Vault value.
 umask 077
-pwsh -NoProfile -Command "Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-secret-key -AsPlainText | Set-Content /secure/tmp/authentik-secret-key.txt"
+pwsh -NoProfile -Command "\$s = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-secret-key -AsPlainText; if ([string]::IsNullOrEmpty(\$s)) { throw 'Key Vault lookup returned empty - aborting before archiving' }; [IO.File]::WriteAllText('/secure/tmp/authentik-secret-key.txt', \$s)"
 
 # 3. back up the pair, apply retention, then shred the local copies
 restic backup /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt \
