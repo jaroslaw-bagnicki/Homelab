@@ -13,9 +13,8 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: authored 2026-12-20, NOT executed.** Every § below is a procedure to run,
-> not a record of results — the "Verified" blocks are empty until execution. Per the
-> repo's documentation-first rule, **live execution is a separate phase, run
+> ⚠ **Status: executing — §1 done 2026-12-20, §2–§10 pending.** Each executed § carries an
+> **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
 > workstation with the fleet key loaded; §6–§9 touch the live `edge`/Authentik and each
@@ -78,7 +77,7 @@ stage 4 / #166). FreeIPA as the user source was withdrawn ([ADR 55](../decisions
 
 ---
 
-## 1. Create LXC 250 on `pve2`  ⏸ needs confirmation
+## 1. Create LXC 250 on `pve2`
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -109,6 +108,21 @@ pct create 250 local:vztmpl/<template> \
   (`192.168.2.240`, `search internal`) and PVE writes that into every container on
   start, so `auth` inherits it (runbook 33 §1 pattern).
 - Proxmox network **Firewall** stays `0` — the LAN boundary is the in-container UFW (§3).
+
+> **Execution record — 2026-12-20** · operator-confirmed, executed on `pve2` over SSH
+> (`fleetadm@192.168.2.202`, fresh step-ca `agent-ai` certificate — not the break-glass fleet key):
+>
+> - Pre-flight detection: `pct list` / `qm list` on `pve2` **empty**, no `250.conf` in `lxc/`
+>   or `qemu-server/` — slot 250 / `.250` free; template `debian-13-standard_13.6-1_amd64.tar.zst`
+>   already in `local:vztmpl`; `local-lvm` 56.9 GB free. `playbook-auth.yml --syntax-check`
+>   passed on the controller first.
+> - `pct create 250 …` + `pct start 250` → `status: running`; `pct config 250` matches the
+>   flags above exactly; `systemctl --failed` inside is empty; SSH banner answers on
+>   `192.168.2.250:22`.
+> - Controller housekeeping: stale `known_hosts` pin for `.250` (left by the destroyed
+>   VM 250 `ipa`) removed.
+>
+> **Next:** §2 (`fleetadm` bootstrap) awaits operator confirmation.
 
 **Verify:** `pct status 250` → running; `pct config 250` shows the flags above;
 `systemctl --failed` inside is empty; `192.168.2.250:22` reachable from the controller.
@@ -375,10 +389,10 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **— pending** (authored 2026-12-20; run step-by-step with operator
+Executed on: **2026-12-20** (§1 done; §2–§10 pending — run step-by-step with operator
 confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
-- [ ] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1`
+- [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
 - [ ] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [ ] §3 `playbook-auth.yml` clean; UFW active; Docker installed; logs flowing
 - [ ] §4 three Key Vault secrets present, values never printed
