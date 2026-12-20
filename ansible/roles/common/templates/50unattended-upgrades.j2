@@ -13,7 +13,7 @@ Unattended-Upgrade::Package-Blacklist {
 };
 
 Unattended-Upgrade::Automatic-Reboot "{{ 'true' if common_patch_auto_reboot | bool else 'false' }}";
-Unattended-Upgrade::Automatic-Reboot-With-Users "{{ 'true' if common_patch_reboot_with_users | bool else 'false' }}";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "{{ 'true' if common_patch_reboot_with_users | bool else 'false' }}";
 Unattended-Upgrade::Automatic-Reboot-Time "{{ common_patch_reboot_time }}";
 
 // Housekeeping, and every run logged to syslog so a UU line reaches journald → Fluent Bit →

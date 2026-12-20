@@ -310,7 +310,8 @@ sudo systemctl status fail2ban
 **Owned by the `common` Ansible role since 2026-12-13 (ADR 57) — no manual step.** A rebuilt host
 converges with the package, a non-empty `/etc/apt/apt.conf.d/20auto-upgrades`, the role-owned
 `/etc/apt/apt.conf.d/50unattended-upgrades` (origins per node class, automatic reboot in a
-per-class window) and the `unattended-upgrades` timer enabled. The historical hand-built steps
+per-class window) and the APT daily timers (`apt-daily.timer` for the package-index update,
+`apt-daily-upgrade.timer` for the unattended run) enabled. The historical hand-built steps
 are kept below only as the record of what the role now owns:
 
 ```bash
@@ -335,7 +336,7 @@ Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 - [ ] SSH key login works (no password prompt)
 - [ ] UFW is active with subnet-restricted SSH: `sudo ufw status verbose` → `Status: active`, `22/tcp ALLOW IN 192.168.2.0/24`
 - [ ] Fail2ban is running and monitoring SSH: `sudo fail2ban-client status sshd` → shows jail status
-- [ ] Unattended-upgrades timer is active: `sudo systemctl is-active unattended-upgrades.timer` → `active`, with a run logged inside 24 h: `sudo journalctl -u unattended-upgrades.service --since "24 hours ago" | tail -3` (ADR 57)
+- [ ] APT daily timers are active: `sudo systemctl is-active apt-daily.timer apt-daily-upgrade.timer` → `active`, with a UU run logged inside 24 h: `sudo journalctl -t unattended-upgrades --since "24 hours ago" | tail -3` (ADR 57)
 
 ---
 
