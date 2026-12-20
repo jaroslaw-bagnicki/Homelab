@@ -34,7 +34,7 @@ hardware detail see [Hardware Inventory](hardware.md); for change history see
 
 | Guest | Workload | Hostname | Address | Status |
 |---|---|---|---|---|
-| VM 250 | FreeIPA Linux domain (AlmaLinux 9) — the lab's first VM | `ipa` | `.250` | ✅ |
+| VM 250 | FreeIPA Linux domain (AlmaLinux 9) — the lab's first VM 🪦 retired 2026-12-20 ([runbook 52](runbooks/52-retire-freeipa-domain.md)) | `ipa` | `.250` | 🪦 |
 
 The NUT server now runs **host-native on `pve1`** ([ADR 39](decisions/39-nut-host-native.md)); LXC 213 is retired and `.213` is free. **VM 250 `ipa` is the lab's first VM** — `pve1` has only ever run containers, and its `/etc/pve/qemu-server/` was empty before this work. It sits on `pve2` because `pve1`'s memory is committed to the Home Assistant guests, which the Zigbee coordinator pins there ([ADR 43](decisions/43-freeipa-domain-realm.md) amendment). `pve2`'s guest block is `25x` (`.250–.254`). `pve1` and `pve2` form the two-node **`homelab`** cluster with a QDevice on `edge` ([ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md)).
 
@@ -123,7 +123,6 @@ ready to start.
 | Item | Parked because | Refs |
 |---|---|---|
 | **Restic backup** (redo) | dormant since June; 3‑2‑1 adopted ([ADR 49](decisions/49-backup-3-2-1-strategy.md)), off-site target now **Backblaze B2** ([ADR 50](decisions/50-backblaze-b2-offsite-backup.md), supersedes ADR 02's Azure Blob), shape in [idea 20](ideas/20-backup-3-2-1-strategy.md) | [#13](https://github.com/jaroslaw-bagnicki/Homelab/issues/13) · [ADR 02](decisions/02-backup-strategy-restic-blob.md) · [ADR 49](decisions/49-backup-3-2-1-strategy.md) · [ADR 50](decisions/50-backblaze-b2-offsite-backup.md) · [runbook 07](runbooks/07-restic-backup.md) |
-| **FreeIPA backup off `pve2`'s root disk** | waiting on the NAS share — VM 250's `vzdump` runs to `pve2`'s `local` directory at `keep-daily=7` as an **expiry-bound bridge**: copies 2 and 3 do not exist, so the domain is **not 3‑2‑1 compliant** meanwhile. Ends when the OMV → TrueNAS share exists, the job's storage is repointed and ADR 49's window returns ([runbook 48](runbooks/48-freeipa-backup-restore.md), *When the NAS exists*) | [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) · [ADR 49](decisions/49-backup-3-2-1-strategy.md) · [ADR 50](decisions/50-backblaze-b2-offsite-backup.md) |
 | **SQL Server Developer Edition** | never started | [#3](https://github.com/jaroslaw-bagnicki/Homelab/issues/3) · [runbook 09](runbooks/09-mssql-dev.md) |
 | **Gitea** | never started | [#4](https://github.com/jaroslaw-bagnicki/Homelab/issues/4) |
 | **Hermes Agent** | most complex — deliberately last | — |

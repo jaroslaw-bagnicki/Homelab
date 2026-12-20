@@ -303,6 +303,18 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - `CHANGELOG.md` — **update** the existing wind-down entry (one entry per workstream), do not add a
   second one.
 
+> **Execution record — 2026-12-20** · operator-confirmed, repo documentation only:
+>
+> - `docs/overview.md` — VM 250 row tombstoned 🪦 (retired 2026-12-20, runbook 52 link); FreeIPA
+>   workload row marked 🪦 withdrawn with the ADR 55 link; the *FreeIPA backup off `pve2`'s root
+>   disk* row removed (it sat in **Not Scheduled**; its bridge ended at §3).
+> - `docs/hardware.md` — pve2 Role clause: "VM 250 `ipa` deployed" → 🪦 retired 2026-12-20.
+> - `docs/workloads.md` — FreeIPA row marked 🪦 retired, pointing at ADR 55 + this runbook.
+> - `CHANGELOG.md` — existing wind-down entry updated in place ("M1–M3 torn down per runbook 52"),
+>   no second entry added.
+>
+> **Next:** §11 (close the trackers; repo wind-down is a separate PR) awaits operator confirmation.
+
 ## 11. Close the trackers and wind down the repo
 
 - **#164** — comment with the §1 detection table, the §9 CA serial, and the executed checklist; close.
@@ -325,7 +337,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [x] uTrust OTP slot cleared
 - [x] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
-- [ ] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
+- [x] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
 - [ ] #164 closed with the summary comment; #165 and #168 commented
 
 ## References
