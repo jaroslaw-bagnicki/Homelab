@@ -38,7 +38,6 @@ services:
     volumes:
       - "{{ authentik_media_dir }}:/media"
       - "{{ authentik_templates_dir }}:/templates"
-      - "{{ authentik_geoip_dir }}:/geoip"
       - "{{ authentik_certs_dir }}:/certs"
       - "{{ authentik_blueprints_dir }}:/blueprints:ro"
     depends_on:

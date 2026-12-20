@@ -51,7 +51,6 @@
     - "{{ authentik_media_dir }}"
     - "{{ authentik_templates_dir }}"
     - "{{ authentik_certs_dir }}"
-    - "{{ authentik_geoip_dir }}"
     - "{{ authentik_postgres_dir }}"
     - "{{ authentik_blueprints_dir }}"
 

@@ -266,8 +266,12 @@ The workload role (`ansible/workloads/authentik/`) fetches the three secrets fro
 Vault on the controller, writes the root-only `authentik.env` (mode `0600`), templates
 the Compose file, copies `blueprints/` into the guest, and brings the stack up via
 `docker_compose_v2` (the Docker CLI path — no Python SDK on the guest, runbook 33 §5
-finding). **Verify-at-execution:** image tags and env flag names against the pinned
-release (workload README).
+finding). **Execution 2026-12-20:** the image pin was bumped `2025.10.1` → `2026.11.1`
+before the first deploy (2025.10 left security support 2026-02-24); the bump added
+`AUTHENTIK_WEB__BASE_URL` (required since 2026.11 — automated installs fail without it)
+and dropped the `/geoip` mount (the image now bundles DB-IP databases). `TRUSTED_PROXY_CIDRS`
+is deliberately unset — the default list already covers the edge. Remaining
+verify-at-execution: env flag names, health paths, blueprint schema (workload README).
 
 **Verify:**
 
