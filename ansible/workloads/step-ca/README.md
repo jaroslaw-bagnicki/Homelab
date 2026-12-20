@@ -95,7 +95,7 @@ name and the ACME provisioner name are **hardcoded in the tasks/templates**. Onl
 | `step_ca_csr_force` | `false` | regenerate the CSR from the existing TPM key (annual re-sign) |
 | `step_ca_reset` | `false` | recovery: clear the stale blob/CSR/public key/cert and SSH CA artefacts before recreating (e.g. after a PTT clear) |
 | `step_ca_ssh_key_custody` | `tpm` | `tpm` for both SSH CA keys; `file` is the documented fallback and requires an ADR 41 amendment |
-| `step_ca_ssh_hosts` | inventory minus `cloudlab` | Hosts allowed to receive host certificates |
+| `step_ca_ssh_hosts` | `groups['all']` — every inventory host | Hosts allowed to receive host certificates |
 | `step_ca_ssh_provisioner_passwords` | `{}` | Override the Key Vault lookups (tests) |
 
 The repos to install are in `vars/main.yml` (`step_ca_releases`); the exact archive + checksums are

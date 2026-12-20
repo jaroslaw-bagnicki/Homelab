@@ -7,4 +7,5 @@ arc_resource_group: homelab-rg
 arc_spn_id: 525b1595-071d-469f-a2c6-0680cda35b4b
 arc_spn_secret_name: arc-enrollment-secret
 arc_keyvault_name: homelab-bysxdb-kv
-arc_machine_name: cloudlab
+# arc_machine_name is set per host in host_vars (lab sets `lab`) — no fleet-wide default:
+# the old `cloudlab` default named the retired VPS, and a host without the var fails closed.

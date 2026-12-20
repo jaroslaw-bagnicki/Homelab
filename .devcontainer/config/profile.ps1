@@ -51,12 +51,11 @@ if (-not (Get-Module -ListAvailable -Name Az.Accounts)) {
 #   scripts/Get-HomelabSshAutomationCert.ps1            operator / non-agent automation
 #   scripts/Get-HomelabSshAgentCert.ps1 -Agent <name>    AI agent (agent-ai principal)
 #   scripts/Import-HomelabFleetKey.ps1                   break-glass fleetadm key
-#   scripts/Import-HomelabCloudlabKey.ps1                cloudlab (not certificate-enabled)
 
 # ── SSH host CA trust ─────────────────────────────────────────────
 # The fleet's @cert-authority line replaces per-host known_hosts pins for the
 # LAN nodes. The SSH host CA public key is published to Key Vault by the CA
-# workload; cloudlab is out of scope and keeps its pinned host key.
+# workload.
 if ((Get-Module -ListAvailable -Name Az) -and $env:SSH_AUTH_SOCK -and (Get-AzContext -ErrorAction SilentlyContinue)) {
   $caKey = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name ssh-host-ca-pub -AsPlainText -ErrorAction SilentlyContinue 2>$null
   if ($caKey) {

@@ -19,7 +19,7 @@ Installs `azcmagent` and enrols the host in Azure Arc with a service principal, 
 | `arc_spn_id` | `525b1595-071d-469f-a2c6-0680cda35b4b` | Service principal (app) ID. |
 | `arc_spn_secret_name` | `arc-enrollment-secret` | Key Vault secret holding the SPN client secret. |
 | `arc_keyvault_name` | `homelab-bysxdb-kv` | Key Vault. |
-| `arc_machine_name` | `cloudlab` | Arc resource name; overridden in `host_vars/lab.yml`. |
+| `arc_machine_name` | *(none — set per host)* | Arc resource name; set in `host_vars` (lab sets `lab`); a host without it fails closed. |
 
 ## Notes
 

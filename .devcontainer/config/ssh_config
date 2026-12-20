@@ -1,4 +1,2 @@
-Host cloudlab
-    HostName 173.249.27.13
-    User fleetadm
-    StrictHostKeyChecking accept-new
+# No host-specific SSH config: the LAN nodes are reached through the fleet SSH CA trust
+# (deployed by profile.ps1). The retired cloudlab VPS held the only pinned Host entry.

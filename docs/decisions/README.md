@@ -57,7 +57,7 @@ Significant architectural and technology choices recorded in
 | 16 | 2026‑06‑28 | [Non-Interactive Agent Workload Identity Pattern](16-agent-identity-pattern.md) | Implemented |
 | 15 | 2026‑06‑25 | [Evaluate GitHub Copilot Desktop for Agentic Development](15-copilot-desktop-agentic.md) | Deferred |
 | 14 | 2026‑06‑18 | [Adopt GitHub Codespaces for Occasional Remote Work](14-codespaces-adoption.md) | Implemented |
-| 13 | 2026‑06‑16 | [Use Contabo Cloud VPS 10 as Staging Environment for Homelab](13-cloudlab-staging.md) | Implemented |
+| 13 | 2026‑06‑16 | [Use Contabo Cloud VPS 10 as Staging Environment for Homelab](13-cloudlab-staging.md) | Implemented (retired 2026-12-16) |
 | 12 | 2026‑06‑16 | [Establish Lightweight ADR Log in MADR Format](12-establish-adr-log.md) | Implemented |
 | 11 | 2026‑06‑13 | [Ticketing System — GitHub Issues](11-ticketing-github-issues.md) | Implemented |
 | 10 | 2026‑06‑13 | [Ansible for Host Configuration Management](10-ansible-host-config.md) | Implemented |

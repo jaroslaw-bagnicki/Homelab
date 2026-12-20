@@ -38,7 +38,7 @@ without a per-family pair.
 | `ca_trust_secret_name` | `ca-root-cert` | Secret name — PEM value, `Expires` mirrors the root's `notAfter`. |
 | `ca_trust_root_sha256` | `02:83:B2:6B:…:2C:E0` | Pinned SHA-256 fingerprint of the fleet root; the Key Vault value must match. `""` skips the pin (tests). |
 | `ca_trust_cert` | `""` | Override to skip the Key Vault lookup (tests). |
-| `ca_trust_ssh_enabled` | `true` | Install the SSH CA public keys; `cloudlab` sets `false`. |
+| `ca_trust_ssh_enabled` | `true` | Install the SSH CA public keys. |
 | `ca_trust_ssh_host_secret_name` | `ssh-host-ca-pub` | Key Vault secret for the SSH host CA public key. |
 | `ca_trust_ssh_user_secret_name` | `ssh-user-ca-pub` | Key Vault secret for the SSH user CA public key. |
 | `ca_trust_ssh_host_key` / `..._user_key` | `""` | Override to skip the Key Vault lookups (tests). |

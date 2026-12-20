@@ -80,7 +80,7 @@ az login --use-device-code
 
 ### Step 4 — Validate pre-requisites
 
-Run the pre-flight check to confirm Azure CLI auth, Python package compatibility, and SSH connectivity are all healthy:
+Run the pre-flight check to confirm Azure CLI auth, Python package compatibility, and SSH identity loading are all healthy:
 
 ```bash
 scripts/Validate-PlaybookPrereqs.ps1

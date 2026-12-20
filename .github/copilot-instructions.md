@@ -27,7 +27,7 @@
   docs once a direction is settled.
 - Runbooks: `runbooks/` — implementation instructions and operational procedures
 - Each area has a `README.md` as the index
-- **Fleet node naming**: the hostname (`pve1`, `pve2`, `lab`, `edge`, `cloudlab`) wherever it is an identifier — inventory, playbook/`host_vars` filenames, commands, host lists — and the descriptive label (**Proxmox VE**, "Lab", "Edge Ingress") in state-doc tables and in prose where it reads better. Decision: [ADR 33](docs/decisions/33-fleet-node-hostnames.md).
+- **Fleet node naming**: the hostname (`pve1`, `pve2`, `lab`, `edge`) wherever it is an identifier — inventory, playbook/`host_vars` filenames, commands, host lists — and the descriptive label (**Proxmox VE**, "Lab", "Edge Ingress") in state-doc tables and in prose where it reads better. Decision: [ADR 33](docs/decisions/33-fleet-node-hostnames.md).
 - **State docs stay current**: when a node or workload is added, removed, or changes
   status, update `docs/overview.md` (nodes/workloads view) and `docs/hardware.md`
   (per-node specs + network appliances) in the same change
