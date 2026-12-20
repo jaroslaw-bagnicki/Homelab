@@ -350,6 +350,11 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 >   installed on `nas`, so the CA-serial checklist box is checked. Tenda port forwards toward
 >   `.250`/`.217` remain operator-confirmed (OPNsense was never deployed; the live gateway is the
 >   Tenda Nova mesh).
+>
+> **CR iteration (PR #224 review)** — review remarks resolved 2026-12-20: retired markers added to the
+> remaining kit docs (v1 README entries, v2 `03-sign.md` section), the overview.md workload-row
+> tombstone re-applied (lost to a same-file edit race during §10; all other edits audited and intact),
+> and ADR 55 amended (header + decision #6) to authorize the ansible code removal.
 
 ## Verification checklist
 
