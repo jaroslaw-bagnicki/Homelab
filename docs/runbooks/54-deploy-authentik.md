@@ -383,13 +383,15 @@ against the pinned release.) Then:
 >   `POST /api/v3/managed/blueprints/import/` — exactly one `homelab-ssh` group exists.
 > - **Operator user `jarek` created** (pk 5) with a generated initial password stored in
 >   KV as `authentik-jarek-initial-password` (addition beyond the authored runbook —
->   rotate at first login) and membership in `homelab-ssh`.
+>   rotate at first login) and membership in `homelab-ssh`. **Admin group (operator
+>   choice): added to `authentik Admins`** via API PATCH (200) — the 2026.2.7+ superuser
+>   permission gate did not block the bootstrap token; effective superuser comes via the
+>   group.
 >
 > **Remaining (operator-hands-on):** MFA enrolment on the uTrust FIDO2 with a fresh seed
 > (browser + physical token; fleet root must be trusted on workstation AND phone, runbook
-> 39), login verification (jarek + MFA, incognito refusal, akadmin break-glass), and the
-> admin-group choice for `jarek` (adding to the superuser `authentik Admins` group now
-> requires the *Enable superuser status* permission — 2026.2.7+).
+> 39), login verification (jarek + MFA, incognito refusal, akadmin break-glass), and
+> rotating jarek's initial password.
 
 **Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
 MFA is refused; `akadmin` break-glass login documented and tested.
