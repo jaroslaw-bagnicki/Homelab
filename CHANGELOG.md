@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
-- **(feat)** Authentik stage 3 executing — runbook 54 + workload authored; §1 done: LXC 250 `auth` (`.250`) running on `pve2` (local users, ADR 44) — [runbook 54](docs/runbooks/54-deploy-authentik.md)
+- **(feat)** Authentik stage 3 executing — runbook 54 + workload authored; §1–§3 done: LXC 250 `auth` (`.250`) base-provisioned on `pve2` (local users, ADR 44) — [runbook 54](docs/runbooks/54-deploy-authentik.md)
 - **(chore)** Retire the destroyed cloudlab VPS — config + teardown runbook — [runbook 47](docs/runbooks/47-migrate-cloudlab-docker-to-lab.md) · [runbook 53](docs/runbooks/53-retire-fleet-node.md)
 - **(feat)** Fleet-wide OS patching policy — `unattended-upgrades` via the `common` role with per-class reboots and daily posture in VictoriaLogs — [ADR 57](docs/decisions/57-os-patching-policy.md)
 - **(fix)** Pin the Azure Arc Microsoft repo to its keyring — apt cache updates failed on lab after Microsoft's signing-key rotation — [azure_arc role](ansible/roles/azure_arc/tasks/main.yml)

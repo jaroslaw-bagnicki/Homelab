@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§2 done 2026-12-20, §3–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§3 done 2026-12-20, §4–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -181,6 +181,24 @@ ansible-playbook ansible/playbooks/playbook-auth.yml --diff
 - **`docker_host`** — Docker Engine from Docker's official repository (distro-aware).
 - **`fluentbit`** — journald + the Authentik containers' JSON stdout → VictoriaLogs
   ([ADR 36](../decisions/36-log-collector-fluentbit.md)).
+
+> **Execution record — 2026-12-20** · operator-confirmed. First run failed at
+> `security : Sign the host public key on the controller` — the live CA's SSH host policy
+> was stale (allow-list predated `auth`/`.250`, still carried the retired `ipa`), so step-ca
+> refused `dns name "auth" not allowed`. Fix (commit `0d0ea57`): pinned `step_ca_ssh_hosts`
+> in `ansible/host_vars/ca.yml` to `groups['physical'] + groups['proxmox_guests']` (excludes
+> the REST-managed `router`), re-ran the step-ca workload — policy now lists `auth` +
+> `192.168.2.250`, one brief step-ca restart — then re-ran this playbook.
+>
+> - Final run: `ok=96 changed=28 failed=0` (first run `ok=68 changed=30 failed=1`)
+> - UFW active, default-deny incoming, `22/tcp` ALLOW from `192.168.2.0/24`
+> - Docker 29.10.2 active; host certificate installed; sshd `passwordauthentication no`,
+>   `TrustedUserCAKeys` + `AuthorizedPrincipalsFile` configured
+> - fluent-bit active, shipping to VictoriaLogs (`192.168.2.214:9428`, HTTP 200)
+> - Identity returned to the step-ca `agent-ai` certificate — break-glass fleet key dropped;
+>   `ssh fleetadm@192.168.2.250 'sudo -n whoami'` → `root` over the certificate
+>
+> **Next:** §4 (Key Vault secrets) awaits operator confirmation.
 
 **Verify:** `PLAY RECAP` failed=0; `ufw status verbose` inside shows `22` ALLOW from the
 LAN; `docker --version` answers; Authentik container logs appear in VictoriaLogs once §5 runs.
@@ -402,12 +420,12 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§2 done; §3–§10 pending — run step-by-step with operator
+Executed on: **2026-12-20** (§1–§3 done; §4–§10 pending — run step-by-step with operator
 confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root (2026-12-20)
-- [ ] §3 `playbook-auth.yml` clean; UFW active; Docker installed; logs flowing
+- [x] §3 `playbook-auth.yml` clean; UFW active; Docker installed; logs flowing (2026-12-20)
 - [ ] §4 three Key Vault secrets present, values never printed
 - [ ] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN
 - [ ] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design)
