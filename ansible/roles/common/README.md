@@ -17,10 +17,10 @@ Base host identity and services applied to every managed host: sets the hostname
 | Var | Default | Notes |
 |---|---|---|
 | `common_enable_avahi` | `false` | Install and enable `avahi-daemon` (`.local` mDNS); enabled in `host_vars` for the LAN nodes. |
-| `common_dns_server` | `192.168.2.240` | Fleet resolver — Technitium on `edge` ([ADR 40](../../../docs/decisions/40-internal-dns-proxy-edge.md)). Empty disables the pin: `cloudlab` (no LAN route) and `edge` (it *is* the resolver; the `technitium` role owns its file). Ignored on guests, which inherit the host's file. |
+| `common_dns_server` | `192.168.2.240` | Fleet resolver — Technitium on `edge` ([ADR 40](../../../docs/decisions/40-internal-dns-proxy-edge.md)). Empty disables the pin: `edge` (it *is* the resolver; the `technitium` role owns its file). Ignored on guests, which inherit the host's file. |
 | `common_dns_search` | `internal` | Search suffix written next to the nameserver. |
 | `common_ssh_fleet_key_options` | `no-port-forwarding,no-agent-forwarding,no-X11-forwarding` | `authorized_keys` restrictions for the fleet key. |
-| `common_patch_enabled` | `true` | Master switch for the patching block (ADR 57). `false` on `nas` (until #187) and `cloudlab` (decommissioning). |
+| `common_patch_enabled` | `true` | Master switch for the patching block (ADR 57). `false` on `nas` (until #187). |
 | `common_patch_class` | `standard` | `standard` · `proxmox` · `edge` — selects the preset in `common_patch_class_presets`; set per host in `host_vars`. |
 | `common_patch_allowed_origins` | preset | Effective UU `Allowed-Origins`; overridable per host. |
 | `common_patch_package_blacklist` | preset | Effective UU `Package-Blacklist` (Proxmox stack on the `proxmox` class). |

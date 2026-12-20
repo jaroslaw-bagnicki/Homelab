@@ -21,8 +21,7 @@
 # does need `security`. Same split as the node playbooks, where playbook-ca.yml is
 # common → security → fluentbit with no ca_trust.
 #
-# Control node per host: `cloudlab` from the dev container (`--limit cloudlab`), the LAN nodes
-# from a workstation (`--limit 'physical:proxmox_guests'`).
+# Control node: the LAN nodes from a workstation (`--limit 'physical:proxmox_guests'`).
 
 - name: Trust the fleet CA root on the fleet
   hosts: all:!ca:!router

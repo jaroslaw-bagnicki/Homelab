@@ -31,7 +31,7 @@ timer, and manages the principal → Unix-account mapping
 | `security_ufw_deny_inbound_tcp_80` | `true` | Block direct HTTP — ingress is via the edge appliance. |
 | `security_fail2ban_max_retries` | `3` | Failed SSH attempts before a ban. |
 | `security_fail2ban_ban_time` | `1h` | Ban duration. |
-| `security_ssh_certs_enabled` | `true` | Host certificates and SSH CA trust; `cloudlab` sets `false`. |
+| `security_ssh_certs_enabled` | `true` | Host certificates and SSH CA trust. |
 | `security_ssh_ca_url` | `https://ca.internal:9000` | CA endpoint used for issuance and renewal. |
 | `security_ssh_ca_root_file` | `/usr/local/share/ca-certificates/homelab-root-ca.crt` | CA root for TLS to the CA. |
 | `security_ssh_ca_root_fallback` | `/etc/step-ca/certs/root_ca.crt` | Root on the `ca` guest. |
@@ -45,7 +45,7 @@ timer, and manages the principal → Unix-account mapping
 ## Notes
 
 - **Host certificate principals** are generated from inventory: short hostname, `<node>.internal`, and
-  `ansible_host`. `cloudlab` is excluded (no LAN route to `ca.internal`).
+  `ansible_host`.
 - **Initial issuance** uses the machine-held `hosts@internal` JWK. The controller fetches the password
   from Key Vault, reads the host's public key, signs it locally with a temporary `0600` password file,
   and copies only the certificate back. The JWK password never lands on the managed host. **Renewal**

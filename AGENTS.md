@@ -73,7 +73,7 @@ Avoid ADR bloat — reference other ADRs and issues by name, do not restate thei
 
 ## Workloads as self-contained recipes
 
-Each workload in this repository is its own self-contained recipe, runnable independently via `ansible-playbook ansible/workloads/<workload>/<workload>-playbook.yml`. The base `ansible/playbooks/playbook.yml` does NOT list workloads.
+Each workload in this repository is its own self-contained recipe, runnable independently via `ansible-playbook ansible/workloads/<workload>/<workload>-playbook.yml`. The per-node playbooks under `ansible/playbooks/` do NOT list workloads.
 
 A new workload is added by:
 

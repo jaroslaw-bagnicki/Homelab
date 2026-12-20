@@ -11,8 +11,6 @@ security_fail2ban_ban_time: 1h
 security_ufw_deny_inbound_tcp_80: true
 
 # ── SSH certificates (ADR 41) ────────────────────────────────────────────────
-# `cloudlab` is outside SSH CA scope (no LAN route to ca.internal) and sets this
-# false in host_vars.
 security_ssh_certs_enabled: true
 # Fail rather than skip when the control node cannot issue a host certificate. Turn this
 # off only while bootstrapping the CA itself.

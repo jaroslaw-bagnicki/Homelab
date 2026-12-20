@@ -1,5 +1,9 @@
 # VPS Playground — Initial Setup
 
+> 🪦 **Retired 2026-12-20** — the cloudlab VPS is destroyed (Contabo termination 2026-12-16).
+> Kept as the historical record; do not execute. Its key scripts (`New-AzureSshKey.ps1`,
+> `Import-SshKey.ps1`, `Import-HomelabCloudlabKey.ps1`) are deleted.
+
 > Runbook for setting up the Contabo Cloud VPS 10 as an Ansible playground.
 > Unlike the physical homelab (installed from USB), this VPS comes with a
 > pre-installed OS — the steps here harden and configure it to match the

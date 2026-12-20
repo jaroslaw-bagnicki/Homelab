@@ -4,8 +4,8 @@
 
 A small fleet of second-hand mini PCs and thin clients, running Linux and managed entirely
 as code — **Ansible** for declarative host configuration, a documented decision log for every
-design choice, and runbooks for every procedure. A disposable Contabo Cloud VPS is the
-staging ground where Ansible changes are proven before they touch hardware.
+design choice, and runbooks for every procedure. A disposable staging host proves Ansible
+changes before they touch hardware (the Contabo Cloud VPS that filled this role was retired 2026-12-16).
 
 This is my sandbox — a place to tinker with technologies I don't use at work,
 self-host AI agents, and keep learning for the joy of it.
@@ -24,7 +24,7 @@ self-host AI agents, and keep learning for the joy of it.
 **Kubernetes (k3s + Azure Arc)** as the destination. Public access is **Cloudflare Tunnel**
 behind a **Caddy** reverse proxy, LAN services are **TLS-only**, a shared-rail **UPS under NUT**
 shuts the fleet down in order when the battery runs low, and **Netdata** aggregates the fleet's
-metrics. A disposable **Contabo VPS** hosts the staging workloads.
+metrics. Staging workloads ran on a disposable **Contabo VPS**, retired 2026-12-16.
 
 ## The fleet
 
@@ -37,7 +37,7 @@ metrics. A disposable **Contabo VPS** hosts the staging workloads.
 | **OMV NAS** — HP ProLiant ML110 | incumbent backup target |
 | **Edge Ingress** — Dell Wyse 3040 (`edge`) | dedicated public ingress — `cloudflared` + Caddy |
 | **OPNsense Router** — Fujitsu Futro S930 | LAN edge router / firewall |
-| **Cloudlab VPS** — Contabo | staging for Ansible + hosted workloads |
+| **Cloudlab VPS** — Contabo 🪦 | retired 2026-12-16 — was staging for Ansible + hosted workloads |
 
 Hardware roster only — statuses, workloads and sequencing live on the
 [Overview](docs/overview.md) board, and per-node specs in [Hardware](docs/hardware.md).

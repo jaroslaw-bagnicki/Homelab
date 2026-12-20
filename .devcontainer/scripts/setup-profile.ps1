@@ -14,7 +14,7 @@ if (-not (Test-Path $profileDir)) {
 Copy-Item -Path (Join-Path $configDir "profile.ps1") -Destination $PROFILE.CurrentUserAllHosts -Force
 Write-Host ":: PowerShell profile deployed to $($PROFILE.CurrentUserAllHosts)"
 
-# ── SSH config (cloudlab VPS mapping) ──────────────────────────────
+# ── SSH config ──────────────────────────────────────────────────────
 $sshDir = "$HOME/.ssh"
 if (-not (Test-Path $sshDir)) {
   New-Item -ItemType Directory -Path $sshDir -Force | Out-Null

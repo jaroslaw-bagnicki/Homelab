@@ -135,7 +135,7 @@ at all (§7).
   a host prerequisite the `docker_host` role now satisfies: Docker's json-file logs rotate **nothing** by
   default, so the daemon caps them ([research 34 §9](../research/34-log-collector-options.md)). **The cap is
   role-wide, so it also reaches `cloudlab`** — off-LAN and never a collector target, but the VPS runs
-  `docker_host` ([playbook.yml](../../ansible/playbooks/playbook.yml)), so its next run creates
+  `docker_host` (the since-retired `playbook.yml`), so its next run creates
   `/etc/docker/daemon.json` and restarts Docker: a one-time public-service bounce that buys no rotation
   until each container is recreated.
 - **One more fleet-wide service to update**, alongside Netdata ([ADR 27](27-monitoring-strategy.md)).

@@ -28,7 +28,7 @@ Deploys the core Docker Compose stack on `lab` — Portainer, the origin Caddy, 
 
 ## Notes
 
-- Asserts `inventory_hostname` is `lab` or `cloudlab`; applied by `playbook-lab.yml` since the cloudlab → lab migration (runbook 47); `playbook.yml` (cloudlab) no longer includes it.
+- Asserts `inventory_hostname` is `lab`; applied by `playbook-lab.yml` (runbook 47).
 - The Caddyfile listens on `:8080` (the published origin port) and gives each service one block with two addresses — `http://portainer.<public>:8080, http://portainer.<internal>:8080` — so the zones it serves are visible where the route is defined. Edge owns zones and TLS; this Caddy owns service routing. Portainer and Zot stay loopback-only, reached through this origin Caddy. Unmatched hosts answer `404`.
 - Portainer's admin user is initialised from the Key Vault password and treats `409` (already initialised) as success — which is also how a cloned database announces itself: a restored `portainer_data` volume yields `409` on the first run, a fresh one `200`.
 - The `portainer_data` volume is pinned by name in the Compose file, so a volume cloned from another host is adopted as-is rather than landing under the compose project prefix.

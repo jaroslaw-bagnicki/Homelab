@@ -1,18 +1,12 @@
 # Ansible
 
-Configuration management for the Homelab Ubuntu hosts — the `cloudlab` Contabo VPS and the physical `lab` M910q server. Ansible handles **pre-Arc** host provisioning (OS hardening, base tools, Docker, Arc agent install), while Azure Arc + Bicep handle **post-Arc** cloud management (monitoring, extensions, policies).
+Configuration management for the Homelab Ubuntu hosts — the LAN fleet (`lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, `ca`). Ansible handles **pre-Arc** host provisioning (OS hardening, base tools, Docker, Arc agent install), while Azure Arc + Bicep handle **post-Arc** cloud management (monitoring, extensions, policies).
 
-> **Control node per host.** `cloudlab` is managed from this dev container (see the `fleet-connect` skill); `lab`, `pve1`, `pve2`, `edge`, `nas`, and `vtstack` live on the home LAN and are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there (runbooks 24/25/28/32/33/42).
+> **Control node.** All nodes live on the home LAN and are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there (runbooks 24/25/28/32/33/42); see the `fleet-connect` skill for SSH identity loading.
 
 ## Quickstart
 
 ```powershell
-# Full VPS setup (from scratch)
-ansible-playbook ansible/playbooks/playbook.yml
-
-# Arc enrolment only (if host is already hardened)
-ansible-playbook ansible/playbooks/playbook-arc.yml
-
 # Lab M910q base provision (from a LAN workstation, runbook 25)
 ansible-playbook ansible/playbooks/playbook-lab.yml
 
@@ -51,11 +45,9 @@ ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml
 
 | Path | Purpose |
 |---|---|
-| `inventory.ini` | Target hosts (`cloudlab` → `173.249.27.13`, `lab` → `192.168.2.200`) |
+| `inventory.ini` | Target hosts (`lab` → `192.168.2.200`, `pve1` → `192.168.2.201`, …) |
 | `ansible.cfg` | Inventory path, role path, SSH options |
 | `requirements.yml` | Required Ansible Galaxy collections (`ansible.posix`, `community.docker`, `community.general`, `azure.azcollection`) |
-| `playbooks/playbook.yml` | Base provision: common → security → ca_trust → azure_arc → docker_host (`docker_services` moved to `playbook-lab.yml` — runbook 47; `cloudlab` keeps the fleet key and SSH CA is disabled) |
-| `playbooks/playbook-arc.yml` | Arc enrolment only (for already-configured hosts) |
 | `playbooks/playbook-lab.yml` | M910q base provision: common → ca_trust → security → docker_host → docker_services → azure_arc → nut_client → netdata → fluentbit (`docker_services` runs here since the cloudlab → lab migration — runbook 47) |
 | `playbooks/playbook-edge.yml` | Wyse 3040 edge base provision: common → ca_trust → security → corosync_qnetd → edge_host → technitium → caddy → cloudflared → nut_client → netdata → fluentbit (bare-metal, no Docker/Arc — ADR 24; `cloudflared` = public tunnel, ADR 24 (2026-11-14 amendment)) |
 | `playbooks/playbook-technitium.yml` | Targeted: the `technitium` role only — DNS server and host resolver (runbook 37) |
@@ -88,8 +80,6 @@ Base shared roles live in [`roles/`](roles/README.md). The [roles index](roles/R
 
 | Playbook | Roles | When to use |
 |---|---|---|
-| `playbook.yml` | common → security → ca_trust → azure_arc → docker_host | First-time VPS provision after initial SSH hardening; `cloudlab` keeps the fleet key and SSH CA is disabled; the Docker workload stack moved to `lab` (runbook 47) — see [runbook 10](../docs/runbooks/10-vps-playground.md) |
-| `playbook-arc.yml` | azure_arc | Adding Arc to an already-configured host |
 | `playbook-lab.yml` | common → ca_trust → security → docker_host → docker_services → azure_arc → nut_client → netdata → fluentbit | M910q base provision after the 24.04 reinstall (see [runbook 25](../docs/runbooks/25-m910q-os-refresh.md)); hosts the Docker workload stack migrated from cloudlab (runbook 47) |
 | `playbook-edge.yml` | common → ca_trust → security → corosync_qnetd → edge_host → technitium → caddy → cloudflared → nut_client → netdata → fluentbit | Wyse 3040 edge base provision + public tunnel (see [runbook 24](../docs/runbooks/24-edge-appliance.md), [ADR 24 (2026-11-14 amendment)](../docs/decisions/24-edge-ingress-appliance.md)) |
 | `playbook-technitium.yml` | technitium | Re-apply only the DNS server and host resolver on `edge` (see [runbook 37](../docs/runbooks/37-deploy-internal-access-stack.md)) |
@@ -108,9 +98,6 @@ Base shared roles live in [`roles/`](roles/README.md). The [roles index](roles/R
 ## Inventory
 
 ```ini
-[vps]
-cloudlab ansible_host=173.249.27.13 ansible_user=fleetadm
-
 [physical]
 lab ansible_host=192.168.2.200 ansible_user=fleetadm
 pve1 ansible_host=192.168.2.201 ansible_user=fleetadm
@@ -127,7 +114,7 @@ ca ansible_host=192.168.2.215 ansible_user=fleetadm
 router ansible_host=192.168.2.1
 ```
 
-All hosts use the generic **`fleetadm`** operator account (key-only SSH, no password). The hostnames must resolve on the control machine — add `cloudlab`, `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, and `ca` to the hosts file (or the equivalent). `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, and `ca` live on the home LAN and are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there (runbook 25 / runbook 24 / runbook 28 / runbook 32 / runbook 33 / runbook 35 / runbook 42).
+All hosts use the generic **`fleetadm`** operator account (key-only SSH, no password). The hostnames must resolve on the control machine — add `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, and `ca` to the hosts file (or the equivalent). `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, and `ca` live on the home LAN and are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there (runbook 25 / runbook 24 / runbook 28 / runbook 32 / runbook 33 / runbook 35 / runbook 42).
 
 > **`router` is the exception.** It is a **FreeBSD/OPNsense** appliance, managed over its **REST API** — `playbook-router.yml` uses `connection: local` and the `oxlorg.opnsense` collection with an API key/secret from Key Vault, so there is **no `fleetadm`, no SSH, no sudo** and the Linux roles do not apply ([ADR 10](../docs/decisions/10-ansible-host-config.md) supplement · [runbook 45](../docs/runbooks/45-deploy-opnsense.md) §13).
 

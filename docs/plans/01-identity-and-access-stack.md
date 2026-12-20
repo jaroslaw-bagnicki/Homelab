@@ -69,8 +69,7 @@ signers, ADR 41 is amended to file custody **before** any host depends on the re
 **Identity loading (#170) — done.** No startup path loads a key: `ssh-agent` starts empty, and Ansible
 authenticates only with the identity placed there by the operator, the broker, or the agent. An AI agent
 issues its certificate with the shared `agent-ai` JWK, and reaches for the fleet key only by running
-`scripts/Import-HomelabFleetKey.ps1` (1 h) — break-glass, never a default. `cloudlab` keeps its own
-loader (`Import-HomelabCloudlabKey.ps1`). No Ansible wrapper exists. Multiplexing stays on with
+`scripts/Import-HomelabFleetKey.ps1` (1 h) — break-glass, never a default. No Ansible wrapper exists. Multiplexing stays on with
 `ControlPersist=60s`, and every loader runs `Reset-HomelabSshIdentity.ps1` first — emptying the agent
 and clearing `~/.ansible/cp` — so a switch of identity neither stacks credentials nor reuses a
 connection opened under the previous one.
