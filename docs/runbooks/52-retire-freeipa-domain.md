@@ -174,6 +174,16 @@ pct list                                            # 217 gone
 ping -c1 192.168.2.217                              # no answer — .217 is free again
 ```
 
+> **Execution record — 2026-12-20** · operator-confirmed, executed on `pve1` over SSH:
+>
+> - §1 found the container **exists** (deviation from "probably absent") but never enrolled —
+>   destroyed as planned, not skipped.
+> - `pct stop 217` + `pct destroy 217`: logical volume `vm-217-disk-0` removed; `pct list` now
+>   shows only 214 (`vtstack`) and 215 (`ca`).
+> - `ping 192.168.2.217`: 100% packet loss — `.217` is free again.
+>
+> **Next:** §6 (destroy VM 250 `ipa` on `pve2`) awaits operator confirmation.
+
 ## 6. Destroy VM 250 `ipa` on `pve2`
 
 ```sh
