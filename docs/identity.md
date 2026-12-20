@@ -63,27 +63,3 @@ present, the human's own identity is used, never the workload's.
   when the IdP, the CA or the KDC is down (ADR 44 item 6, ADR 28).
 - **Protocol-boundary discipline** — a workload never holds two credentials for the same purpose; different
   purposes on one workload are fine.
-
-## Where it runs
-
-| Authority / service | Node | Decision |
-|---|---|---|
-| step-ca | `pve1` | ADR 38 · [runbook 35](runbooks/35-deploy-step-ca.md) |
-| Authentik | `pve2` (planned) | [ADR 44](decisions/44-authentik-identity-provider.md) |
-| MIT KDC | `pve2` (planned, Proposed) | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) |
-| DNS + reverse proxy for the `.internal` name space | `edge` | [ADR 37](decisions/37-lan-name-space-internal.md) · [ADR 40](decisions/40-internal-dns-proxy-edge.md) |
-| 🪦 FreeIPA domain | withdrawn 2026-12-19 | [ADR 55](decisions/55-withdraw-freeipa-domain.md) · [runbook 52](runbooks/52-retire-freeipa-domain.md) |
-
-## Where each question is answered
-
-| Question | Authority |
-|---|---|
-| May this person use this web service — and with what MFA? | [ADR 44](decisions/44-authentik-identity-provider.md) |
-| How does a human, host or agent prove itself over SSH or TLS? | [ADR 41](decisions/41-ssh-certificates-step-ca.md) · [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [ADR 42](decisions/42-pki-topology-sibling-cas.md) |
-| Who holds the root, and what may it sign? | [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [ADR 42](decisions/42-pki-topology-sibling-cas.md) |
-| How does a workload prove itself, per protocol? | [ADR 45](decisions/45-workload-identity.md) · [ADR 16](decisions/16-agent-identity-pattern.md) |
-| How do machines and workloads reach SMB shares without a password? | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) (Proposed) |
-| What works when an authority is down? | [ADR 28](decisions/28-fleet-admin-account-and-key.md) · ADR 44 item 6 |
-| What happened to the directory? | [ADR 55](decisions/55-withdraw-freeipa-domain.md) · [runbook 52](runbooks/52-retire-freeipa-domain.md) |
-| In what order is the stack built, and what gates each stage? | [plan 01](plans/01-identity-and-access-stack.md) |
-| What is still undecided? | [ideas index](ideas/README.md) — secret store (idea 14) · Entra guest ([research 59](research/59-entra-id-freeipa-authentik-federation.md)) · TrueNAS cutover (idea 17)
