@@ -14,6 +14,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 ## 2026‑12
 
 - **(feat)** Fleet-wide OS patching policy — `unattended-upgrades` via the `common` role with per-class reboots and daily posture in VictoriaLogs — [ADR 57](docs/decisions/57-os-patching-policy.md)
+- **(fix)** Pin the Azure Arc Microsoft repo to its keyring — apt cache updates failed on lab after Microsoft's signing-key rotation — [azure_arc role](ansible/roles/azure_arc/tasks/main.yml)
 - **(docs)** Adopt a bare MIT KDC for passwordless SMB (ADR 55's Kerberized-SMB follow-up) and rewrite the identity model page — [ADR 56](docs/decisions/56-mit-kdc-kerberized-smb.md) · [identity.md](docs/identity.md)
 - **(docs)** Withdraw FreeIPA as the lab's domain — M1–M3 torn down per runbook 52 (guests, DNS, secrets, uTrust, CA retired); Authentik with local users is the identity tier — [ADR 55](docs/decisions/55-withdraw-freeipa-domain.md) · [runbook 52](docs/runbooks/52-retire-freeipa-domain.md)
 

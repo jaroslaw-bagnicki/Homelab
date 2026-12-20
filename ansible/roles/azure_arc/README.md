@@ -6,6 +6,7 @@ Installs `azcmagent` and enrols the host in Azure Arc with a service principal, 
 
 - `defaults/main.yml` — role parameters.
 - `tasks/main.yml` — dependencies, Microsoft repo, `azcmagent`, enrolment, verification.
+- `tasks/pin.yml` — pins the Microsoft prod repo list to its shipped keyring (`signed-by`); included before the role's first cache refresh and again right after the repo deb is added.
 
 ## Parameters
 
