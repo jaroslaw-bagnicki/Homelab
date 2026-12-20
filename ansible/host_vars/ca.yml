@@ -17,3 +17,9 @@ security_ufw_allow_tcp_ports:
 # have (2026-11-22: the renewal timer failed nightly with "CA root missing" and ca's host
 # certificate expired, breaking certificate SSH to the CA).
 security_ssh_ca_root_file: /etc/step-ca/certs/root_ca.crt
+
+# SSH host-certificate allow-list = the SSH-managed fleet only. The default
+# (groups['all']) would also admit `router` — OPNsense is REST-managed, never SSH —
+# so pin the policy to the physical nodes + Proxmox guests (2026-12-20: the stale
+# live policy refused to sign the new `auth` guest's host certificate, runbook 54 §3).
+step_ca_ssh_hosts: "{{ groups['physical'] + groups['proxmox_guests'] }}"

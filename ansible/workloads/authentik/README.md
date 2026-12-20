@@ -26,8 +26,12 @@ Deploys the fleet identity provider on the `auth` guest (**LXC 250, `192.168.2.2
   `authentik-postgres-password`, `authentik-bootstrap-token`. They land only in the
   root-only `authentik.env` (mode `0600`); the Compose file carries no secret.
 - **Blueprints** — `blueprints/` holds the configuration-as-code (ADR 44 item 11); the
-  UI is for exploring, the repository is the source. Applied at deploy/execution time;
-  validate each file against the pinned release (runbook 54 §7).
+  UI is for exploring, the repository is the source. Mounted at `/blueprints/custom`
+  (subpath — mounting over the whole `/blueprints` shadows the image's system
+  blueprints and crash-loops the server). **Auto-discovery does not pick the subpath
+  up** (observed 2026-12-20 on 2026.11.1): apply explicitly via
+  `POST /api/v3/managed/blueprints/validate/` then `/import/` (multipart `file` field,
+  bootstrap token or admin session) — runbook 54 §7.
 
 ## Idempotency nuance (measured pattern from runbook 33)
 
@@ -38,10 +42,16 @@ are deliberate: edit the tag in `defaults/main.yml`, re-run with `--diff`.
 ## Verify at execution (pinned-release drift)
 
 - Image tags in `defaults/main.yml` (`authentik_tag`, `authentik_postgres_tag`) against
-  the current Authentik release notes.
+  the current Authentik release notes. **2026-12-20: bumped to `2026.11.1`** (2025.10.1
+  was out of security support since 2026-02-24); the bump also added
+  `AUTHENTIK_WEB__BASE_URL` (required since 2026.11) and dropped the `/geoip` mount
+  (the image now bundles DB-IP databases — an empty host dir would shadow them).
+  `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` is deliberately **not** set: the default list
+  already covers the edge (`192.168.0.0/16`); narrowing to edge-only is a hardening
+  follow-up to verify against the source IP the container sees through Docker DNAT.
 - Env flag names in `templates/authentik.env.j2` (`AUTHENTIK_DISABLE_UPDATE_CHECK`,
-  `AUTHENTIK_ERROR_REPORTING__ENABLED`, `AUTHENTIK_BOOTSTRAP_TOKEN`) against the pinned
-  release's documentation.
+  `AUTHENTIK_ERROR_REPORTING__ENABLED`, `AUTHENTIK_BOOTSTRAP_TOKEN`,
+  `AUTHENTIK_WEB__BASE_URL`) against the pinned release's documentation.
 - Health endpoints used in runbook 54 §5 (`/-/health/live/`, `/-/health/ready/`).
 
 ## Run

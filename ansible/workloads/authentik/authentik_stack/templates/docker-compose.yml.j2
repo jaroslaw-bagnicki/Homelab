@@ -38,9 +38,12 @@ services:
     volumes:
       - "{{ authentik_media_dir }}:/media"
       - "{{ authentik_templates_dir }}:/templates"
-      - "{{ authentik_geoip_dir }}:/geoip"
       - "{{ authentik_certs_dir }}:/certs"
-      - "{{ authentik_blueprints_dir }}:/blueprints:ro"
+      # Subpath mount, never /blueprints itself: the image ships its system
+      # blueprints (system/bootstrap.yaml, applied when AUTHENTIK_BOOTSTRAP_TOKEN
+      # is set) under /blueprints — mounting over the whole dir shadows them and
+      # crash-loops the server (2026-12-20, runbook 54 §5).
+      - "{{ authentik_blueprints_dir }}:/blueprints/custom:ro"
     depends_on:
       postgresql:
         condition: service_healthy

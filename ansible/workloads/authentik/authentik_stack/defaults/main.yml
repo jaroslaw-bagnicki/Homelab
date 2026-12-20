@@ -8,16 +8,20 @@ authentik_env_file: "{{ authentik_dir }}/authentik.env"
 authentik_media_dir: "{{ authentik_dir }}/media"
 authentik_templates_dir: "{{ authentik_dir }}/templates"
 authentik_certs_dir: "{{ authentik_dir }}/certs"
-authentik_geoip_dir: "{{ authentik_dir }}/geoip"
 authentik_postgres_dir: "{{ authentik_dir }}/postgresql"
 authentik_blueprints_dir: "{{ authentik_dir }}/blueprints"
 
 # Images — pinned; bump deliberately in this file, never `latest`.
-# ⚠ verify against the current release at execution (workload README).
+# 2026-12-20: bumped 2025.10.1 → 2026.11.1 at execution (runbook 54 §5) — 2025.10 left
+# security support 2026-02-24; 2026.11.1 (2026-12-17) is the current patch per
+# endoflife.date/authentik. postgres:16-alpine is still upstream's current choice.
 authentik_image: "ghcr.io/goauthentik/server"
-authentik_tag: "2025.10.1"
+authentik_tag: "2026.11.1"
 authentik_postgres_image: "docker.io/library/postgres"
 authentik_postgres_tag: "16-alpine"
+
+# External URL — REQUIRED since 2026.11 (automated installs fail without it).
+authentik_base_url: "https://auth.internal"
 
 # Listener ports inside the guest. 9000 is published on 127.0.0.1 only (plaintext
 # never reaches the LAN, ADR 34); 9443 is the TLS listener the edge Caddy proxies to
