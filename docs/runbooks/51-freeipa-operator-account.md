@@ -262,8 +262,11 @@ cleared**. Next step is to settle the mode from the vendor manual
 and, if the applet is HOTP-only, decide between changing the token object's type in FreeIPA or using a
 different second factor.
 
-The seed FreeIPA holds decodes to hex `D8CA1541ADC1D7BAAF72505DE764A9F2EDA8AABC` (20 bytes) — use that exact
-value if the slot is reprogrammed; do **not** hand-convert Base32 to hex again.
+> **Scrubbed 2026-12-19** (wind-down PR, [ADR 55](../decisions/55-withdraw-freeipa-domain.md)): this
+> paragraph originally recorded the seed hex for slot reprogramming. A public repo must not carry a live
+> credential — the value is deleted here, and the credential itself dies with the rollback
+> ([runbook 52](52-retire-freeipa-domain.md) §7). If the slot is ever reprogrammed, read the seed from
+> the directory instead; do **not** hand-convert Base32 to hex.
 
 ### Also outstanding
 

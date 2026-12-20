@@ -133,9 +133,9 @@ In the uTrust Key Manager: **Applications → OTP → delete the OATH slot**. Th
 two places — the LDAP copy (destroyed with VM 250) and this slot — so clearing it ends the
 credential's life.
 
-> **Follow-up in the repo wind-down PR (§11):** runbook 51 records the seed hex
-> (`D8CA…AABC`) for reprogramming. Scrub that line — a public repo must not carry a live credential,
-> even a soon-to-be-dead one.
+> **Scrubbed in the wind-down PR** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)): runbook 51
+> recorded the seed hex for reprogramming; that line is redacted there. The credential itself dies in
+> this run — the LDAP copy with VM 250 (§6), the token slot below.
 
 ## 8. Purge the Key Vault secrets
 
@@ -187,8 +187,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - **Repo wind-down (separate PR, its own review)** — mark runbooks 41/48/49/51 retired in
   `docs/runbooks/README.md` and their headers; remove or retire `ansible/workloads/freeipa/`, the
   `ipa_host` / `ipa_client` / `freeipa_server` roles, `host_vars/ipa.yml` + `ipapilot.yml`, the
-  inventory entries and `playbook-ipa.yml` / `playbook-ipapilot.yml`; scrub the seed hex from runbook
-  51 (§7); add retired banners to the ca-signing-kit IPA docs, research 41/46/48/51/59, idea 13 and
+  inventory entries and `playbook-ipa.yml` / `playbook-ipapilot.yml`; add retired banners to the ca-signing-kit IPA docs, research 41/46/48/51/59, idea 13 and
   plan 01. The ADRs themselves already carry their amendments — no further edits there.
 
 ## Verification checklist

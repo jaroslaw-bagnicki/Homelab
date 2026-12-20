@@ -69,9 +69,10 @@ per-service local.**
 - **Authentik's deployment (#165) loses its FreeIPA dependency** but now carries the identity store
   itself: its PostgreSQL backup pair (ADR 44 item 7) becomes the backup of people and MFA enrolment,
   not just configuration.
-- **A live credential needs scrubbing.** Runbook 51 records the OTP seed hex for reprogramming the
-  uTrust slot; the rollback clears the slot and destroys the LDAP copy, and the runbook line is scrubbed
-  in the repo wind-down pass — a public repo must not carry it even one day longer.
+- **A live credential was scrubbed.** Runbook 51 recorded the OTP seed hex for reprogramming the uTrust
+  slot; the line is redacted in this PR, and the rollback ([runbook 52](../runbooks/52-retire-freeipa-domain.md)
+  §7) clears the slot and destroys the LDAP copy. The hex remains in git history — the credential's
+  death at teardown is what makes that harmless, so the teardown should not be deferred.
 
 ### Alternatives Considered
 
