@@ -426,7 +426,9 @@ against the pinned release.) Then:
 >   IdP-independent path (Proxmox PAM via `fleetadm`, or console) is still required and
 >   untested ([ADR 44](../decisions/44-authentik-identity-provider.md) item 6).
 >
-> **Remaining (operator-hands-on):** rotate jarek's initial password, and set `akadmin`'s email.
+> **Remaining (operator-hands-on):** set `akadmin`'s email (still `root@example.com`).
+> jarek's initial password was rotated by the operator (2026-12-20); the stale initial
+> password was removed from Key Vault (soft-deleted, auto-purges after the 7-day retention).
 >
 > ⚠ **Gap found — MFA is not mandatory for group members.** Verified on the live instance
 > (2026-12-20) with the API — note the correction to the first reading of this stage:
@@ -566,9 +568,11 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [x] §6 `https://auth.internal` serves a fleet-CA leaf (2026-12-20); WebAuthn trust on workstation + phone still operator-side (runbook 39)
 - [x] §7 WebAuthn MFA enrolled on the uTrust FIDO2 token (AAGUID verified, no seed created) (2026-12-20)
 - [x] §7 operator login with MFA works end-to-end (device `last_used` matches the login); `akadmin` break-glass login verified 2026-12-20
-- [ ] §7 jarek's initial password rotated; `akadmin` email set (still `root@example.com`)
-- [ ] §7 **MFA enforced** — `not_configured_action` is `skip`, so enrolment is opt-in;
-      `akadmin` owns no device, so a global `deny` would lock the break-glass account out (§7 gap)
+- [x] §7 jarek's initial password rotated (operator-confirmed 2026-12-20; stale copy removed from KV)
+- [ ] §7 `akadmin` email set (still `root@example.com`)
+- [ ] §7 **MFA enforced** — deferred by operator decision (2026-12-20): enforcing MFA must
+      never block `akadmin` (owns no device); `not_configured_action` stays `skip` until a
+      scoped policy can exempt the break-glass account (§7 gap)
 - [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
 - [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
 - [ ] §10 backup pair restored in a rehearsal; rebuild gate proven; RTO recorded
@@ -580,7 +584,9 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
   `negate: true`, order 20, `not_configured_action: deny`) so the stage is skipped for
   members and enforced for everyone else, once `akadmin` has a token or a tested
   break-glass route (§7 gap, 2026-12-20). Deliberately deferred until §8 makes the
-  certificate gate real.
+  certificate gate real. **Operator decision 2026-12-20:** MFA enforcement must never
+  block `akadmin` — it stays password-only break-glass until it has its own device or a
+  tested IdP-independent route.
 - **Stage 4 (#166)** — human SSH certificates consume the §8 OIDC application.
 - **Backup re-point** — move the pair from interim B2 to the TrueNAS target when the
   cutover (idea 17 → superseding ADR 29) lands (ADR 44 amendment 2026-12-20).
