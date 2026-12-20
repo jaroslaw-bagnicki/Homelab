@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§4 done 2026-12-20, §5–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§5 done 2026-12-20, §6–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -273,6 +273,24 @@ and dropped the `/geoip` mount (the image now bundles DB-IP databases). `TRUSTED
 is deliberately unset — the default list already covers the edge. Remaining
 verify-at-execution: env flag names, health paths, blueprint schema (workload README).
 
+> **Execution record — 2026-12-20** · operator-confirmed. First deploy crash-looped:
+> mounting the host blueprints dir over the whole `/blueprints` shadowed the image's
+> `system/bootstrap.yaml` (applied when `AUTHENTIK_BOOTSTRAP_TOKEN` is set) →
+> `BlueprintRetrievalFailed`, gunicorn worker exit 3. Fixes (commits `5b6f0f4`, `382b2be`):
+> blueprints mounted at `/blueprints/custom`; `authentik-secret-key` rotated to 64 chars
+> (Django W009 minimum is 50; the stack had never been healthy, nothing encrypted yet).
+>
+> - Runs: `ok=9 changed=6 failed=0`, then idempotent re-run `ok=8 changed=2 failed=0` —
+>   server `StartedAt` unchanged (containers unrecreated; `changed` from `pull: always`
+>   by design)
+> - All three containers healthy; `/-/health/live/` + `/-/health/ready/` → 200 (paths
+>   valid on 2026.11.1); `/` → 302 to the login flow
+> - Plaintext 9000 refused from the LAN; 9443 answers 302 over TLS
+> - No printed akadmin password on 2026.11.1 — the §4 bootstrap-token API flow is the
+>   first-login path (§7); blueprint discovery running, no errors, W009 gone
+>
+> **Next:** §6 (name + TLS on `edge`) awaits operator confirmation.
+
 **Verify:**
 
 ```sh
@@ -434,15 +452,15 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§4 done; §5–§10 pending — run step-by-step with operator
+Executed on: **2026-12-20** (§1–§5 done; §6–§10 pending — run step-by-step with operator
 confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root (2026-12-20)
 - [x] §3 `playbook-auth.yml` clean; UFW active; Docker installed; logs flowing (2026-12-20)
 - [x] §4 three Key Vault secrets present, values never printed (2026-12-20)
-- [ ] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN
-- [ ] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design)
+- [x] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN (2026-12-20)
+- [x] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design) (2026-12-20)
 - [ ] §6 `https://auth.internal` serves a fleet-CA leaf; WebAuthn works on workstation + phone
 - [ ] §7 operator login with fresh-seed MFA works; `akadmin` break-glass tested
 - [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
