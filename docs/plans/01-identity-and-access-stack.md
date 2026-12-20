@@ -1,12 +1,12 @@
 # Plan 01 — Identity and Access Stack Rollout
 
-**Status**: 🔨 Active — stage 1 delivered; stage 2 in progress (FreeIPA M1 server + M2 backup/restore done
-2026-11-28; M3 pilot client next; milestone rescope agreed 2026-11-28, operator-login leg rescoped to a
-local user with password + TOTP on 2026-11-30 — see stage 2)
+**Status**: 🔨 Active — stage 1 delivered; **stage 2 withdrawn 2026-12-19** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)
+supersedes ADR 43; rollback in [runbook 52](../runbooks/52-retire-freeipa-domain.md)); stages 3–5 rescoped to
+Authentik-local identities — see the stage notes below
 **Date**: 2026-10-27
 
-**Workstreams**: [SSH host + agent certs #161](https://github.com/jaroslaw-bagnicki/Homelab/issues/161) · [SSH identity loading #170](https://github.com/jaroslaw-bagnicki/Homelab/issues/170) · [SSH human certs #166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) · [FreeIPA #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) · [Authentik #165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) · [Workload identity #168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168)
-**Decisions**: [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (Accepted) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) (Accepted) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (Accepted) · [ADR 44](../decisions/44-authentik-identity-provider.md) (Accepted) · [ADR 45](../decisions/45-workload-identity.md) (Accepted)
+**Workstreams**: [SSH host + agent certs #161](https://github.com/jaroslaw-bagnicki/Homelab/issues/161) · [SSH identity loading #170](https://github.com/jaroslaw-bagnicki/Homelab/issues/170) · [SSH human certs #166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) · [FreeIPA #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) *(withdrawn 2026-12-19)* · [Authentik #165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) · [Workload identity #168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168)
+**Decisions**: [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (Accepted) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) (Accepted, amended 2026-12-19) · [ADR 43](../decisions/43-freeipa-domain-realm.md) (Superseded by ADR 55) · [ADR 44](../decisions/44-authentik-identity-provider.md) (Accepted, amended 2026-12-19) · [ADR 45](../decisions/45-workload-identity.md) (Accepted, amended 2026-12-19) · [ADR 55](../decisions/55-withdraw-freeipa-domain.md) (Accepted 2026-12-19)
 **Analysis**: [research 41](../research/41-machine-identity-kerberos.md) · [research 42](../research/42-authentik-hosting.md) · [research 43](../research/43-ssh-certificates-step-ca.md) · [research 46](../research/46-identity-and-access-stack.md) · [research 48](../research/48-pki-topology-step-ca-freeipa.md) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md)
 **Ideas**: [11 Authentik](../ideas/11-authentik-idp.md) · [13 FreeIPA](../ideas/13-freeipa-domain-controller.md) · [15 second Proxmox node](../ideas/15-second-proxmox-node.md)
 
@@ -26,7 +26,7 @@ disagree, the ADR wins and this document is corrected.
 |---|---|---|
 | Is this really the operator, and which identity? | SSH client certificate from `step-ca`, OIDC-issued | 1, 4 |
 | Which Unix account accepts that identity? | `AuthorizedPrincipalsFile`, principal → account | 1, 4 |
-| May this user log in on *this* host, with *these* sudo rights? | FreeIPA HBAC + central `sudo` | 2 |
+| May this user log in on *this* host, with *these* sudo rights? | **Not centralised** — per-service local accounts + the ADR 28 fleet account ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)); revisit on a second human user | — |
 | Which web services may this person open? | Authentik OIDC / forward auth | 3 |
 | Which Unix *agent* (opencode, copilot) is acting? | Shared `agent-ai` principal with a per-agent key ID | 1 |
 | Which **workload** is acting, and with which credential? | [ADR 45](../decisions/45-workload-identity.md) — one mechanism per protocol | 5 |
@@ -35,16 +35,18 @@ disagree, the ADR wins and this document is corrected.
 
 | # | Stage | Owner issue | Depends on | Exit gate |
 |---|---|---|---|---|
-| **0** | Decisions | — | — | ADR 42 + 43 **Accepted**; ADR 44 + 45 written |
+| **0** | Decisions | — | — | ADR 42 **Accepted**; ADR 43 accepted 2026-10-25, then **superseded by ADR 55** 2026-12-19; ADR 44 + 45 written (amended 2026-12-19/20) |
 | **1** | **SSH CA foundation** — #161 M1–M5: `ssh` block in `ca.json` with TPM-held keys, trust distribution, host certificates, `hosts@internal` issuance, `automation` principal, shared `agent-ai` identity; explicit identity loading | [#161](https://github.com/jaroslaw-bagnicki/Homelab/issues/161) · [#170](https://github.com/jaroslaw-bagnicki/Homelab/issues/170) | nothing — no IdP, no directory | `tpmkms:` signers proven on `ca` (else ADR 41 amended to file custody); host certificates live on every LAN node (`cloudlab` excepted); fleet key out of daily LAN paths; agent starts empty and loads an explicit identity; every playbook green |
-| **2** | **FreeIPA domain** — server on `pve2` ✅, backup + restore drill ✅, pilot client + operator user (local, password + TOTP via uTrust token), fleet enrolment. HBAC + `sudo` deferred beyond stage 3; LDAPS moved to stage 3 | [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) | ADR 43/42; `pve2` provisioned ([ADR 47](../decisions/47-second-proxmox-node-cluster-qdevice.md)) | restore rehearsed **before** the first client enrols ✅; pilot client enrolled; fleet enrolled. HBAC refusal is a **deferred** item (see stage 2), not a gate |
-| **3** | **Authentik IdP** — delivers the LDAPS endpoint + `svc-authentik` bind account first (moved from #164 M5), then LXC on `pve2`, `auth.internal`, FreeIPA as LDAPS source (no local users), group-gated OIDC, first protected services, backup pair | [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) | stage 2 (pilot + fleet enrolled) | A group-less user is refused by the OIDC application; PostgreSQL dump + `AUTHENTIK_SECRET_KEY` restored together |
+| **2** | ~~**FreeIPA domain**~~ — **withdrawn 2026-12-19** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)): M1+M2 delivered, M3 built but never passed its gate; rollback in [runbook 52](../runbooks/52-retire-freeipa-domain.md). Section kept as history below | [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) | — | — |
+| **3** | **Authentik IdP** — LXC on `pve2`, `auth.internal`, **Authentik-local users** (ADR 44 amendment 2026-12-19 — no LDAPS source, no directory sync), group-gated OIDC, first protected services, backup pair (now carrying people + MFA enrolment) | [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) | stage 1 only — no dependency on the withdrawn stage 2 | A group-less user is refused by the OIDC application; PostgreSQL dump + `AUTHENTIK_SECRET_KEY` restored together |
 | **4** | **Human certificates** — OIDC provisioner, `admin@internal` `enableSSHCA: false`, principals on final names, runbook, close-out (split out of #161) | [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) | stage 3 | A non-member **cannot** obtain a certificate; no human-held JWK path can mint an SSH certificate |
-| **5** | **Workload identity** — dev container and agent workloads: `svc-` directory users, Authentik client credentials, shared `agent-ai` certificates with per-agent key IDs, keytab only if a non-HTTP consumer appears | [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) | stages 1, 2, 3, 4 — one slice attaches to each | A workload obtains a token with no credential in git, the image or a persistent volume; a deactivated identity stops issuing; the shared `agent-ai` principal carries a per-agent key ID |
+| **5** | **Workload identity** — dev container and agent workloads: **Authentik-local `svc-` service accounts** (ADR 45 amendment 2026-12-19), Authentik client credentials, shared `agent-ai` certificates with per-agent key IDs; **keytab question deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) | [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) | stages 1, 3, 4 — one slice attaches to each | A workload obtains a token with no credential in git, the image or a persistent volume; a deactivated identity stops issuing immediately; the shared `agent-ai` principal carries a per-agent key ID |
 
 ## Stage 0 — Decisions
 
 > ✅ **Complete 2026-10-27** — ADR 42 and ADR 43 accepted, [ADR 44](../decisions/44-authentik-identity-provider.md) written, and [ADR 45](../decisions/45-workload-identity.md) added for stage 5.
+>
+> ⚠ **Reversed 2026-12-19** — [ADR 55](../decisions/55-withdraw-freeipa-domain.md) supersedes ADR 43: stage 2 is withdrawn and rolled back ([runbook 52](../runbooks/52-retire-freeipa-domain.md)); stages 3–5 are rescoped to Authentik-local identities. The stage 2 section below is kept as history.
 
 - **Accept ADR 43 and ADR 42.** A realm cannot be built on a *Proposed* ADR, and ADR 42 is the rule
   that governs IPA's CA at install time.
@@ -75,6 +77,8 @@ connection opened under the previous one.
 Deliberately **not** in this stage: human user certificates. See "Why human certificates are last".
 
 ## Stage 2 — FreeIPA domain
+
+> 🪦 **Withdrawn 2026-12-19** — [ADR 55](../decisions/55-withdraw-freeipa-domain.md) supersedes ADR 43. M1+M2 were delivered and M3 was built but never passed its gate; the deployment is rolled back by [runbook 52](../runbooks/52-retire-freeipa-domain.md). Everything below is kept as the history of what was built and decided.
 
 **Rescoped 2026-11-28** (ADR 43 item 9 amended by this change), **operator login rescoped again 2026-11-30**:
 server ✅ → `vzdump` + rehearsed restore ✅ → **operator account** (M3, [runbook 51](../runbooks/51-freeipa-operator-account.md))
@@ -129,19 +133,19 @@ Home Assistant guests, which cannot move — the Zigbee coordinator is plugged i
 
 ## Stage 3 — Authentik IdP
 
-**First milestone of this stage (moved from #164 M5):** the LDAPS endpoint on VM 250 (certmonger certificate
-sibling under the fleet root, ADR 42, with expiry monitoring) plus the read-only bind account
-`svc-authentik` (ADR 45 naming), its credential in Key Vault — verified by a bind and a user/group search
-over LDAPS from `lab`, no plaintext fallback.
+**The LDAPS milestone is withdrawn with stage 2** (ADR 55, 2026-12-19): no LDAPS endpoint, no
+`svc-authentik` bind account, no directory sync. Authentik's user source is its own local user tree
+(ADR 44 amendment).
 
-Bound to FreeIPA from the first user: **no local accounts** are created, so there is no re-bind and no
-second set of credentials. Deliverables are the OIDC application that stage 4 consumes, plus the
+Users are **Authentik-local** from the first user (ADR 44 amendment, 2026-12-19): no directory, no LDAPS
+bind, no sync — PostgreSQL is the identity store, and the backup pair carries people and MFA enrolment
+as well as configuration. Deliverables are the OIDC application that stage 4 consumes, plus the
 forward-auth front door for services that cannot authenticate themselves (Netdata first).
 
 **Optional, gated:** an Entra ID B2B guest as an Authentik OAuth source (the operator's Entra account,
 `jarek@example.com` in the sanitized repo) — analysis in [research 59](../research/59-entra-id-freeipa-authentik-federation.md).
 Default **not adopted**: ADR 44 item 10 stands until amended, research 59 §7 Q1 (does the VPN already cover
-remote access?) is answered first, and if adopted the guest must land on the existing FreeIPA-synced `jarek`
+remote access?) is answered first, and if adopted the guest must land on the existing Authentik-local `jarek`
 user (email matching is unproven upstream — research 59 §4), sit in a guests group, and never reach a
 management plane or SSH-certificate issuance.
 
@@ -155,7 +159,8 @@ exception row; Authentik's audit stdout ships through the existing Fluent Bit
 
 ## Stage 4 — Human certificates (#166)
 
-`step ssh login` issues short-lived user certificates whose principal is the directory identity.
+`step ssh login` issues short-lived user certificates whose principal is the Authentik-local identity
+(ADR 44 amendment, 2026-12-19).
 Enforcement is technical, not procedural: **`admin@internal` loses `enableSSHCA`**, so the human-held CA
 password can no longer mint an SSH certificate at all. Host issuance already uses the machine-held
 `hosts@internal` JWK introduced in stage 1; host renewal stays on SSHPOP; agents keep the shared
@@ -173,28 +178,28 @@ where they are proven together.
 
 | Slice | Attaches to | Delivers |
 |---|---|---|
-| `svc-<workload>` users in `workloads` | stage 2 (#164) | the directory identity — `/sbin/nologin`, no usable password, no MFA |
+| Authentik-local `svc-<workload>` service accounts | stage 3 (#165) | the HTTP identity — no directory object (ADR 45 amendment) |
 | Authentik client-credentials provider | stage 3 (#165) | the HTTP identity, secret in Key Vault |
 | `agent-ai` certificate (opencode, Copilot, Hermes) | stage 1 (#161 M5) | the shared SSH identity; per-agent key ID for audit |
 | Dev-container credential flow | stages 1, 3, 4 | fleet root trusted in-container, device flow for the operator, `client_credentials` when unattended |
-| Keytab — **conditional** | stage 2 | built only when a non-HTTP consumer exists |
+| Keytab — **deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) | — | passwordless SMB requirement; MIT KDC + LLDAP vs Samba AD DC vs narrowed FreeIPA under evaluation |
 
 The boundaries the stage exists to hold ([ADR 45](../decisions/45-workload-identity.md)):
 
-- **Mechanism per protocol, one per service** — SMB/NFS and GSSAPI LDAP → keytab; HTTP → Authentik;
-  SSH → `step-ca`; Azure → Entra ([ADR 16](../decisions/16-agent-identity-pattern.md)); pod internals →
-  k3s service-account token.
-- **Directory before IdP** — the identity is created once in FreeIPA and Authentik only projects it. No
-  local service accounts, so there is no second authority to reconcile.
-- **A keytab only for a consumer that exists.** The lab has none today — OMV blocks `sec=krb5`
-  ([research 44](../research/44-omv-identity-integration.md)) — so the keytab slice follows a consumer
-  rather than anticipating one.
+- **Mechanism per protocol, one per service** — HTTP → Authentik; SSH → `step-ca`; Azure → Entra
+  ([ADR 16](../decisions/16-agent-identity-pattern.md)); pod internals → k3s service-account token. Kerberos
+  is **deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) — SMB speaks no OIDC.
+- **IdP-local identities** — the identity is created once in Authentik; there is no directory to project
+  from and no second authority to reconcile (ADR 44 amendment).
+- **A keytab only for a consumer that exists — and one now does.** Passwordless SMB (2026-12-20) is the
+  consumer; the keytab question (machine and workload tickets) is deferred to the Kerberized-SMB
+  follow-up ADR.
 - **A credential never rests** in git, the image, `devcontainer.json` or a persistent volume; it is fetched
   at start from Key Vault, as [ADR 16](../decisions/16-agent-identity-pattern.md) already does.
 
 Exit gates: a workload obtains a token with no credential on disk; a user outside the required group is
 refused (stage 3's gate, re-run against the workload application); a deactivated `svc-` identity stops
-issuing after one sync interval; the shared `agent-ai` principal carries the issuing agent's key ID and
+issuing immediately (Authentik-local, ADR 45 amendment); the shared `agent-ai` principal carries the issuing agent's key ID and
 the broker (when deployed) is the per-agent revocation point.
 
 ## Ordering rationale
@@ -210,8 +215,11 @@ names you already know you will replace. A principal is not a temporary artefact
 `AuthorizedPrincipalsFile` on every node and in `authority.policy.ssh`. Building the directory first
 means every identity is created once, in one direction.
 
+**Reversed 2026-12-19** — with the directory withdrawn (ADR 55) there is no domain-vs-IdP build order
+left; Authentik-local users remove the re-bind risk this rationale guarded against.
+
 **Why human certificates are last.** It is the only stage that consumes the whole chain — certificate →
-OIDC → Authentik → LDAP → FreeIPA. Running it earlier would issue certificates against interim names and
+OIDC → Authentik (the LDAP → FreeIPA hops were removed with stage 2, ADR 55). Running it earlier would issue certificates against interim names and
 require a fleet-wide principals rewrite afterwards, for a few weeks' gain.
 
 **Why workload identity is last.** Every slice consumes an earlier stage — a `svc-` user needs the
@@ -221,18 +229,19 @@ scope is **conditional**: the keytab half exists only when a non-HTTP consumer d
 
 **Why OIDC and not Kerberos for `step-ca`.** `step-ca` has no Kerberos provisioner and cannot have one:
 it validates a bearer token (OIDC) or a shared secret (JWK), while Kerberos is a KDC ticket exchange with
-no HTTP token to present. Kerberos's home in this stack is OS login via SSSD + HBAC (stage 2), which is a
+no HTTP token to present. Kerberos's home in this stack was OS login via SSSD + HBAC (stage 2) — **deferred**: the Kerberized-SMB follow-up ADR (2026-12-20) evaluates a KDC for passwordless SMB — which is a
 different question from "who may obtain a certificate".
 
 **Why not a standalone MIT KDC.** FreeIPA *is* a MIT KDC, with 389 Directory Server, HBAC, central
 `sudo`, host objects and `certmonger` on top. A bare KDC gives ticket mechanics and nothing else — no
 directory, so no "which user", no "who may log in where", no host registry — and FreeIPA or OpenLDAP
-would still follow. It stays a sandbox exercise, not a stage.
+would still follow. It stays a sandbox exercise, not a stage. *(Reopened 2026-12-20 — the Kerberized-SMB follow-up ADR evaluates a bare MIT KDC among the options.)*
 
 **Why certificates and HBAC do not conflict.** They compose along the authentication / authorization
 split: the certificate proves *who* (and which principal), `AuthorizedPrincipalsFile` decides *which Unix
 account*, and HBAC decides *whether that user may log in on that host* once the account is directory-
-supplied. Only one engine answers each question, which is why both ADRs can stand.
+supplied. Only one engine answers each question, which is why both ADRs can stand. *(Historical — HBAC is not
+adopted; ADR 55 accepts per-service local login.)*
 
 ## Open decision points
 
@@ -240,15 +249,15 @@ supplied. Only one engine answers each question, which is why both ADRs can stan
 |---|---|---|
 | ~~`pve1` headroom — 2 GB IPA and accept pressure, or pull [idea 15](../ideas/15-second-proxmox-node.md) forward first~~ **Resolved 2026-11-07** — the server runs on `pve2` | stage 2 | 2 GB guest on `pve2` |
 | ~~CA shape at IPA install — offline ceremony or self-signed interim~~ **Resolved 2026-11-22** — `--external-ca`, signed offline from the IronKey bundle; no client imports an IPA anchor, the fleet root is the anchor ([runbook 41](../runbooks/41-deploy-freeipa-server.md) §11) | stage 2 M1 | — |
-| Guest backup destination — where VM 250's artefact lives before the NAS exists | stage 2 M2 | **`pve2` `local` directory**, `keep-daily=7`, as an **expiry-bound bridge** ([runbook 48](../runbooks/48-freeipa-backup-restore.md)): it ends when the OMV → TrueNAS share exists, the job's storage is repointed, and [ADR 49](../decisions/49-backup-3-2-1-strategy.md)'s NAS copy plus [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)'s off-site leg follow. Not amended into ADR 49 — a short-lived bridge is an operational state, not a settled decision |
-| ~~Principal naming contract — IPA username as the principal~~ **Resolved 2026-11-28** — IPA username (`jarek`); the account is local with password + TOTP (rescoped 2026-11-30) | before stage 4 | — |
-| ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@bagnicki.net`: one-time initial password set by hand (`ipa passwd jarek`, stored nowhere), first login forces a newly generated password, then TOTP on the uTrust FIDO2 NFC+ token enrolled by hand (`ipa otptoken-add` with no `--key` — seed shown once, never stored; `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn** | stage 2 M3 | — |
-| Entra ID B2B guest as an Authentik OAuth source | stage 3 (#165) | **Not adopted** — ADR 44 item 10 stands; research 59 §7 Q1 (VPN?) first; if adopted: ADR 44 amendment, guests group, lands on the existing FreeIPA user, never management planes / SSH certs |
+| ~~Guest backup destination — where VM 250's artefact lives before the NAS exists~~ **Ended 2026-12-19** — the domain is withdrawn (ADR 55); the job and archives are deleted by [runbook 52](../runbooks/52-retire-freeipa-domain.md) §3 | — | — |
+| ~~Principal naming contract — IPA username as the principal~~ **Resolved 2026-11-28** — IPA username (`jarek`); the account is local with password + TOTP (rescoped 2026-11-30); **superseded 2026-12-19** — principals now come from Authentik-local usernames (ADR 44 amendment) | before stage 4 | — |
+| ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@bagnicki.net`: one-time initial password set by hand (`ipa passwd jarek`, stored nowhere), first login forces a newly generated password, then TOTP on the uTrust FIDO2 NFC+ token enrolled by hand (`ipa otptoken-add` with no `--key` — seed shown once, never stored; `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn**; the whole FreeIPA login path is withdrawn with stage 2 (ADR 55, 2026-12-19) | — | — |
+| Entra ID B2B guest as an Authentik OAuth source | stage 3 (#165) | **Not adopted** — ADR 44 item 10 stands; research 59 §7 Q1 (VPN?) first; if adopted: ADR 44 amendment, guests group, lands on the existing Authentik-local user, never management planes / SSH certs |
 | Authentik outpost placement and the cross-LAN hop | stage 3 | embedded outpost over TLS, else an ADR 34 exception row |
-| Which hosts enrol as FreeIPA clients | stage 2 M4 | Linux hosts whose login policy is worth centralising; travel workstation first visible client; `pve2` never ([ADR 43](../decisions/43-freeipa-domain-realm.md) item 7) |
-| HBAC + central `sudo` (refusal proven) — deferred beyond stage 3 | after stage 3 (#165) | `allow_all` stays enabled, documented at stage 2 M3; revisit on a second human user, the guest amendment, or a deny-by-default / central-sudo need |
-| Authentik LDAP-source scoping — group-scoped sync for `workloads`, or a documented service-account exception | stage 5 M1 | group-scoped sync; if the pinned version cannot, amend [ADR 45](../decisions/45-workload-identity.md) rather than improvise |
-| When the keytab slice is built — with the first non-HTTP consumer, or never | after stage 5 | not built; no consumer exists |
+| ~~Which hosts enrol as FreeIPA clients~~ **Withdrawn 2026-12-19** — no clients will enrol (ADR 55) | — | — |
+| ~~HBAC + central `sudo` (refusal proven) — deferred beyond stage 3~~ **Not adopted 2026-12-19** — ADR 55 accepts per-service local login; revisit on a second human user | — | — |
+| ~~Authentik LDAP-source scoping~~ **Moot 2026-12-19** — no LDAP source (ADR 44 amendment); service accounts are Authentik-local (ADR 45 amendment) | — | — |
+| When the keytab slice is built — **deferred 2026-12-20** to the Kerberized-SMB follow-up ADR (passwordless SMB for machines and workloads) | follow-up ADR | MIT KDC + LLDAP vs Samba AD DC vs narrowed FreeIPA |
 | Whether the fleet key is ever removed from `authorized_keys` | after stage 4 | it stays as break-glass |
 
 ## Documentation rules for every stage
@@ -259,4 +268,4 @@ supplied. Only one engine answers each question, which is why both ADRs can stan
 - A runbook per stage: SSH CA, FreeIPA install and restore, Authentik deployment.
 - ADR amendments where reality diverges: ADR 41 if TPM custody falls back or a milestone changes shape;
   ADR 43 if the realm, DNS authority or CA shape moves; ADR 45 if the mechanism map or the `svc-`
-  convention moves.
+  convention moves; ADR 55 governs the 2026-12-19 withdrawal.

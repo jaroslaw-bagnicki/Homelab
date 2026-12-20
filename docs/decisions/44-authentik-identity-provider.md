@@ -1,4 +1,4 @@
-# Authentik as the Fleet Identity Provider — an LXC on `pve2`, FreeIPA Source, Management Planes on Break-Glass
+# Authentik as the Fleet Identity Provider — an LXC on `pve2`, Local Users (amended 2026-12-19), Management Planes on Break-Glass
 
 **Date:** 2026-10-27
 **Status:** Accepted
@@ -6,6 +6,12 @@
 **Corrected:** 2026-11-28 — decision #6 was wrong when written and is corrected in place; the blanket SSO
 exemption is replaced by a break-glass condition. No separate ADR: the decision never should have said
 this, so the log corrects it rather than layering a successor over a false original.
+**Amended:** 2026-12-19 — the user source becomes **Authentik-local users**: FreeIPA is withdrawn as the
+lab's domain ([ADR 55](55-withdraw-freeipa-domain.md)). See the amendment note below.
+
+> ⚠ **Read the amendment first.** The user source is **Authentik-local users** — decisions #4 and #11
+> below still describe the withdrawn FreeIPA-source design and are **historical**. The amendment note at
+> the end of this file is the authoritative text.
 
 ---
 
@@ -44,7 +50,7 @@ candidate for SSO behind a rehearsed break-glass path.**
    short-lived `step-ca` leaf ([ADR 38](38-private-ca-hierarchy-and-custody.md)).** Caddy's `tls internal`
    is rejected — it would add a second root to every client. WebAuthn/passkeys need exactly this shape:
    HTTPS on a stable FQDN.
-4. **FreeIPA over LDAPS is the only user source** ([ADR 43](43-freeipa-domain-realm.md)). No local accounts
+4. ⚠ *Historical — superseded by the 2026-12-19 amendment (the source is Authentik-local users); kept for the record.* **FreeIPA over LDAPS is the only user source** ([ADR 43](43-freeipa-domain-realm.md)). No local accounts
    beyond the bootstrap `akadmin`. People are directory objects; Authentik authenticates them and holds
    their MFA enrolment. **Workload identities are directory objects too** — `svc-` users in the
    `workloads` group, synced the same way ([ADR 45](45-workload-identity.md), [ADR 43](43-freeipa-domain-realm.md)
@@ -69,7 +75,7 @@ candidate for SSO behind a rehearsed break-glass path.**
 10. **Scope: LAN-only.** Nothing is published to the WAN, no cloud IdP is federated (an Entra ID guest
     pattern is a B2B feature this lab has no use for), and no local-account tree grows in parallel with
     the directory.
-11. **PostgreSQL is a configuration store, not a second identity database.** The directory remains the
+11. ⚠ *Historical — superseded by the 2026-12-19 amendment (PostgreSQL is the primary identity store); kept for the record.* **PostgreSQL is a configuration store, not a second identity database.** The directory remains the
     only source of identities ([ADR 43](43-freeipa-domain-realm.md)); the database holds flows, stages,
     policies, providers, outposts and a **projection** of the synced users. Configuration is declared as
     **blueprints in Git** rather than clicked in the UI, so the guest can be rebuilt from the repository.
@@ -143,6 +149,29 @@ lose the same login.
 What changes: the host (`pve2`), the guest block (`25x`, [ADR 31](31-static-address-scheme.md)), and the
 `edge` → IdP hop. What does not: `auth.internal`, the `step-ca` leaf, FreeIPA over LDAPS as the only user
 source, the break-glass rule for management planes (decision #6), the backup pair and the LAN-only scope.
+
+### Amendment — 2026-12-19 — the user source is Authentik-local
+
+[ADR 55](55-withdraw-freeipa-domain.md) withdraws FreeIPA as the lab's domain, which removes this ADR's
+only user source. What changes:
+
+- **Decision #4** — "FreeIPA over LDAPS is the only user source" becomes **Authentik-local users are the
+  only source**. People are local Authentik objects and Authentik holds their MFA enrolment; the
+  bootstrap `akadmin` remains the break-glass account. No LDAPS bind, no directory sync, no `workloads`
+  group projection.
+- **Decision #10** — "no local-account tree grows in parallel with the directory" is inverted: the local
+  tree **is** the identity store now. The LAN-only scope and the no-cloud-IdP stance are unchanged.
+- **Decision #11** — PostgreSQL is no longer a projection of synced users but the **primary identity
+  store** for people and `svc-<workload>` service accounts ([ADR 45](45-workload-identity.md) amendment);
+  the backup pair (item 7) and the blueprints-in-Git rule are unchanged and now carry the identities
+  themselves.
+- **Placement** — the guest stays on `pve2` as an unprivileged LXC; the "identity tier shares one
+  lifecycle with the domain" rationale lapses with the domain, and the node carries the IdP alone.
+- **Consequences** naming "the domain and the IdP share one node" are historical; the availability
+  dependency on the IdP and item 6's break-glass bound are unchanged.
+
+What does not change: `auth.internal` over a `step-ca` leaf, the two integration patterns, management
+planes behind a rehearsed break-glass path, the backup pair, LAN-only scope.
 
 ## References
 

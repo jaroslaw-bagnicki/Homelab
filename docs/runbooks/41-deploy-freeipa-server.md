@@ -1,5 +1,7 @@
 # FreeIPA Server — M1 on `pve2` (AlmaLinux 9 Cloud VM, External CA)
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the live deployment is rolled back by [runbook 52](52-retire-freeipa-domain.md). **Do not execute against the current lab.**
+
 > Deploy the FreeIPA server for the lab's Linux domain: AlmaLinux 9 Cloud VM **250** on the `pve2` node,
 > FQDN **`ipa.internal`**, IPA domain **`lab.internal`**, realm **`LAB.INTERNAL`**, integrated DNS **off**,
 > CA installed with **`--external-ca`** and signed by the offline fleet root. Decision:

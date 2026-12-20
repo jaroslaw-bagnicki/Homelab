@@ -1,5 +1,7 @@
 # FreeIPA M3 — Pilot Client (disposable LXC 217 `ipapilot`)
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; this procedure was **never executed** (M3 paused before enrolment) and the pilot is removed by [runbook 52](52-retire-freeipa-domain.md) §5 if it exists. **Do not execute against the current lab.**
+
 > Enrol a **disposable Debian pilot client** (LXC **217 `ipapilot`**, `192.168.2.217` on `pve1`, FQDN
 > **`ipapilot.lab.internal`**) via a one-time password against realm `LAB.INTERNAL`, and prove SSSD
 > logins on it. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten

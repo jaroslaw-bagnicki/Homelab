@@ -1,5 +1,7 @@
 # FreeIPA M3 — Operator Account (local user `jarek@bagnicki.net`, password + uTrust TOTP)
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the M3 gate **never passed** (login rejected 2026-12-16) and the account, token and guest are removed by [runbook 52](52-retire-freeipa-domain.md). The OTP seed hex recorded during M3 is scrubbed in this PR. **Do not execute against the current lab.**
+
 > Creates the human operator as a **local FreeIPA user `jarek@bagnicki.net`** whose login is
 > **password + TOTP**, the token registered on the **uTrust FIDO2 NFC+** hardware token — entirely
 > inside the lab, no external IdP. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended
@@ -262,8 +264,11 @@ cleared**. Next step is to settle the mode from the vendor manual
 and, if the applet is HOTP-only, decide between changing the token object's type in FreeIPA or using a
 different second factor.
 
-The seed FreeIPA holds decodes to hex `D8CA1541ADC1D7BAAF72505DE764A9F2EDA8AABC` (20 bytes) — use that exact
-value if the slot is reprogrammed; do **not** hand-convert Base32 to hex again.
+> **Scrubbed 2026-12-19** (wind-down PR, [ADR 55](../decisions/55-withdraw-freeipa-domain.md)): this
+> paragraph originally recorded the seed hex for slot reprogramming. A public repo must not carry a live
+> credential — the value is deleted here, and the credential itself dies with the rollback
+> ([runbook 52](52-retire-freeipa-domain.md) §7). If the slot is ever reprogrammed, read the seed from
+> the directory instead; do **not** hand-convert Base32 to hex.
 
 ### Also outstanding
 
