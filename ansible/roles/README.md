@@ -12,7 +12,6 @@ Workloads are a separate concern: self-contained recipes run on demand (see [`..
 | `proxmox_cluster` | `corosync-qdevice` + Corosync UDP link from the peer node | `playbook-pve1.yml`, `playbook-pve2.yml` | [README](proxmox_cluster/README.md) |
 | `corosync_qnetd` | QDevice arbitrator on `edge` — TCP 5403 from the cluster nodes | `playbook-edge.yml` | [README](corosync_qnetd/README.md) |
 | `azure_arc` | `azcmagent` install + Azure Arc enrolment | `playbook.yml`, `playbook-lab.yml` | [README](azure_arc/README.md) |
-| `ms_prod_repo_pin` | Pins the Microsoft prod APT repo to its shipped keyring — repairs NO_PUBKEY breakage before any cache refresh | first role in `playbook-lab.yml`, `playbook-security.yml`, `playbook-ca-trust.yml`, `playbook-netdata.yml`, `playbook.yml`, `playbook-arc.yml`; included by `azure_arc` after repo install | [README](ms_prod_repo_pin/README.md) |
 | `docker_host` | Docker Engine from the official repository (Debian/Ubuntu) + json-file log rotation | `playbook.yml`, `playbook-lab.yml`, `playbook-logs.yml` | [README](docker_host/README.md) |
 | `docker_services` | Portainer, the origin Caddy, shared Docker networks | `playbook-lab.yml`, `playbook-docker.yml` | [README](docker_services/README.md) |
 | `edge_host` | Edge appliance host hygiene — unattended upgrades, logrotate, volatile journald | `playbook-edge.yml` | [README](edge_host/README.md) |

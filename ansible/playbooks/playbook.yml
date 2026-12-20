@@ -6,7 +6,6 @@
   # as-is — intermediate step before the lab Docker → k3s migration (#44, ADR 22,
   # runbook 47). cloudlab keeps the base roles + Docker daemon until decommission.
   roles:
-    - ms_prod_repo_pin
     - common
     - security
     - ca_trust

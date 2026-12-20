@@ -1,4 +1,9 @@
 ---
+- name: Repair the Microsoft prod repo pin before any cache refresh
+  # This role's own first task refreshes the apt cache; a list without
+  # signed-by fails that refresh hard (NO_PUBKEY), so repair first.
+  ansible.builtin.include_tasks: pin.yml
+
 - name: Install azcmagent dependencies
   ansible.builtin.apt:
     name:
@@ -12,11 +17,10 @@
   ansible.builtin.apt:
     deb: https://packages.microsoft.com/config/ubuntu/22.04/packages-microsoft-prod.deb
 
-- name: Pin the Microsoft prod repo to its keyring
-  # Fresh installs: the deb writes the list, this pins it immediately.
-  # Already-broken hosts are repaired earlier, by the playbook's first role.
-  ansible.builtin.include_role:
-    name: ms_prod_repo_pin
+- name: Pin the Microsoft prod repo to its keyring after install
+  # The deb writes the source list; pin it immediately so the next cache
+  # refresh (Install azcmagent) works on a fresh host too.
+  ansible.builtin.include_tasks: pin.yml
 
 - name: Install azcmagent
   ansible.builtin.apt:

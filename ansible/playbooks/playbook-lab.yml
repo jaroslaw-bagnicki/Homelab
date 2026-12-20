@@ -11,7 +11,6 @@
         resizefs: true
       when: ansible_facts['lvm']['vgs'] is defined and 'ubuntu-vg' in ansible_facts['lvm']['vgs']
   roles:
-    - ms_prod_repo_pin
     - common
     - ca_trust
     - security

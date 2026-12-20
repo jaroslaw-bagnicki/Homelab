@@ -3,5 +3,4 @@
   hosts: cloudlab
   become: true
   roles:
-    - ms_prod_repo_pin
     - azure_arc
