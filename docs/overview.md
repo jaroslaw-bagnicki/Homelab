@@ -150,7 +150,7 @@ Tenda Nova mesh — 192.168.2.0/24, gateway 192.168.2.1 (single broadcast domain
 which runs the NUT server **host-native**, with `upsmon` on `pve1`/`pve2`/`lab`/`edge`/`nas`  
 ([ADR 39](decisions/39-nut-host-native.md)).
 
-Cloudlab VPS (Contabo) sits outside the LAN, pending decommission — its Docker workload stack moved to `lab` and its Cloudflare Tunnel + public Caddy zone moved to `edge` (ADR 24 (2026-11-29 amendment), [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)); the public plane is now a single `hello.cloud5.ovh` name on the `edge` connector. The host was stripped and powered off on 2026-11-29 with cancellation submitted (termination 2026-12-16), so only the 🪦 record remains — deferred until the host is actually deleted.
+Cloudlab VPS (Contabo) sat outside the LAN — its Docker workload stack moved to `lab` and its Cloudflare Tunnel + public Caddy zone moved to `edge` (ADR 24 (2026-11-29 amendment), [runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)); the public plane is now a single `hello.cloud5.ovh` name on the `edge` connector. The host was stripped and powered off on 2026-11-29 and the Contabo termination completed 2026-12-16 — only the 🪦 record remains, and its operational config was retired with it.
 
 ## Project Structure
 

@@ -2,13 +2,9 @@ param location string
 
 var suffix = take(uniqueString(tenant().tenantId), 6)
 
-// Reference to existing Arc-enabled servers
+// Reference to the existing Arc-enabled server
 resource arcServerHomelab 'Microsoft.HybridCompute/machines@2025-01-13' existing = {
   name: 'homelab'
-}
-
-resource arcServerCloudlab 'Microsoft.HybridCompute/machines@2025-01-13' existing = {
-  name: 'cloudlab'
 }
 
 // Azure Monitor Agent extension — installed on each Arc-enabled server.
@@ -24,29 +20,10 @@ resource amaHomelab 'Microsoft.HybridCompute/machines/extensions@2025-01-13' = {
   }
 }
 
-resource amaCloudlab 'Microsoft.HybridCompute/machines/extensions@2025-01-13' = {
-  parent: arcServerCloudlab
-  name: 'AzureMonitorAgent'
-  location: location
-  properties: {
-    publisher: 'Microsoft.Azure.Monitor'
-    type: 'AzureMonitorLinuxAgent'
-    enableAutomaticUpgrade: true
-  }
-}
-
-// Link the DCR to each Arc-enabled server
+// Link the DCR to the Arc-enabled server
 resource dcrAssociationHomelab 'Microsoft.Insights/dataCollectionRuleAssociations@2024-03-11' = {
   name: 'homelab-vm-dcr-association'
   scope: arcServerHomelab
-  properties: {
-    dataCollectionRuleId: dcr.id
-  }
-}
-
-resource dcrAssociationCloudlab 'Microsoft.Insights/dataCollectionRuleAssociations@2024-03-11' = {
-  name: 'cloudlab-vm-dcr-association'
-  scope: arcServerCloudlab
   properties: {
     dataCollectionRuleId: dcr.id
   }

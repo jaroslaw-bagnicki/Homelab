@@ -35,8 +35,8 @@ step_ca_ssh_user_max_duration: 24h
 step_ca_ssh_host_default_duration: 168h
 step_ca_ssh_host_max_duration: 168h
 
-# Principal allow-list — every inventory host (the retired cloudlab VPS was the only
-# off-LAN exception; any future one is excluded here).
+# Principal allow-list — every inventory host is admitted; an off-LAN exception must be
+# excluded explicitly here (the retired cloudlab VPS was the only one).
 step_ca_ssh_hosts: "{{ groups['all'] }}"
 step_ca_ssh_user_principals:
   - automation

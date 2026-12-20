@@ -134,7 +134,7 @@ pwsh -c 'Get-Module -ListAvailable Az'  # Az PowerShell
 az version              # Azure CLI
 ```
 
-## SSH to the VPS from the DevContainer
+## SSH identity in the DevContainer
 
 The dev container starts `ssh-agent` but loads **no** SSH identity: an `ssh` call or an Ansible run
 fails until you load one deliberately. Everything on the fleet takes a step-ca certificate instead — `automation` for operator

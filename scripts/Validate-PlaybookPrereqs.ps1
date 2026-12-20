@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
-# Pre-flight: validate Azure CLI auth, Python package compatibility, and SSH
-# connectivity before running ansible-playbook against the LAN fleet.
+# Pre-flight: validate Azure CLI auth, Python package compatibility, and SSH identity
+# loading before running ansible-playbook against the LAN fleet.
 # Run from the repo root.
 
 $ErrorActionPreference = 'Stop'

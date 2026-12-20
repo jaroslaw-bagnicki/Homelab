@@ -8,11 +8,11 @@ Workloads are a separate concern: self-contained recipes run on demand (see [`..
 |---|---|---|---|
 | `common` | Hostname, `/etc/hosts`, UTC, NTP service selection, optional Avahi, fleet SSH key, OS patching (ADR 57) | all Debian/Ubuntu playbooks | [README](common/README.md) |
 | `security` | UFW, fail2ban, sshd hardening, host certificates and SSHPOP renewal | all Debian/Ubuntu playbooks | [README](security/README.md) |
-| `ca_trust` | Fleet CA root and SSH CA public keys — Key Vault → system trust store and `/etc/ssh` | `playbook.yml`, `playbook-lab.yml`, `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-nas.yml`, `playbook-logs.yml`, `playbook-ca-trust.yml` | [README](ca_trust/README.md) |
+| `ca_trust` | Fleet CA root and SSH CA public keys — Key Vault → system trust store and `/etc/ssh` | `playbook-lab.yml`, `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-nas.yml`, `playbook-logs.yml`, `playbook-ca-trust.yml` | [README](ca_trust/README.md) |
 | `proxmox_cluster` | `corosync-qdevice` + Corosync UDP link from the peer node | `playbook-pve1.yml`, `playbook-pve2.yml` | [README](proxmox_cluster/README.md) |
 | `corosync_qnetd` | QDevice arbitrator on `edge` — TCP 5403 from the cluster nodes | `playbook-edge.yml` | [README](corosync_qnetd/README.md) |
-| `azure_arc` | `azcmagent` install + Azure Arc enrolment | `playbook.yml`, `playbook-lab.yml` | [README](azure_arc/README.md) |
-| `docker_host` | Docker Engine from the official repository (Debian/Ubuntu) + json-file log rotation | `playbook.yml`, `playbook-lab.yml`, `playbook-logs.yml` | [README](docker_host/README.md) |
+| `azure_arc` | `azcmagent` install + Azure Arc enrolment | `playbook-lab.yml` | [README](azure_arc/README.md) |
+| `docker_host` | Docker Engine from the official repository (Debian/Ubuntu) + json-file log rotation | `playbook-lab.yml`, `playbook-logs.yml` | [README](docker_host/README.md) |
 | `docker_services` | Portainer, the origin Caddy, shared Docker networks | `playbook-lab.yml`, `playbook-docker.yml` | [README](docker_services/README.md) |
 | `edge_host` | Edge appliance host hygiene — logrotate, volatile journald (patching lives in `common`, ADR 57) | `playbook-edge.yml` | [README](edge_host/README.md) |
 | `technitium` | Technitium DNS Server — authoritative `.internal` zone, fleet resolver (ADR 40) | `playbook-edge.yml`, `playbook-technitium.yml` | [README](technitium/README.md) |
