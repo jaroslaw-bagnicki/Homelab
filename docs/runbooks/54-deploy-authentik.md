@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§5 done 2026-12-20, §6–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§6 done 2026-12-20, §7–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -308,7 +308,7 @@ curl -s --connect-timeout 5 -o /dev/null -w '%{http_code}\n' http://192.168.2.25
 # `changed` by design (pull: always re-checks the pinned tag — workload README)
 ```
 
-## 6. Name + TLS on `edge`  ⏸ needs confirmation
+## 6. Name + TLS on `edge`
 
 The `auth.internal` site is already declared in this PR (`caddy_sites` in
 `ansible/roles/caddy/defaults/main.yml`, upstream `https://192.168.2.250:9443`,
@@ -327,6 +327,17 @@ curl -sv https://auth.internal/ 2>&1 | grep -E 'issuer|subject'          # → f
 # WebAuthn prerequisite — the fleet root must be trusted on the workstation AND phone
 # (runbook 39); passkeys refuse bare IPs and plain HTTP.
 ```
+
+> **Execution record — 2026-12-20** · operator-confirmed. `playbook-caddy.yml` on `edge`:
+> `ok=17 changed=3 failed=0` (Caddyfile + CA monitor script deployed).
+>
+> - `https://auth.internal/` → **302** to `/flows/-/default/authentication/?next=/`
+>   (the Authentik login flow — the edge → `auth:9443` TLS hop works end-to-end)
+> - Leaf issuer: **CN=Homelab Intermediate CA** (fleet step-ca chain, as designed)
+> - WebAuthn prerequisite still open: the fleet root must be trusted on the operator's
+>   workstation AND phone (runbook 39) before passkey enrolment in §7
+>
+> **Next:** §7 (local identity + MFA) awaits operator confirmation.
 
 **Never put Authentik itself behind `forward_auth`** — a login page behind its own auth
 check loops. The outpost hop (`edge` → `pve2`) is TLS per ADR 44 item 9; if the embedded
@@ -452,7 +463,7 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§5 done; §6–§10 pending — run step-by-step with operator
+Executed on: **2026-12-20** (§1–§6 done; §7–§10 pending — run step-by-step with operator
 confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
@@ -461,7 +472,7 @@ confirmation). Record each `ansible-playbook --diff` summary and result as you g
 - [x] §4 three Key Vault secrets present, values never printed (2026-12-20)
 - [x] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN (2026-12-20)
 - [x] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design) (2026-12-20)
-- [ ] §6 `https://auth.internal` serves a fleet-CA leaf; WebAuthn works on workstation + phone
+- [x] §6 `https://auth.internal` serves a fleet-CA leaf (2026-12-20); WebAuthn trust on workstation + phone still operator-side (runbook 39)
 - [ ] §7 operator login with fresh-seed MFA works; `akadmin` break-glass tested
 - [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
 - [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
