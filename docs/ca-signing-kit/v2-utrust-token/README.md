@@ -1,5 +1,10 @@
 # v2 — token signing kit (dormant)
 
+> 🪦 **FreeIPA CA signing retired 2026-12-20** — `New-IpaCa.ps1` and the `ipa-ca.*` artifacts below
+> belonged to the withdrawn domain ([ADR 55](../../decisions/55-withdraw-freeipa-domain.md)); kept as
+> history, retirement record in [runbook 52 §9](../../runbooks/52-retire-freeipa-domain.md). Root and
+> intermediate signing are unaffected.
+
 > ⏸ **Dormant — do not run.** This kit is complete and correct, but the token it needs does not exist
 > in the lab yet. The plain-NFC uTrust 905601 was rejected on 2026-11-14 (its PIV applet cannot
 > generate a key — [research 54 §9](../../research/54-utrust-fido2-nfc-piv-root-diagnostic.md)).

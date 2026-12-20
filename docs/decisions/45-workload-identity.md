@@ -2,6 +2,13 @@
 
 **Date:** 2026-10-27
 **Status:** Accepted
+**Amended:** 2026-12-19 — the directory is withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)): workload
+identities become Authentik-local service accounts; the keytab question is deferred to the Kerberized-SMB
+follow-up ADR (2026-12-20). See the amendment note below.
+**Amended:** 2026-12-20 — the deferred keytab question is resolved by
+[ADR 56](56-mit-kdc-kerberized-smb.md): only the SMB portion of the mechanism-table row re-establishes with
+a bare MIT KDC as owner — NFS, GSSAPI LDAP and kernel-level file access stay withdrawn. See the
+amendment note below.
 
 ---
 
@@ -110,6 +117,38 @@ every access to a lab service.**
 - **Windows domain membership for the workstation** — rejected: it forces Samba AD DC
   ([ADR 43](43-freeipa-domain-realm.md) alternatives), and the workstation consumes web apps rather than
   joining a domain.
+
+### Amendment — 2026-12-19 — no directory; keytabs deferred
+
+[ADR 55](55-withdraw-freeipa-domain.md) withdraws FreeIPA, the directory this ADR placed workload
+identities in. What changes:
+
+- **The mechanism table's FreeIPA keytab row is withdrawn** *with the directory*. **Follow-up
+  (2026-12-20):** passwordless SMB for machines and workloads is a stated requirement — SMB speaks no
+  OIDC, so Kerberos is its only passwordless mechanism. The keytab question (machine and workload
+  tickets) is deferred to the Kerberized-SMB follow-up ADR, which evaluates MIT KDC + LLDAP vs Samba
+  AD DC vs narrowed FreeIPA — a new ADR, not a revival of this row.
+- **Item 2** — `svc-<workload>` identities are **Authentik-local service accounts** instead of FreeIPA
+  users in a `workloads` group; the "Authentik-local service accounts are not created" rule lapses with
+  the directory (it existed to keep one registry). The one SSH exception (the shared `agent-ai`
+  principal with per-agent key IDs) is unchanged.
+- **Items 3–6** — the OIDC provider binds to the Authentik-local service account; keytab custody
+  (Key Vault, tmpfs injection, KVNO rotation) is deferred to the Kerberized-SMB follow-up ADR rather
+  than moot.
+- **Consequences** naming the IPA audit log and sync-interval revocation latency are historical;
+  revocation is now Authentik-local (disable the account) and immediate.
+
+What does not change: one mechanism per protocol, OIDC `client_credentials` for unattended HTTP access,
+`step-ca` SSH certificates for the fleet, and Entra/k3s platform identity staying with its platform.
+
+### Amendment — 2026-12-20 — the SMB row re-establishes on a bare MIT KDC
+
+[ADR 56](56-mit-kdc-kerberized-smb.md) resolves the deferred keytab question: a bare MIT KDC (realm
+`INTERNAL`, LXC on `pve2`) becomes the Kerberos authority for SMB file access — machine and workload
+principals only, no human principals, no directory. Only the **SMB** portion of the mechanism table's row is re-established with the MIT KDC as owner — NFS,
+GSSAPI LDAP and kernel-level file access remain withdrawn with the directory; keytab custody (items 4–6: Key Vault, tmpfs injection, rotation) applies as written,
+with rotation a managed runbook step because TrueNAS does not auto-refresh a dedicated keytab. What does not
+change: one mechanism per protocol, Authentik-local `svc-` accounts for HTTP, `step-ca` for SSH.
 
 ## References
 

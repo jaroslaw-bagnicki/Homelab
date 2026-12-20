@@ -6,7 +6,7 @@
 - name: Add hostname to /etc/hosts for sudo performance
   ansible.builtin.lineinfile:
     path: /etc/hosts
-    line: "127.0.1.1 {{ inventory_hostname }}"
+    line: "127.0.1.1 {{ (common_fqdn ~ ' ') if common_fqdn | length > 0 else '' }}{{ inventory_hostname }}"
     regexp: "^127\\.0\\.1\\.1\\s+"
     state: present
 

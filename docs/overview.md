@@ -2,7 +2,8 @@
 
 High-level view of the current homelab: nodes and workloads. For the full per-node  
 hardware detail see [Hardware Inventory](hardware.md); for change history see  
-[CHANGELOG](../CHANGELOG.md); for step-by-step setup see the [Runbooks](runbooks/README.md).
+[CHANGELOG](../CHANGELOG.md); for step-by-step setup see the [Runbooks](runbooks/README.md); for the
+identity & auth model see [Identity & Auth Model](identity.md).
 
 **Status legend**: ✅ running · 🔨 in progress · 📋 planned · 🧠 idea · 💤 standby (retained, powered off) · 🪦 retired
 
@@ -34,7 +35,7 @@ hardware detail see [Hardware Inventory](hardware.md); for change history see
 
 | Guest | Workload | Hostname | Address | Status |
 |---|---|---|---|---|
-| VM 250 | FreeIPA Linux domain (AlmaLinux 9) — the lab's first VM | `ipa` | `.250` | ✅ |
+| VM 250 | FreeIPA Linux domain (AlmaLinux 9) — the lab's first VM 🪦 retired 2026-12-20 ([runbook 52](runbooks/52-retire-freeipa-domain.md)) | `ipa` | `.250` | 🪦 |
 
 The NUT server now runs **host-native on `pve1`** ([ADR 39](decisions/39-nut-host-native.md)); LXC 213 is retired and `.213` is free. **VM 250 `ipa` is the lab's first VM** — `pve1` has only ever run containers, and its `/etc/pve/qemu-server/` was empty before this work. It sits on `pve2` because `pve1`'s memory is committed to the Home Assistant guests, which the Zigbee coordinator pins there ([ADR 43](decisions/43-freeipa-domain-realm.md) amendment). `pve2`'s guest block is `25x` (`.250–.254`). `pve1` and `pve2` form the two-node **`homelab`** cluster with a QDevice on `edge` ([ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md)).
 
@@ -56,7 +57,7 @@ Current state — what's running or in progress. Planned work is under [What's N
 | **UPS + NUT** | `pve1` (host-native NUT server) + `pve2`/`lab`/`edge`/`nas` clients | shared-rail power protection | [ADR 39](decisions/39-nut-host-native.md) · [runbook 29](runbooks/29-nut-ups-shutdown.md) · [runbook 30](runbooks/30-deploy-nut-clients.md) | ✅ |
 | **VictoriaLogs** | `pve1` (LXC 214 `vtstack`) | Tier B log store | [ADR 35](decisions/35-log-store-victorialogs.md) · [runbook 33](runbooks/33-deploy-victorialogs.md) | ✅ |
 | **Private CA** (`step-ca`) | `pve1` (LXC 215 `ca`) | fleet trust anchor — ACME issuance, intermediate sealed in the `pve1` TPM | [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [runbook 35](runbooks/35-deploy-step-ca.md) | ✅ |
-| **FreeIPA** | `pve2` (VM 250 `ipa` — M1 complete, M2 next) | Linux domain — Kerberos, LDAP, HBAC, central `sudo`; Dogtag issues only IPA's own certificates | [ADR 43](decisions/43-freeipa-domain-realm.md) · [runbook 41](runbooks/41-deploy-freeipa-server.md) | 🔨 |
+| **FreeIPA** 🪦 | withdrawn — VM 250 destroyed 2026-12-20 ([runbook 52](runbooks/52-retire-freeipa-domain.md)) | Linux domain — Kerberos, LDAP, HBAC, central `sudo`; Dogtag issued only IPA's own certificates | [ADR 55](decisions/55-withdraw-freeipa-domain.md) (supersedes [ADR 43](decisions/43-freeipa-domain-realm.md)) · [runbook 52](runbooks/52-retire-freeipa-domain.md) | 🪦 |
 | **Fluent Bit** | every LAN node (`pve1`, `pve2`, `edge`, `lab`, `nas`, `vtstack`) | Tier B log collector — ships journald + Docker logs to VictoriaLogs | [ADR 36](decisions/36-log-collector-fluentbit.md) · [runbook 34](runbooks/34-deploy-fluentbit.md) | ✅ |
 | **Internal access stack** (Technitium DNS + Caddy) | `edge` | authoritative `internal.` DNS + LAN reverse proxy with short-lived `step-ca` leaves | [ADR 40](decisions/40-internal-dns-proxy-edge.md) · [runbook 37](runbooks/37-deploy-internal-access-stack.md) | ✅ |
 | **Corosync QDevice** (`corosync-qnetd`) | `edge` | third vote for the two-node `homelab` cluster — TCP 5403 from `pve1`/`pve2` only | [ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md) · [runbook 43](runbooks/43-proxmox-cluster-qdevice.md) | ✅ |
@@ -100,6 +101,7 @@ once it is ready to start — a row leaves the table with the PR that completes 
 
 | Item | Effort | Next step | Refs |
 |---|---|---|---|
+| **Kerberized SMB (MIT KDC)** | ⭐⭐ | **ADR 56 Proposed** — POC the non-AD MIT KDC path on TrueNAS (dedicated keytab + `sec=krb5`), then the KDC LXC on `pve2` (realm `INTERNAL`), machine principals, workload keytabs; Samba AD DC is the recorded fallback | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) · [idea 17](ideas/17-truenas-vs-omv-nas-os.md) · [plan 01 stage 6](plans/01-identity-and-access-stack.md) |
 | **Guest storage `local-lvm` → `zfspool` on pve1/pve2** | ⭐⭐ | Pick pve2's pool shape ([research 52](research/52-optiplex7050-hardware-diagnostic.md)), create a same-ID `zfspool` on both nodes, `move-disk`/`move-volume` the guests, then enable `pvesr` replication — prerequisite for HA ([ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md)); NFS-instead-of-`local` file content rides with #187 | [#191](https://github.com/jaroslaw-bagnicki/Homelab/issues/191) · [ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md) · [runbook 43](runbooks/43-proxmox-cluster-qdevice.md) |
 | **Power monitoring (Zigbee/Z2M)** | ⭐⭐ | Zigbee energy plugs → Prometheus, bootstrapped standalone on the M910q (ADR 26 — independent of Home Assistant) — sequenced **before** k3s | [#73](https://github.com/jaroslaw-bagnicki/Homelab/issues/73) · [ADR 26](decisions/26-zigbee-energy-monitoring.md) |
 | **YUMI multiboot USB standard** | ⭐ | Author the YUMI ADR (number on landing) + manage-YUMI runbook; de-conflate the Ventoy references | [#107](https://github.com/jaroslaw-bagnicki/Homelab/issues/107) · [research 12](research/12-first-boot-setup.md) |
@@ -123,7 +125,6 @@ ready to start.
 | Item | Parked because | Refs |
 |---|---|---|
 | **Restic backup** (redo) | dormant since June; 3‑2‑1 adopted ([ADR 49](decisions/49-backup-3-2-1-strategy.md)), off-site target now **Backblaze B2** ([ADR 50](decisions/50-backblaze-b2-offsite-backup.md), supersedes ADR 02's Azure Blob), shape in [idea 20](ideas/20-backup-3-2-1-strategy.md) | [#13](https://github.com/jaroslaw-bagnicki/Homelab/issues/13) · [ADR 02](decisions/02-backup-strategy-restic-blob.md) · [ADR 49](decisions/49-backup-3-2-1-strategy.md) · [ADR 50](decisions/50-backblaze-b2-offsite-backup.md) · [runbook 07](runbooks/07-restic-backup.md) |
-| **FreeIPA backup off `pve2`'s root disk** | waiting on the NAS share — VM 250's `vzdump` runs to `pve2`'s `local` directory at `keep-daily=7` as an **expiry-bound bridge**: copies 2 and 3 do not exist, so the domain is **not 3‑2‑1 compliant** meanwhile. Ends when the OMV → TrueNAS share exists, the job's storage is repointed and ADR 49's window returns ([runbook 48](runbooks/48-freeipa-backup-restore.md), *When the NAS exists*) | [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) · [ADR 49](decisions/49-backup-3-2-1-strategy.md) · [ADR 50](decisions/50-backblaze-b2-offsite-backup.md) |
 | **SQL Server Developer Edition** | never started | [#3](https://github.com/jaroslaw-bagnicki/Homelab/issues/3) · [runbook 09](runbooks/09-mssql-dev.md) |
 | **Gitea** | never started | [#4](https://github.com/jaroslaw-bagnicki/Homelab/issues/4) |
 | **Hermes Agent** | most complex — deliberately last | — |

@@ -1,5 +1,7 @@
 # FreeIPA Guest Backup and Restore — Proxmox `vzdump` to a Local Directory
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the backup job and archives are removed by [runbook 52](52-retire-freeipa-domain.md) §3. **Do not execute against the current lab.**
+
 > Back up and restore the lab's **directory server**: FreeIPA on VM **250** (`ipa.internal`, realm
 > `LAB.INTERNAL`) on the `pve2` node, using Proxmox's own `vzdump` — a full image of the guest, scheduled
 > by `pvescheduler`, retained by `prune-backups` and restored with `qmrestore`. Target for now: `pve2`'s
@@ -329,7 +331,6 @@ EOF
 # the drill ccache is its own file: RHEL's system krb5.conf defaults to KEYRING
 DRILL="env KRB5_CONFIG=/root/drill-krb5.conf KRB5CCNAME=FILE:/tmp/drill-ccache"
 sudo $DRILL kinit admin && sudo $DRILL klist
-sudo $DRILL kinit m1test          # password from AKV freeipa-test-user-password, fed on stdin
 sudo $DRILL ipa user-find --pkey-only | head
 sudo $DRILL ipa ca-show ipa | grep -iE 'Subject DN|Issuer DN'
 sudo $DRILL ipa ca-show ipa | sed -n 's/^ *Certificate: //p' | base64 -d | openssl x509 -noout -serial
@@ -349,8 +350,8 @@ Pass conditions:
 
 | Check | Expected |
 |---|---|
-| `kinit admin` / `kinit m1test` | succeed against `.251` |
-| `ipa user-find` | returns the directory users (`admin`, `m1test`) |
+| `kinit admin` | succeeds against `.251` |
+| `ipa user-find` | returns the directory users (`admin`) |
 | `ipa ca-show ipa` | serial, decoded from the certificate, **identical** to runbook 41 §11 — the CA came back, not a new one |
 | `getcert list` | the same `MONITORING` count as the source (9 at M1) |
 
@@ -362,8 +363,7 @@ server. Stop and investigate — every certificate under that CA is otherwise un
 > | Check | Output |
 > |---|---|
 > | `kinit admin` | `rc=0` — `krbtgt/LAB.INTERNAL@LAB.INTERNAL`, 11/28 12:06 → 11/29 11:21 |
-> | `kinit m1test` | `rc=0` — fresh TGT 12:09 |
-> | `ipa user-find --pkey-only` | `2 users matched` — `admin`, `m1test` |
+> | `ipa user-find --pkey-only` | users matched (`admin`) |
 > | `ipa ca-show ipa` | `Subject DN: CN=Certificate Authority,O=LAB.INTERNAL` · `Issuer DN: CN=Homelab Internal CA` |
 > | serial, decoded | `368CFCE5393D43159345FC04C42719DC` — **identical** to runbook 41 §11 |
 > | `getcert list` | `9` × `MONITORING` |
@@ -424,7 +424,7 @@ repointed at it, and retention returns to [ADR 49](../decisions/49-backup-3-2-1-
 - [x] restore: VM 251, `--unique`, link **down** first, `qm cloudinit dump 251 network` confirms `.251`
       before the link comes up (§5a)
 - [x] `qm cloudinit update 251` run after `--ipconfig0` and before `qm start` (§5a)
-- [x] `kinit admin` + `kinit m1test` against the restored copy, with `/etc/hosts` and KDC pinned to it (§5c)
+- [x] `kinit admin` against the restored copy, with `/etc/hosts` and KDC pinned to it (§5c)
 - [x] `ipa ca-show ipa` serial matches runbook 41 §11 (§5c)
 - [x] drill guest destroyed the same day (§5d)
 - [x] bridge and its expiry stated in `docs/overview.md` (*Not Scheduled*) and plan 01 (see **This is a
@@ -443,8 +443,8 @@ repointed at it, and retention returns to [ADR 49](../decisions/49-backup-3-2-1-
 | Sentinel | the 11:56 artefact protected; no other protected copy existed (`local` was empty) |
 | §2 job | `cb498751-e59c-4355-8636-912f1001cbbd`, `snapshot`/`zstd`/`keep-daily=7`/`repeat-missed`, next run 02:30 |
 | §5a restore | ✅ VM 251 from the artefact, `--unique` MAC `BC:24:11:35:A7:30`, `local-lvm`, 60 s |
-| §5c `kinit` | ✅ `admin` and `m1test` both succeed against `.251` with the KDC pinned |
-| §5c directory | ✅ `ipa user-find` → `admin`, `m1test`; `getcert list` → 9 × `MONITORING` |
+| §5c `kinit` | ✅ `kinit admin` succeeds against `.251` with the KDC pinned |
+| §5c directory | ✅ `ipa user-find` → `admin`; `getcert list` → 9 × `MONITORING` |
 | §5c CA serial | ✅ `368CFCE5393D43159345FC04C42719DC` — identical to runbook 41 §11, not re-keyed |
 | §5d destroy | ✅ VM 251 destroyed same day; `local-lvm` back to 3,915,114 KiB used; VM 250 untouched |
 

@@ -1,5 +1,7 @@
 # FreeIPA Server — M1 on `pve2` (AlmaLinux 9 Cloud VM, External CA)
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the live deployment is rolled back by [runbook 52](52-retire-freeipa-domain.md). **Do not execute against the current lab.**
+
 > Deploy the FreeIPA server for the lab's Linux domain: AlmaLinux 9 Cloud VM **250** on the `pve2` node,
 > FQDN **`ipa.internal`**, IPA domain **`lab.internal`**, realm **`LAB.INTERNAL`**, integrated DNS **off**,
 > CA installed with **`--external-ca`** and signed by the offline fleet root. Decision:
@@ -326,9 +328,9 @@ Creates in `homelab-bysxdb-kv`:
 
 - `freeipa-directory-manager-password`
 - `freeipa-admin-password`
-- `freeipa-test-user-password`
 
-The workload reads the first two at install time; the test-user password is used interactively in §9.
+The workload reads both at install time. **No test-user secret exists**: the ephemeral M1 user of §9
+gets an ad hoc generated password and is pruned in the same section, so nothing about it persists.
 The script never overwrites an existing secret — rotating the IPA admin or Directory Manager password
 is a coordinated `ipa`/`kadmin` operation and is not part of M1.
 
@@ -339,7 +341,7 @@ is a coordinated `ipa`/`kadmin` operation and is not part of M1.
 > |---|---|
 > | `freeipa-directory-manager-password` | created 09:27 UTC |
 > | `freeipa-admin-password` | created 09:27 UTC |
-> | `freeipa-test-user-password` | created 09:27 UTC |
+> | `freeipa-test-user-password` | created 09:27 UTC — **retired 2026-11-30**: the ephemeral §9 user now generates its password ad hoc; delete the secret from `homelab-bysxdb-kv` on the next housekeeping pass |
 >
 > A second run reported *"already exists — nothing written"* for all three, so the script is idempotent
 > and will not rotate a live password.
@@ -347,7 +349,7 @@ is a coordinated `ipa`/`kadmin` operation and is not part of M1.
 ## 6. External CA — phase 1 (CSR)
 
 ```powershell
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 This installs `ipa-server` (the RHEL-family package name; Fedora calls it `freeipa-server`), fetches the
@@ -461,7 +463,7 @@ ssh fleetadm@192.168.2.250 '
 Rerun the workload:
 
 ```powershell
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml --diff
+ansible-playbook ansible/workloads/freeipa/freeipa-server-playbook.yml --diff
 ```
 
 It detects the CSR and the signed chain and runs:
@@ -522,26 +524,33 @@ M3** a hard gate. Do not hand-edit Dogtag.
 
 ## 9. Create the test user
 
-The role creates `m1test` without a password. Set one interactively (the password is in AKV):
+The role creates **no** test user — the M1 install-verification user is ephemeral, lives only in this
+runbook (persisted Ansible code and the secrets script never name it), and is pruned at the end of this
+section. Create it by hand and give it a **throwaway password generated on the spot** — nothing is stored
+in Key Vault:
 
 ```sh
 ssh fleetadm@192.168.2.250 'sudo -i'
-ipa passwd m1test
-# paste freeipa-test-user-password; complete the forced change with kpasswd
-kinit m1test
+ipa user-add m1test --first=M1 --last=Test --shell=/bin/bash
+PW=$(openssl rand -base64 24 | tr -d '=+/')
+echo "$PW"                    # shown once; use it at the prompts below, never stored
+ipa passwd m1test             # paste $PW (twice if a confirmation prompt appears)
+kinit m1test                  # paste $PW; "Password expired" -> complete the forced change with the same value
 klist
 ```
 
-`admin` is created by the installer; `m1test` is the policy-test identity for M4.
+`admin` is created by the installer. `m1test` is an **ephemeral** install-verification user: it is
+pruned at the end of this section, and M4 proves HBAC refusal with a fresh test user instead.
 
 > **Executed 2026-11-22.** The password was set from
 > `homelab-bysxdb-kv/freeipa-test-user-password` (32 characters), fed over **stdin** — never as an
 > argument, and never written to disk on the guest. `ipa passwd m1test` reports `Password: True` and
-> `krbLastPwdChange 20261122200011Z`.
+> `krbLastPwdChange 20261122200011Z`. *(That secret was retired from the provisioning script on
+> 2026-11-30 — from then on §9 generates the password ad hoc and stores nothing.)*
 >
 > The first `kinit m1test` then answered **`Password expired. You must change it now.`** — an
 > admin-set password is a *reset*, so the realm forces a change irrespective of the 90-day maximum
-> lifetime. Completing the change with the same value keeps the Key Vault secret true: the realm's
+> lifetime. Completing the change with the same value keeps the password true: the realm's
 > history size is `0`, so reuse is permitted and no separate rotation is required.
 >
 > | Check | Result |
@@ -549,6 +558,18 @@ klist
 > | `ipa user-show m1test --all` | `Password: True` |
 > | `kinit m1test` after the forced change | ✅ no error |
 > | `klist` | `Default principal: m1test@LAB.INTERNAL`, TGT valid 2026-11-22 20:00:38Z → 2026-11-23 19:28:04Z |
+
+**Prune the test user once verification passes** (owner decision 2026-11-30 — the account is ephemeral
+and must not survive the setup; its name lives only in this runbook):
+
+```sh
+ipa user-del m1test
+ipa user-find | grep 'User login'    # only admin remains
+```
+
+> The 2026-11-22 execution above predates this step, so on the live server it is a **one-time manual
+> run before M3** (with `kinit admin`), not part of any Ansible role — the M3 `freeipa_server` role
+> deliberately knows nothing about it.
 
 ## 10. Verification
 

@@ -14,11 +14,15 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 ## 2026‑12
 
 - **(feat)** Fleet-wide OS patching policy — `unattended-upgrades` via the `common` role with per-class reboots and daily posture in VictoriaLogs — [ADR 55](docs/decisions/55-os-patching-policy.md)
+- **(docs)** Adopt a bare MIT KDC for passwordless SMB (ADR 55's Kerberized-SMB follow-up) and rewrite the identity model page — [ADR 56](docs/decisions/56-mit-kdc-kerberized-smb.md) · [identity.md](docs/identity.md)
+- **(docs)** Withdraw FreeIPA as the lab's domain — M1–M3 torn down per runbook 52 (guests, DNS, secrets, uTrust, CA retired); Authentik with local users is the identity tier — [ADR 55](docs/decisions/55-withdraw-freeipa-domain.md) · [runbook 52](docs/runbooks/52-retire-freeipa-domain.md)
 
 ## 2026‑11
 
 - **(feat)** Serve the OpenCode instances on `<instance>.oc.internal` alongside the `-oc` names, as its own run rather than a migration step — [runbook 50](docs/runbooks/50-opencode-oc-name-space.md)
 - **(docs)** Reinstate OpenCode as a co-supported agent — its explicit Plan/Build split is the one capability Copilot and Vibe lack — [ADR 53 amendment](docs/decisions/53-adopt-mistral-vibe.md)
+- **(docs)** Rescope ADR 43 for FreeIPA M3 and author runbooks 51 + 49 — local operator `jarek@lab.internal` with password + uTrust FIDO2 TOTP, then the disposable pilot client (Entra external-IdP leg withdrawn 2026-11-30) — [ADR 43](docs/decisions/43-freeipa-domain-realm.md) · [runbook 51](docs/runbooks/51-freeipa-operator-account.md) · [runbook 49](docs/runbooks/49-freeipa-pilot-client.md)
+- **(docs)** Capture the Entra ID ↔ FreeIPA ↔ Authentik thread — guest B2B federation, LDAPS as the only user source, and where it collides with ADR 44 — [research 59](docs/research/59-entra-id-freeipa-authentik-federation.md)
 - **(feat)** Back up the FreeIPA guest with Proxmox `vzdump` and prove the restore — VM 250 recovered to a throwaway copy with the same CA serial — [runbook 48](docs/runbooks/48-freeipa-backup-restore.md)
 - **(docs)** Correct ADR 44 — management planes join SSO behind a rehearsed break-glass path instead of staying permanently exempt — [ADR 44](docs/decisions/44-authentik-identity-provider.md)
 - **(fix)** Resolve the CA root at renewal run time so a moved path can't break host-certificate renewal — [runbook 40](docs/runbooks/40-deploy-ssh-certificates.md)

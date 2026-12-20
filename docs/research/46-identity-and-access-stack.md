@@ -1,5 +1,7 @@
 # 46 — Identity and Access Stack — LDAP, Keycloak, Teleport, FreeIPA and the Alternatives
 
+> 🪦 **Retired 2026-12-20** — the FreeIPA-as-directory leg is withdrawn ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43); the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md). The alternatives analysis remains input to the Authentik-local direction ([ADR 44](../decisions/44-authentik-identity-provider.md)).
+
 **Sources**: five Gemini threads (3.6 Flash), all created 2026-10-20 and published 2026-10-25, Polish,
 transcribed here in English —
 

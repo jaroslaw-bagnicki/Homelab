@@ -3,6 +3,13 @@
 Two kits, one job: hold the 10-year root key, and use it to sign the CAs that sit under it. Pick the
 one that matches the custody device you actually have.
 
+> 🪦 **FreeIPA CA artifacts retired 2026-12-20** — the IPA CA signed here belonged to the withdrawn
+> domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)); its signing docs
+> ([v1 `04-signing-ipa-ca.md`](v1-ironkey/04-signing-ipa-ca.md), [v2 `New-IpaCa.ps1`](v2-utrust-token/New-IpaCa.ps1))
+> and the `ipa-ca.*` / `ipa.csr` files are kept as history — retirement record:
+> [runbook 52 §9](../runbooks/52-retire-freeipa-domain.md). Root and `step-ca` intermediate signing
+> remain active.
+
 | | Kit | Custody | Status |
 |---|---|---|---|
 | **v1** | [`v1-ironkey/`](v1-ironkey/README.md) | IronKey — encrypted key file on a stick, offline ceremony (air-gap recommended) | ✅ **Active** |
@@ -26,7 +33,7 @@ v1 is retired.
 root key  ── lives offline, never leaves its custody device
    │
    ├── signs ── step-ca intermediate   (1 year, key in pve1's TPM)   ← re-signed annually
-   └── signs ── FreeIPA CA             (1 year, key on the IPA guest)
+   └── signs ── FreeIPA CA 🪦 retired   (1 year, key destroyed with VM 250)
 ```
 
 Two things follow from that picture, and they explain both kits:
@@ -51,7 +58,7 @@ The two kits differ only in **where the root key lives** and therefore **how the
 | File | Used by | What it is |
 |---|---|---|
 | [`intermediate-ca.tpl`](intermediate-ca.tpl) | both | the extensions the `step-ca` intermediate must carry |
-| [`ipa-ca.tpl`](ipa-ca.tpl) | both | the FreeIPA CA shape — `CN=Certificate Authority,O=LAB.INTERNAL`, CA:TRUE, pathlen:0 |
+| [`ipa-ca.tpl`](ipa-ca.tpl) 🪦 | both | the FreeIPA CA shape — `CN=Certificate Authority,O=LAB.INTERNAL`, CA:TRUE, pathlen:0 — **retired 2026-12-20** (runbook 52 §9) |
 
 Both kits sign the **same CSR shapes** with the **same templates** — only the custody device differs.
 

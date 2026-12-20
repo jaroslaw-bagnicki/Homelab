@@ -1,5 +1,7 @@
 # Idea 13 — FreeIPA as the Lab's Domain Controller
 
+> 🪦 **Retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md).
+
 > One directory, one Kerberos realm, one place that answers *who may log in where, with which
 > privileges* — and one registry of the machines themselves. **FreeIPA on `pve`**, with Authentik staying
 > the web-facing IdP and **`step-ca` staying the fleet CA** — its retirement was considered and reverted.
@@ -130,7 +132,7 @@ rehearsed restore) and a **break-glass path** for the day `pve` does not boot.
 ## Phased plan
 
 1. **Server** — LXC on `pve`, DNS off, realm per the naming decision, SRV records in Technitium, `admin` +
-   one test user; `kinit`/`klist` verified.
+   the admin account; `kinit`/`klist` verified.
 2. **Backup before anyone joins** — `ipa-backup` and a rehearsed restore; LDAP + Kerberos keys + CA
    material in one artefact.
 3. **First clients** — a disposable Debian guest, then the desktop ([idea 12](12-travel-workstation-arm-linux.md));

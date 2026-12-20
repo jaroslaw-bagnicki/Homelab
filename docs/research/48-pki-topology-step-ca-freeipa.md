@@ -1,5 +1,7 @@
 # 48 — PKI Topology — One Offline Root, Parallel `step-ca` and FreeIPA, and Where Vault Fits
 
+> 🪦 **Retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43); the Dogtag sibling is retired per the ADR 42 amendment. Kept as history; the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md).
+
 **Sources**: one Gemini thread (3.6 Flash), created 2026‑10‑25 18:45 and published 19:52, Polish,
 transcribed here in English —
 

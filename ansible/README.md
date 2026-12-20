@@ -40,17 +40,11 @@ ansible-playbook ansible/playbooks/playbook-router.yml
 # ca private CA guest base provision (from a LAN workstation, runbook 35)
 ansible-playbook ansible/playbooks/playbook-ca.yml
 
-# ipa FreeIPA server VM base provision (from a LAN workstation, runbook 41)
-ansible-playbook ansible/playbooks/playbook-ipa.yml
-
 # OpenCode per-project workload (decoupled recipe) — ♻️ co-supported per ADR 53
 ansible-playbook ansible/workloads/opencode/opencode-playbook.yml
 
 # step-ca private CA workload (decoupled recipe, runbook 35)
 ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml
-
-# FreeIPA server workload (decoupled recipe, runbook 41)
-ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml
 ```
 
 ## Structure
@@ -67,7 +61,7 @@ ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml
 | `playbooks/playbook-technitium.yml` | Targeted: the `technitium` role only — DNS server and host resolver (runbook 37) |
 | `playbooks/playbook-caddy.yml` | Targeted: the `caddy` role only — LAN reverse proxy and ACME (runbook 37) |
 | `playbooks/playbook-ca-trust.yml` | Targeted: the `ca_trust` role only — fleet CA root and SSH CA public keys, `ca` excluded (runbooks 39/40) |
-| `playbooks/playbook-security.yml` | Targeted: `ca_trust` + `security` only — SSH certificate trust and host hardening across the whole fleet in one play, so `forks` parallelises it; `router` and `ipa` excluded (runbook 40) |
+| `playbooks/playbook-security.yml` | Targeted: `ca_trust` + `security` only — SSH certificate trust and host hardening across the whole fleet in one play, so `forks` parallelises it; `router` excluded (runbook 40) |
 | `playbooks/playbook-netdata.yml` | Targeted: the `netdata` role only — parent + children on all five LAN nodes (runbook 31) |
 | `playbooks/playbook-pve1.yml` | Wyse 5070 Proxmox host base provision: common → ca_trust → security → proxmox_cluster → nut_server → nut_client → netdata → fluentbit (UFW LAN allow for SSH + NUT 3493 + Proxmox UI 8006 + Netdata dashboard 19999 / streaming 19996, both TLS-only) |
 | `playbooks/playbook-pve2.yml` | OptiPlex 7050 Proxmox host base provision: common → ca_trust → security → proxmox_cluster → nut_client → netdata → fluentbit (UFW LAN allow for SSH + Proxmox UI 8006; Netdata child streaming to `pve1`) |
@@ -75,18 +69,16 @@ ansible-playbook ansible/workloads/freeipa/freeipa-playbook.yml
 | `playbooks/playbook-logs.yml` | Victoria stack guest (`vtstack`, LXC 214) base provision: common → ca_trust → security → docker_host → fluentbit (Docker from the official repo, Debian) |
 | `playbooks/playbook-router.yml` | OPNsense router (`router`) onboarding **over its REST API** (`oxlorg.opnsense`): install the `os-netdata` plugin + configure the syslog-ng → VictoriaLogs destination — a FreeBSD per-OS exception, no `common`/`security`/`netdata`/`fluentbit` (runbook 45 §13) |
 | `playbooks/playbook-ca.yml` | Private CA guest (`ca`, LXC 215) base provision: common → security → fluentbit (Debian LXC on `pve1`, no Docker; rerun after the CA starts so the host certificate and SSH CA trust are applied) |
-| `playbooks/playbook-ipa.yml` | FreeIPA server VM (`ipa`, VM 250) base provision: ipa_host — RHEL-family hostname/FQDN, chrony, firewalld, fleet key, fleet resolver (runbook 41) |
 | `workloads/` | Self-contained workload recipes — playbook entrypoint, role recipes, ansible-side README, all co-located per workload |
 | `workloads/opencode/` | OpenCode per-project server workload — ♻️ co-supported per [ADR 53](../docs/decisions/53-adopt-mistral-vibe.md) (see [README](workloads/opencode/README.md)) |
 | `workloads/step-ca/` | Private CA — `step-ca` native service on the `ca` guest, TPM-bound intermediate and SSH CA keys (see [README](workloads/step-ca/README.md)) |
-| `workloads/freeipa/` | FreeIPA server — external-ca install, `admin` + test user, M1 verification (see [README](workloads/freeipa/README.md)) |
 | `roles/` | Base shared roles — see the [roles index](roles/README.md) |
 
 ## Workloads
 
 Each workload in `ansible/workloads/<workload>/` is a self-contained recipe that can run independently of the base playbook (after base setup has been applied). See [`docs/workloads.md`](../docs/workloads.md) for the index and convention rules.
 
-Currently: [OpenCode](workloads/opencode/README.md) — per-project OpenCode server instances on `lab` (♻️ co-supported, ADR 53); [VictoriaLogs](workloads/victorialogs/README.md) — the Tier B log store on the `vtstack` guest; [step-ca](workloads/step-ca/README.md) — the private CA on the `ca` guest; [FreeIPA](workloads/freeipa/README.md) — the Linux domain on the `ipa` VM.
+Currently: [OpenCode](workloads/opencode/README.md) — per-project OpenCode server instances on `lab` (♻️ co-supported, ADR 53); [VictoriaLogs](workloads/victorialogs/README.md) — the Tier B log store on the `vtstack` guest; [step-ca](workloads/step-ca/README.md) — the private CA on the `ca` guest.
 
 ## Roles
 
@@ -110,10 +102,8 @@ Base shared roles live in [`roles/`](roles/README.md). The [roles index](roles/R
 | `playbook-logs.yml` | common → ca_trust → security → docker_host → fluentbit | Victoria stack guest (`vtstack`, LXC 214) base provision — Debian 13 LXC on `pve1` (see [runbook 33](../docs/runbooks/33-deploy-victorialogs.md)) |
 | `playbook-router.yml` | opnsense (REST API — `connection: local`, `gather_facts: false`) | OPNsense router onboarding — `os-netdata` plugin + syslog-ng destination (see [runbook 45](../docs/runbooks/45-deploy-opnsense.md) §13); a FreeBSD per-OS exception |
 | `playbook-ca.yml` | common → security → fluentbit | Private CA guest (`ca`, LXC 215) base provision — Debian 13 LXC on `pve1`; rerun after the CA starts for the host certificate (see [runbook 35](../docs/runbooks/35-deploy-step-ca.md) / [runbook 40](../docs/runbooks/40-deploy-ssh-certificates.md)) |
-| `playbook-ipa.yml` | ipa_host | FreeIPA server VM (`ipa`, VM 250) base provision — RHEL-family hostname/FQDN, chrony, firewalld, fleet key, fleet resolver (see [runbook 41](../docs/runbooks/41-deploy-freeipa-server.md)) |
 | `workloads/opencode/opencode-playbook.yml` | docker_opencode_ingress → docker_opencode_instances | Deploy the OpenCode per-project server workload on `lab` (♻️ co-supported, ADR 53 — see [runbook 17](../docs/runbooks/17-deploy-opencode-on-lab.md)) |
 | `workloads/step-ca/step-ca-playbook.yml` | step_ca | Deploy the private CA (`step-ca`) with a TPM-bound intermediate and SSH CA (see [runbook 35](../docs/runbooks/35-deploy-step-ca.md) / [runbook 36](../docs/runbooks/36-private-ca-init.md) / [runbook 40](../docs/runbooks/40-deploy-ssh-certificates.md)) |
-| `workloads/freeipa/freeipa-playbook.yml` | freeipa_server | Install the FreeIPA server with an external CA (see [runbook 41](../docs/runbooks/41-deploy-freeipa-server.md)) |
 
 ## Inventory
 
@@ -131,14 +121,13 @@ nas ansible_host=192.168.2.209 ansible_user=fleetadm
 [proxmox_guests]
 vtstack ansible_host=192.168.2.214 ansible_user=fleetadm
 ca ansible_host=192.168.2.215 ansible_user=fleetadm
-ipa ansible_host=192.168.2.250 ansible_user=fleetadm
 
 [network]
 # OPNsense router — managed over its REST API (connection: local), never SSH.
 router ansible_host=192.168.2.1
 ```
 
-All hosts use the generic **`fleetadm`** operator account (key-only SSH, no password). The hostnames must resolve on the control machine — add `cloudlab`, `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, `ca`, and `ipa` to the hosts file (or the equivalent). `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, `ca`, and `ipa` live on the home LAN and are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there (runbook 25 / runbook 24 / runbook 28 / runbook 32 / runbook 33 / runbook 35 / runbook 41 / runbook 42).
+All hosts use the generic **`fleetadm`** operator account (key-only SSH, no password). The hostnames must resolve on the control machine — add `cloudlab`, `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, and `ca` to the hosts file (or the equivalent). `lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, and `ca` live on the home LAN and are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there (runbook 25 / runbook 24 / runbook 28 / runbook 32 / runbook 33 / runbook 35 / runbook 42).
 
 > **`router` is the exception.** It is a **FreeBSD/OPNsense** appliance, managed over its **REST API** — `playbook-router.yml` uses `connection: local` and the `oxlorg.opnsense` collection with an API key/secret from Key Vault, so there is **no `fleetadm`, no SSH, no sudo** and the Linux roles do not apply ([ADR 10](../docs/decisions/10-ansible-host-config.md) supplement · [runbook 45](../docs/runbooks/45-deploy-opnsense.md) §13).
 
