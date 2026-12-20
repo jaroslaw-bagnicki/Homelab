@@ -145,6 +145,24 @@ dig @192.168.2.240 lab.internal A +short            # still 192.168.2.200
 The `*.internal` wildcard (→ `edge`, `.240`) may answer for `ipa.internal` — that is expected and
 harmless; what matters is that no record points at `.250`/`.217` anymore.
 
+> **Execution record — 2026-12-20** · operator-confirmed, executed via the Technitium API on `edge`
+> (`127.0.0.1:5380` over SSH; admin password from Key Vault piped via stdin, never on a command line):
+>
+> - Deleted 9 live records: A `ipa.internal` (`.250`), all 7 SRV (`_kerberos._tcp/_udp` and
+>   `_kerberos-master._tcp/_udp` :88, `_kpasswd._tcp/_udp` :464, `_ldap._tcp` :389 → `ipa.internal`),
+>   and PTR `250.2.168.192.in-addr.arpa`. The A `ipapilot.lab.internal` and PTR 217 records were
+>   **never created live** (§1) — nothing to delete there.
+> - The PTR delete call returned a spurious `no such record exists` error, but the record is
+>   verifiably gone: zone listing shows only NS+SOA (serial 6→7) and `dig -x 192.168.2.250` is empty.
+> - Verified by `dig @192.168.2.240` from `lab`: all seven SRV empty, PTR 250/217 empty,
+>   `ipa.internal` answers only via the `*.internal` wildcard (→ `edge` `.240` — expected, harmless),
+>   `lab.internal` A still `192.168.2.200`.
+> - Code: matching declarations removed from `ansible/roles/technitium/defaults/main.yml`
+>   (`ipa.internal`, `ipapilot.lab.internal`, both PTRs, all 7 SRV — `technitium_ptr_records` and
+>   `technitium_srv_records` now empty) so re-running `playbook-technitium.yml` leaves them absent.
+>
+> **Next:** §5 (destroy pilot LXC 217) awaits operator confirmation.
+
 ## 5. Destroy the pilot LXC 217 (if it exists)
 
 On `pve1` — skip and mark N/A if §1 showed it was never created:
@@ -243,7 +261,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 
 - [x] §1 detection table recorded in the #164 comment before any change
 - [x] Backup job deleted; no `vzdump-qemu-250-*` archives remain on `pve2`
-- [ ] `dig`: no record points at `.250`/`.217`; all seven SRV records gone; `lab.internal` A (`.200`) intact
+- [x] `dig`: no record points at `.250`/`.217`; all seven SRV records gone; `lab.internal` A (`.200`) intact
 - [ ] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
 - [ ] No IPA port rules on the `pve2` host firewall or OPNsense
 - [ ] uTrust OTP slot cleared
