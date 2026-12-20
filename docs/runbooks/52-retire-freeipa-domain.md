@@ -202,7 +202,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 ## Verification checklist
 
 - [x] §1 detection table recorded in the #164 comment before any change
-- [ ] Backup job deleted; no `vzdump-qemu-250-*` archives remain on `pve2`
+- [x] Backup job deleted; no `vzdump-qemu-250-*` archives remain on `pve2`
 - [ ] `dig`: no record points at `.250`/`.217`; all seven SRV records gone; `lab.internal` A (`.200`) intact
 - [ ] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
 - [ ] No IPA port rules on the `pve2` host firewall or OPNsense
@@ -248,6 +248,21 @@ before any change.
 - uTrust OTP slot: manual check pending — operator at uTrust Key Manager → Applications → OTP.
 
 **Stop:** operator paused execution after §2; §3 awaits confirmation.
+
+### 2026-12-20 — §3 Stop the backup job, then delete the archives
+
+Operator confirmed §3. Executed on `pve2` over SSH (agent certificate):
+
+- Backup job `cb498751-e59c-4355-8636-912f1001cbbd` deleted (`pvesh delete /cluster/backup/<id>`);
+  `pvesh get /cluster/backup` now returns `[]` — **no backup jobs remain in the cluster**.
+- All 8 `vzdump-qemu-250-*` sets removed from `/var/lib/vz/dump/` on `pve2` (manual 2026-11-28 +
+  daily 12-14 → 12-20 — logs, `.vma.zst`, `.notes`, `.protected`); the directory is now **empty**.
+  The domain database, the `jarek` account and the OTP seed survive only in VM 250 itself (§6)
+  and the Key Vault secrets (§8).
+- The *FreeIPA backup off `pve2`'s root disk* "What's Next" row loses its bridge here; §10 removes
+  the row.
+
+**Stop:** §3 verified complete; §4 (Technitium DNS records) awaits operator confirmation.
 
 ## References
 
