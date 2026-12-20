@@ -276,6 +276,21 @@ Record the serial and dates in the #164 closing comment. Then verify fleet trust
 the fleet root and the `step-ca` keys — the `ca_trust` role has no IPA entries (grep-verified), so
 any `ipa-ca.crt` found in a client's trust store was a hand import and must be deleted.
 
+> **Execution record — 2026-12-20** · executed from the dev container:
+>
+> - Serial and dates read from the kit's copy in the repo (`docs/ca-signing-kit/ipa-ca.crt`):
+>   serial `368CFCE5393D43159345FC04C42719DC`, valid 2026-11-22 → 2027-11-22, subject
+>   `O=LAB.INTERNAL, CN=Certificate Authority`, issuer `CN=Homelab Internal CA` (the offline fleet
+>   root). To be recorded in the #164 closing comment at §11 (GH comments on operator request).
+> - Private key destroyed with VM 250 (§6); ADR 38 operates no CRL/OCSP, so recording the serial is
+>   the whole retirement.
+> - Trust stores: `ca_trust` role grep — no IPA entries. Subject search (`LAB.INTERNAL`) across
+>   `/etc/ssl/certs` + `/usr/local/share/ca-certificates` on `lab`, `pve1`, `pve2`, `edge`,
+>   `vtstack`, `ca`: **no host carries the IPA CA**. `nas` (192.168.2.209) could not be checked —
+>   SSH timed out twice; operator to verify manually or retry.
+>
+> **Next:** §10 (state docs tombstones) awaits operator confirmation.
+
 ## 10. Update the state docs — same PR as the teardown
 
 Per the state-docs rule, the map changes in the same change as the teardown:
