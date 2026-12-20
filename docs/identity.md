@@ -73,28 +73,16 @@ present, the human's own identity is used, never the workload's.
 | DNS + reverse proxy for the `.internal` name space | `edge` | [ADR 37](decisions/37-lan-name-space-internal.md) · [ADR 40](decisions/40-internal-dns-proxy-edge.md) |
 | 🪦 FreeIPA domain | withdrawn 2026-12-19 | [ADR 55](decisions/55-withdraw-freeipa-domain.md) · [runbook 52](runbooks/52-retire-freeipa-domain.md) |
 
-## Document map
+## Where each question is answered
 
-- **Decisions (authority):** [ADR 16](decisions/16-agent-identity-pattern.md) ·
-  [ADR 28](decisions/28-fleet-admin-account-and-key.md) ·
-  [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) ·
-  [ADR 41](decisions/41-ssh-certificates-step-ca.md) ·
-  [ADR 42](decisions/42-pki-topology-sibling-cas.md) ·
-  [ADR 44](decisions/44-authentik-identity-provider.md) ·
-  [ADR 45](decisions/45-workload-identity.md) ·
-  [ADR 55](decisions/55-withdraw-freeipa-domain.md) ·
-  [ADR 56](decisions/56-mit-kdc-kerberized-smb.md)
-- **Analysis:** [research 46](research/46-identity-and-access-stack.md) (umbrella) ·
-  [41](research/41-machine-identity-kerberos.md) · [42](research/42-authentik-hosting.md) ·
-  [43](research/43-ssh-certificates-step-ca.md) · [44](research/44-omv-identity-integration.md) ·
-  [48](research/48-pki-topology-step-ca-freeipa.md) ·
-  [59](research/59-entra-id-freeipa-authentik-federation.md) ·
-  [22](research/22-infisical-for-homelab-secret-management.md)
-- **Rollout:** [plan 01](plans/01-identity-and-access-stack.md) — stages 0–6 with exit gates
-- **Operations:** [runbook 35](runbooks/35-deploy-step-ca.md) · [36](runbooks/36-private-ca-init.md) ·
-  [39](runbooks/39-trust-private-ca.md) · [40](runbooks/40-deploy-ssh-certificates.md) ·
-  [52](runbooks/52-retire-freeipa-domain.md)
-- **Not yet decided:** self-hosted secret store ([idea 14](ideas/14-self-hosted-secret-store.md)) ·
-  PIV-token root custody ([issue #193](https://github.com/jaroslaw-bagnicki/Homelab/issues/193)) ·
-  Entra B2B guest ([research 59](research/59-entra-id-freeipa-authentik-federation.md)) ·
-  TrueNAS cutover ([idea 17](ideas/17-truenas-vs-omv-nas-os.md))
+| Question | Authority |
+|---|---|
+| May this person use this web service — and with what MFA? | [ADR 44](decisions/44-authentik-identity-provider.md) |
+| How does a human, host or agent prove itself over SSH or TLS? | [ADR 41](decisions/41-ssh-certificates-step-ca.md) · [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [ADR 42](decisions/42-pki-topology-sibling-cas.md) |
+| Who holds the root, and what may it sign? | [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) · [ADR 42](decisions/42-pki-topology-sibling-cas.md) |
+| How does a workload prove itself, per protocol? | [ADR 45](decisions/45-workload-identity.md) · [ADR 16](decisions/16-agent-identity-pattern.md) |
+| How do machines and workloads reach SMB shares without a password? | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) (Proposed) |
+| What works when an authority is down? | [ADR 28](decisions/28-fleet-admin-account-and-key.md) · ADR 44 item 6 |
+| What happened to the directory? | [ADR 55](decisions/55-withdraw-freeipa-domain.md) · [runbook 52](runbooks/52-retire-freeipa-domain.md) |
+| In what order is the stack built, and what gates each stage? | [plan 01](plans/01-identity-and-access-stack.md) |
+| What is still undecided? | [ideas index](ideas/README.md) — secret store (idea 14) · Entra guest ([research 59](research/59-entra-id-freeipa-authentik-federation.md)) · TrueNAS cutover (idea 17)
