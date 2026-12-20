@@ -449,15 +449,19 @@ against the pinned release.) Then:
 > `authentik Admins` — with no passwordless path, so that is a real lockout.
 >
 > **Recommended shape (deferred — runbook 56 §1, not applied):** prefer per-stage scoping over a
-> custom flow. Add a second policy binding to that stage, a group policy on `homelab-ssh`
-> with **`negate: true`** and `failure_result: false` at order 20 — bindings are ANDed with
-> the built-in expression, so for `jarek` (member) the negative test fails and the stage is
-> skipped, leaving today's working login untouched; non-members keep MFA when they have a
-> device. Enforce strictly only once `akadmin` has a token or a tested break-glass route
-> exists — and only after runbook 56 §1 makes the certificate gate real.
+> custom flow. Add a second policy binding to that stage: a group policy on `homelab-ssh`
+> with **`negate: false`** at order 20 — bindings are ANDed with the built-in expression,
+> so the stage then applies **only to members**: with `not_configured_action` set to
+> `deny` (or `configure`) a member without a device is refused (or forced to enrol),
+> while non-members — `akadmin` — keep the password-only break-glass path. Enforce
+> strictly only once `akadmin` has a token or a tested break-glass route exists — and
+> only after runbook 56 §1 makes the certificate gate real.
 
-**Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
-MFA is refused; `akadmin` break-glass login documented and tested.
+**Verify:** login as `jarek` with MFA works end-to-end (proven 2026-12-20 — device
+`last_used` matches `last_login`); `akadmin` break-glass login documented and tested.
+⚠ MFA enforcement is **deferred** (operator decision 2026-12-20): `not_configured_action:
+skip` currently waves through users without a device, so an incognito login without MFA is
+**not** refused yet — see the gap analysis above and Follow-ups.
 
 ## Verification Checklist
 
@@ -482,8 +486,9 @@ Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `a
 
 - **Make MFA mandatory** — not a global `deny`: `akadmin` owns no MFA device, so a global
   deny locks out break-glass. Use a per-stage binding (group policy on `homelab-ssh`,
-  `negate: true`, order 20, `not_configured_action: deny`) so the stage is skipped for
-  members and enforced for everyone else, once `akadmin` has a token or a tested
+  `negate: false`, order 20) so the stage applies **only to members**, with
+  `not_configured_action: deny` — members without a device are refused, non-members
+  (`akadmin`) keep the password-only path — once `akadmin` has a token or a tested
   break-glass route (§7 gap, 2026-12-20). Deliberately deferred until runbook 56 §1 makes the
   certificate gate real. **Operator decision 2026-12-20:** MFA enforcement must never
   block `akadmin` — it stays password-only break-glass until it has its own device or a

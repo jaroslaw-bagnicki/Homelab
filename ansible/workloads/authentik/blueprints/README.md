@@ -3,7 +3,8 @@
 Providers, applications, flows and groups are declared here, in Git — the UI is for
 exploring, the repository is the source. The role copies this directory to
 `/opt/authentik/blueprints/` on the guest (mounted into the server container at
-`/blueprints:ro`).
+`/blueprints/custom` — NOT over the whole `/blueprints`, which would shadow the image's
+`system/bootstrap.yaml` and crash-loop the stack; runbook 54 §5 finding).
 
 **Applying** happens at execution time (runbook 54 §7–§8), against the pinned release —
 validate every file then; blueprint schema drifts between releases. Initial content:

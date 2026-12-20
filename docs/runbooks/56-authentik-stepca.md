@@ -42,7 +42,7 @@
 **Verify:** a user **outside** `homelab-ssh` is
 **refused** the OIDC flow (no token `step-ca` will accept); a member completes it.
 
-> **Execution record — 2026-12-20 (§1 applied; refusal gate proven, member test pending)** ·
+> **Execution record — 2026-12-20 (§1 applied; refusal and member gates proven)** ·
 > operator-confirmed ("go with step 8"), API-driven with the runbook 54 §4 bootstrap token (values
 > never printed):
 >
