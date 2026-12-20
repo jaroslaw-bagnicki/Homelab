@@ -410,8 +410,23 @@ against the pinned release.) Then:
 > - Device ownership verified: the WebAuthn device belongs to user **pk 5 (`jarek`)**;
 >   **`akadmin` (pk 4) has no device** — relevant to the break-glass constraint below.
 >
-> **Remaining (operator-hands-on):** confirm the `akadmin` break-glass login in a clean
-> browser and rotate jarek's initial password.
+> **Execution record — 2026-12-20 (step 4 — `akadmin` break-glass verified)** · operator
+> confirmed: logged in as **`akadmin`** at `https://auth.internal` with the KV-held
+> password, **no MFA prompt** (the account owns no device — consistent with the stage's
+> `skip`), and reached `/if/user/settings/sessions`.
+>
+> - Session shown: source `192.168.2.227`, Chrome on Windows, 24 h expiry — a normal
+>   browser session, so the password alone is genuinely sufficient today.
+> - ⚠ **`akadmin` still carries the placeholder email `root@example.com`** — the
+>   `Set-AzKeyVaultSecret … akadmin` provisioning left the default. Cosmetic, but it is
+>   the account that appears in every audit trail and consent screen, so set it to a real
+>   address when convenient.
+> - ⚠ **What this does *not* prove:** `akadmin` lives only inside Authentik. If the
+>   `auth` guest or its PostgreSQL is down, this credential is unreachable — an
+>   IdP-independent path (Proxmox PAM via `fleetadm`, or console) is still required and
+>   untested ([ADR 44](../decisions/44-authentik-identity-provider.md) item 6).
+>
+> **Remaining (operator-hands-on):** rotate jarek's initial password, and set `akadmin`'s email.
 >
 > ⚠ **Gap found — MFA is not mandatory for group members.** Verified on the live instance
 > (2026-12-20) with the API — note the correction to the first reading of this stage:
@@ -550,7 +565,8 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [x] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design) (2026-12-20)
 - [x] §6 `https://auth.internal` serves a fleet-CA leaf (2026-12-20); WebAuthn trust on workstation + phone still operator-side (runbook 39)
 - [x] §7 WebAuthn MFA enrolled on the uTrust FIDO2 token (AAGUID verified, no seed created) (2026-12-20)
-- [ ] §7 operator login with MFA works end-to-end; `akadmin` break-glass tested; jarek's initial password rotated
+- [x] §7 operator login with MFA works end-to-end (device `last_used` matches the login); `akadmin` break-glass login verified 2026-12-20
+- [ ] §7 jarek's initial password rotated; `akadmin` email set (still `root@example.com`)
 - [ ] §7 **MFA enforced** — `not_configured_action` is `skip`, so enrolment is opt-in;
       `akadmin` owns no device, so a global `deny` would lock the break-glass account out (§7 gap)
 - [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
