@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(docs)** Scope [runbook 54](docs/runbooks/54-deploy-authentik.md) to Authentik init (§1–§7, executed 2026-12-20); move its consumers — step-ca OIDC app, first protected services, backup pair — to [runbook 55](docs/runbooks/55-authentik-consumers.md)
 - **(feat)** Authentik stage 3 executing — §1–§7 done: 2026.11.1 healthy on LXC 250 `auth`, `auth.internal` live, WebAuthn MFA + akadmin break-glass verified (ADR 44) — [runbook 54](docs/runbooks/54-deploy-authentik.md)
 - **(chore)** Retire the destroyed cloudlab VPS — config + teardown runbook — [runbook 47](docs/runbooks/47-migrate-cloudlab-docker-to-lab.md) · [runbook 53](docs/runbooks/53-retire-fleet-node.md)
 - **(feat)** Fleet-wide OS patching policy — `unattended-upgrades` via the `common` role with per-class reboots and daily posture in VictoriaLogs — [ADR 57](docs/decisions/57-os-patching-policy.md)

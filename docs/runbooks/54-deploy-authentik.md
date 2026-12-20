@@ -3,23 +3,20 @@
 > Deploy the fleet **identity provider** — Authentik as a Docker Compose stack on the
 > `auth` guest (LXC 250, `192.168.2.250`) on the `pve2` node — `auth.internal` through
 > the `edge` Caddy with a short-lived `step-ca` leaf, **Authentik-local users** as the
-> only source, a group-gated OIDC application for `step-ca`, and Netdata first behind
-> forward auth. Decision: [ADR 44](../decisions/44-authentik-identity-provider.md)
+> only source. Decision: [ADR 44](../decisions/44-authentik-identity-provider.md)
 > (amended 2026-12-19 and 2026-12-20); withdrawal context: [ADR 55](../decisions/55-withdraw-freeipa-domain.md).
 >
 > ⚠ **Scope.** Stage 3 of [plan 01](../plans/01-identity-and-access-stack.md) — tracked in
 > [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (rescoped successor of
 > #165, closed as not-planned 2026-12-20). Stage 4 (#166, human SSH certificates) consumes
-> the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
-> of scope here.
+> the OIDC application delivered in [runbook 55](55-authentik-consumers.md) §1 (moved out
+> of this runbook 2026-12-20). The MIT KDC is stage 6 (ADR 56) — out of scope here.
 >
-> ⚠ **Status: executing — §1–§8 done (2026-12-20), §9–§10 pending.** Each executed § carries an
-> **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
-> step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
-> on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
-> workstation with the fleet key loaded; §6–§9 touch the live `edge`/Authentik and each
-> destructive or gating step (first forward-auth target, management-plane gating) needs
-> explicit confirmation before it runs.
+> ⚠ **Status: complete — §1–§7 done 2026-12-20.** Each executed § carries an
+> **Execution record** blockquote. **Live execution ran step-by-step with operator
+> confirmation** (the runbook 52 pattern). The consumers of this IdP — the step-ca OIDC
+> application, first protected services, the backup pair — live in
+> [runbook 55](55-authentik-consumers.md) (moved from this runbook's former §8–§10).
 
 ## Why
 
@@ -51,15 +48,9 @@ stage 4 / #166). FreeIPA as the user source was withdrawn ([ADR 55](../decisions
 - **Local identity** — operator user + `homelab-ssh` group + MFA enrolment created
   locally; `akadmin` stays break-glass in Key Vault; configuration as **blueprints in
   Git** (`ansible/workloads/authentik/blueprints/`, ADR 44 item 11).
-- **OIDC application for `step-ca`** bound to the `homelab-ssh` group — the gate lives
-  in Authentik because step-ca has no per-provisioner policy (stage 4 prerequisite).
-- **First protected services** — Netdata behind forward auth, then Grafana (native
-  OIDC); management planes only behind a rehearsed break-glass path (ADR 44 item 6 as
-  corrected 2026-11-28). Authentik itself is never behind `forward_auth` (login loop).
-- **Backup pair** — PostgreSQL dump **and** `AUTHENTIK_SECRET_KEY` together, interim
-  target **restic → Backblaze B2** ([ADR 49](../decisions/49-backup-3-2-1-strategy.md) /
-  [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)) until the TrueNAS target
-  exists (ADR 44 amendment 2026-12-20), restore rehearsed, rebuild gate proven.
+- **Consumers** — the step-ca OIDC application, first protected services and the
+  backup pair moved to [runbook 55](55-authentik-consumers.md) on 2026-12-20; this
+  runbook ends at §7. Authentik itself is never behind `forward_auth` (login loop).
 
 ## Prerequisites
 
@@ -247,14 +238,14 @@ without printing (`no_log`).
 
 **Rotation is per-secret — never blanket** (the three values have different lifecycles):
 - **`authentik-secret-key`** — rotating it makes existing encrypted fields and MFA enrolments
-  **unreadable**; rotate only as part of a restore from the backup pair (§10), never in place
+  **unreadable**; rotate only as part of a restore from the backup pair (runbook 55 §3), never in place
   on a live stack.
 - **`authentik-postgres-password`** — editing the env file does **not** change an
   already-initialized PostgreSQL role: rotation requires `ALTER ROLE authentik WITH PASSWORD ...`
   inside the database **and** the Key Vault + env update, then re-run §5.
 - **`authentik-bootstrap-token`** — first-startup-only by design; after initialization it is
   not a rotation path. Break-glass access is the `akadmin` credential (§7); recovery is the
-  backup pair (§10).
+  backup pair (runbook 55 §3).
 
 ## 5. Deploy the stack
 
@@ -359,7 +350,7 @@ against the pinned release.) Then:
    via the Authentik API/CLI against the pinned release — **validate the blueprint
    schema at execution** (it drifts between releases).
 2. Create the **operator user** (`jarek`) locally; add it to **`homelab-ssh`** (the group
-   that gates the step-ca OIDC application in §8) and to the admin group of your choice.
+   that gates the step-ca OIDC application — runbook 55 §1) and to the admin group of your choice.
 3. **Enrol MFA on the uTrust FIDO2 NFC+ token** — **WebAuthn (FIDO2/passkey), not TOTP.**
    The earlier requirement was a *fresh TOTP seed* because the FreeIPA OTP hex is
    compromised in git history (runbook 51/52); enrolling the token as a WebAuthn
@@ -456,159 +447,20 @@ against the pinned release.) Then:
 > pinned at **user-level permission** — `is_superuser: true` and membership in
 > `authentik Admins` — with no passwordless path, so that is a real lockout.
 >
-> **Recommended shape (deferred to §8, not applied):** prefer per-stage scoping over a
+> **Recommended shape (deferred — runbook 55 §1, not applied):** prefer per-stage scoping over a
 > custom flow. Add a second policy binding to that stage, a group policy on `homelab-ssh`
 > with **`negate: true`** and `failure_result: false` at order 20 — bindings are ANDed with
 > the built-in expression, so for `jarek` (member) the negative test fails and the stage is
 > skipped, leaving today's working login untouched; non-members keep MFA when they have a
 > device. Enforce strictly only once `akadmin` has a token or a tested break-glass route
-> exists — and only after §8 makes the certificate gate real.
+> exists — and only after runbook 55 §1 makes the certificate gate real.
 
 **Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
 MFA is refused; `akadmin` break-glass login documented and tested.
 
-## 8. OIDC application for `step-ca` — done 2026-12-20 (stage 3 exit gate passed)
-
-1. Create an **OAuth2/OIDC provider + application** in Authentik, bound to the
-   **`homelab-ssh` group** — non-members cannot complete the flow. The gate lives here
-   because self-hosted `step-ca` applies policy only at authority level and has no
-   per-provisioner policy.
-2. Redirect URI: the `step-ca` OIDC provisioner's callback (see
-   `ansible/workloads/step-ca/step_ca/tasks/ssh_ca_provisioners.yml` and #166) — record
-   the exact URL here at execution.
-3. Publish to Key Vault for the `step_ca` role (#166): discovery URL, client ID, client
-   secret — **confirm the exact secret names against the `step_ca` role defaults at
-   execution** before writing them (proposed: `authentik-stepca-discovery-url`,
-   `authentik-stepca-client-id`, `authentik-stepca-client-secret`).
-4. Agree the claim used as the SSH principal (`preferred_username` vs `email`) and
-   confirm it matches the `authority.policy.ssh` rule — a mismatch is a silent denial.
-5. Declare the provider/application as a blueprint in `blueprints/` (validated at
-   execution), so the app is reproducible from Git.
-
-> **Execution note — 2026-12-20 (pre-§8 policy audit, read-only):** the live CA authority
-> policy allows user principals **only** `automation` + `agent-ai` and user emails **only**
-> `@internal` — but the operator's address is `@bagnicki.net`. An OIDC-issued human
-> certificate would be **silently denied** unless §8/stage 4 additively extends the policy
-> (human principal + email domain) or maps the SSH principal to `preferred_username` and
-> keeps email out of the certificate principals. Machine accounts (`automation`,
-> `agent-ai`) are unaffected either way — their JWK provisioner path never touches
-> Authentik.
-
-**Verify — the stage 3 exit gate (plan 01):** a user **outside** `homelab-ssh` is
-**refused** the OIDC flow (no token `step-ca` will accept); a member completes it.
-
-> **Execution record — 2026-12-20 (§8 applied; refusal gate proven, member test pending)** ·
-> operator-confirmed ("go with step 8"), API-driven with the §4 bootstrap token (values
-> never printed):
->
-> - **Blueprint `01-stepca-oidc.yml` authored with the importer's canonical tags** —
->   `!Find [model, [field, value]]` for managed defaults and `!KeyOf <entry id>` for
->   cross-entry references, verified against the image's own
->   `/blueprints/testing/oidc-conformance.yaml`. Raw UUID/name string references are
->   rejected ("Expected pk value, received str") — the first draft's pinned-pk approach
->   failed validate/import on exactly that. Validated via
->   `POST /api/v3/managed/blueprints/validate/` (all 4 entries, no drift), then imported
->   via `/import/`.
-> - **Objects created:** expression policy `stepca-homelab-ssh-members`
->   (`return request.user.groups.filter(name="homelab-ssh").exists()` — the 2026.11
->   relation, per the image's default profile scope mapping; no group-policy model exists
->   after the RBAC rewrite), OAuth2 provider `step-ca` (confidential, `authorization_code`
->   only, **strict redirect `http://127.0.0.1:10000`** — fixed loopback URI because the
->   step CLI binds a random port by default; stage 4 sets the provisioner
->   `listenAddress` to match, openid/profile/email scope mappings, claims in id_token),
->   application `step-ca` (slug `step-ca`), policy binding order 0 `failure_result: false`.
-> - **Client secret auto-generated at import** (128 chars), read once via the API and
->   stored in Key Vault — `authentik-stepca-client-secret`, `authentik-stepca-client-id`
->   (`step-ca`), `authentik-stepca-discovery-url` — all `Enabled`, values never printed.
->   Discovery endpoint answers 200 (issuer `https://auth.internal/application/o/step-ca/`).
-> - **Refusal gate PROVEN:** drove the flow end-to-end via curl as `akadmin` (non-member,
->   password-only — MFA stage skipped, no device) → the authorize endpoint returned
->   **"Permission denied … Policy binding 'Binding from step-ca SSH certificates #0 to
->   Policy stepca-homelab-ssh-members' returned result 'False'"**; no code issued.
-> - **Member gate PROVEN (operator browser test):** `jarek` completed the flow in the
->   browser and landed on `http://127.0.0.1:10000/?code=…&state=gatetest` (connection
->   refused, as expected — nothing listens yet). The single-use code was then exchanged
->   server-side at the token endpoint (HTTP 200, Bearer, 1 h) — the signed `id_token`
->   claims are the authoritative proof: `preferred_username: jarek`,
->   `email: jarek@bagnicki.net`, `groups: ['authentik Admins', 'homelab-ssh']`,
->   `aud: step-ca`. (The browser reused the existing session, so `last_login` did not
->   change — the signed claims, not the login timestamp, prove the member path.) The
->   agreed SSH-principal claim `preferred_username` is present and correct for stage 4.
-> - **Stage 3 exit gate PASSED both directions:** non-member refused (no code), member
->   completes (code → token → claims).
-
-## 9. First protected services  ⏸ needs confirmation per service
-
-1. **Netdata first** — it has no login today. Add `forward_auth` to the
-   `netdata.internal` Caddy site pointing at the embedded outpost
-   (`https://192.168.2.250:9443/outpost.goauthentik.io/auth/caddy` — ⚠ verify the exact
-   Caddy snippet against the pinned release's docs at execution), with the authentik
-   response headers copied. **Confirm with the operator before gating** — this is the
-   first live SSO boundary.
-2. **Grafana second** — native OIDC against the same provider (no forward auth stacked
-   in front of an app that authenticates itself — ADR 44 item 5).
-3. **Management planes** (Proxmox UI, Caddy admin, Portainer) join SSO **only behind a
-   rehearsed break-glass path** (ADR 44 item 6 as corrected 2026-11-28): document the
-   IdP-independent login first, test it, then gate — each plane is its own confirmation.
-
-**Verify per service:** unauthenticated request to the service URL redirects to
-Authentik; after login the service answers; the break-glass path still works with
-Authentik stopped.
-
-## 10. Backup pair, restore rehearsal, rebuild gate  ⏸ needs confirmation
-
-The pair is **PostgreSQL dump + `AUTHENTIK_SECRET_KEY`** — MFA secrets and encrypted fields
-are unreadable without the key (ADR 44 item 7). Interim target: **restic → Backblaze B2**
-(ADR 49/50) until the TrueNAS target exists (ADR 44 amendment 2026-12-20); re-point when it
-does. The repository follows ADR 50's shape — `s3:s3.eu-central-003.backblazeb2.com/homelab-restic`
-over B2's S3-compatible endpoint (⚠ confirm the exact bucket, region and the Key Vault names of
-the S3 credentials and the restic repo key at execution; runbook 07's Azure Blob path is
-superseded by ADR 50).
-
-**Backup — from a LAN workstation with restic installed and the B2 S3 credentials in the
-environment (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` from Key Vault, never printed):**
-
-```sh
-export RESTIC_REPOSITORY="s3:s3.eu-central-003.backblazeb2.com/homelab-restic/authentik"
-export RESTIC_PASSWORD=<restic repo key from Key Vault>   # ADR 50
-restic init                                                # first use only
-
-# 1. dump on the guest, streamed to the controller (no intermediate on the guest)
-ssh fleetadm@192.168.2.250 'sudo docker compose -f /opt/authentik/docker-compose.yml exec -T postgresql \
-  pg_dump -U authentik authentik' > /secure/tmp/authentik-pg.sql
-
-# 2. place the secret key beside the dump in a root-only temp file (never printed)
-umask 077
-az keyvault secret show --vault-name homelab-bysxdb-kv --name authentik-secret-key \
-  --query value -o tsv > /secure/tmp/authentik-secret-key.txt
-
-# 3. back up the pair, apply retention, then shred the local copies
-restic backup /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt \
-  --tag authentik --tag identity-pair
-restic forget --tag authentik --keep-daily 7 --keep-weekly 4 --prune
-shred -u /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt
-restic snapshots --tag authentik
-```
-
-**Restore rehearsal — the gate:**
-
-```sh
-restic restore latest --tag authentik --target /secure/tmp/authentik-restore
-ls -l /secure/tmp/authentik-restore          # → authentik-pg.sql + authentik-secret-key.txt
-
-# rebuild gate: stand a throwaway stack from the repo + the restored pair
-# (fresh guest or container, /opt/authentik from git, env from the restored secret,
-#  postgres seeded with the restored dump), then prove a login works — ADR 44 item 11.
-# Record the RTO, then shred the restored secrets:
-shred -u /secure/tmp/authentik-restore/authentik-secret-key.txt /secure/tmp/authentik-restore/authentik-pg.sql
-```
-
-Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2026-12-20).
-
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§8 done; §9–§10 pending — run step-by-step
-with operator confirmation). Record each `ansible-playbook --diff` summary and result as you go.
+Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root (2026-12-20)
@@ -624,11 +476,6 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [ ] §7 **MFA enforced** — deferred by operator decision (2026-12-20): enforcing MFA must
       never block `akadmin` (owns no device); `not_configured_action` stays `skip` until a
       scoped policy can exempt the break-glass account (§7 gap)
-- [x] §8 exit gate passed 2026-12-20 — akadmin (non-member) denied, no code issued;
-      jarek (member) received a code, exchanged server-side for an id_token with
-      `preferred_username: jarek` + `homelab-ssh` group claim
-- [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
-- [ ] §10 backup pair restored in a rehearsal; rebuild gate proven; RTO recorded
 
 ## Follow-ups
 
@@ -636,13 +483,13 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
   deny locks out break-glass. Use a per-stage binding (group policy on `homelab-ssh`,
   `negate: true`, order 20, `not_configured_action: deny`) so the stage is skipped for
   members and enforced for everyone else, once `akadmin` has a token or a tested
-  break-glass route (§7 gap, 2026-12-20). Deliberately deferred until §8 makes the
+  break-glass route (§7 gap, 2026-12-20). Deliberately deferred until runbook 55 §1 makes the
   certificate gate real. **Operator decision 2026-12-20:** MFA enforcement must never
   block `akadmin` — it stays password-only break-glass until it has its own device or a
   tested IdP-independent route.
-- **Stage 4 (#166)** — human SSH certificates consume the §8 OIDC application.
-- **Backup re-point** — move the pair from interim B2 to the TrueNAS target when the
-  cutover (idea 17 → superseding ADR 29) lands (ADR 44 amendment 2026-12-20).
+- **Stage 4 (#166)** — human SSH certificates consume the OIDC application from
+  [runbook 55](55-authentik-consumers.md) §1; the CA-side wiring (OIDC provisioner +
+  authority policy extension) is authored there.
 - **9443 tightening** — if edge-only restriction of the Authentik HTTPS listener is
   wanted, move the stack to host networking and allow 9443 from `192.168.2.240` only
   (`host_vars/auth.yml` note; runbook 33 §5 UFW-bypass finding).
@@ -661,5 +508,6 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [ADR 49](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 07](07-restic-backup.md) — interim backup target
 - [Runbook 33](33-deploy-victorialogs.md) — the LXC + Compose + AKV + verification pattern this runbook mirrors
 - [Runbook 39](39-trust-private-ca.md) — fleet root trust (WebAuthn prerequisite) · [runbook 42](42-pve2-proxmox-node.md) — `pve2` base
+- [Runbook 55](55-authentik-consumers.md) — the consumers moved out of this runbook's former §8–§10 (step-ca OIDC app, first protected services, backup pair)
 - [Issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (this stage) · [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) (stage 4) · [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) (closed as not-planned, superseded)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 3 · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (SSH certificates) · [ADR 57](../decisions/57-os-patching-policy.md) (patch class)
