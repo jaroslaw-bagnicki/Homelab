@@ -45,7 +45,12 @@ CA's declared identity shape — what the deployment records and audits expect. 
 (The certificate that actually serves TLS is a separate self-issued leaf the CA builds from `ca.json`'s
 provisioner, so the intermediate carries no TLS role itself. The SANs still have to be there.)
 
-## Sign the FreeIPA CA
+## Sign the FreeIPA CA 🪦 retired
+
+> 🪦 **Retired 2026-12-20 — do not run.** The FreeIPA domain is withdrawn
+> ([ADR 55](../../decisions/55-withdraw-freeipa-domain.md)); the CA this section signs is retired per
+> [runbook 52 §9](../../runbooks/52-retire-freeipa-domain.md) — serial `368CFCE5393D43159345FC04C42719DC`,
+> private key destroyed with VM 250. Kept as history.
 
 ```sh
 pwsh ./New-IpaCa.ps1

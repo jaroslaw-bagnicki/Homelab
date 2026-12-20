@@ -13,14 +13,14 @@ then signs the CAs under it.
 | [`01-building-step.md`](01-building-step.md) | puts the `step` CLI into this bundle — on the connected machine, before you leave |
 | [`02-issuing-root-cert.md`](02-issuing-root-cert.md) | creates the 10-year root on the stick — **once ever** |
 | [`03-signing-csr.md`](03-signing-csr.md) | signs the `step-ca` intermediate CSR — every year |
-| [`04-signing-ipa-ca.md`](04-signing-ipa-ca.md) | signs FreeIPA's `ipa.csr` — **once per IPA CA**, on the Windows workstation |
+| [`04-signing-ipa-ca.md`](04-signing-ipa-ca.md) 🪦 | signs FreeIPA's `ipa.csr` — **once per IPA CA**, on the Windows workstation — **retired 2026-12-20, do not run** ([runbook 52 §9](../../runbooks/52-retire-freeipa-domain.md)) |
 | `root.sh` | creates the root CA on the stick; first run only |
 | `sign.sh` | signs the intermediate CSR, then verifies the result |
 | `step` | the CLI, linux/amd64 — **not in git** (42 MB), added by 01 |
 | `step.exe` | the CLI, windows/amd64 — **not in git** (45 MB), for [04](04-signing-ipa-ca.md) |
 | `intermediate_ca.csr` | the request, created on the CA host by `pve1`'s TPM key — **not in git** |
 | `intermediate-ca.tpl` | the intermediate's required extensions |
-| `ipa-ca.tpl` | the FreeIPA CA shape |
+| `ipa-ca.tpl` 🪦 | the FreeIPA CA shape — **retired 2026-12-20** ([runbook 52 §9](../../runbooks/52-retire-freeipa-domain.md)) |
 
 `intermediate-ca.tpl` and `ipa-ca.tpl` are **shared** with the token kit and live one level up in
 [`../`](../). Both kits sign the same CSRs with the same root.
@@ -30,8 +30,8 @@ then signs the CAs under it.
 1. **Build the bundle** — [`01`](01-building-step.md). On the connected machine, before you leave.
 2. **Create the root** — `./root.sh <stick-mount>` — [`02`](02-issuing-root-cert.md). **Once ever.**
 3. **Sign the intermediate** — `./sign.sh <stick-mount>` — [`03`](03-signing-csr.md). The annual job.
-4. **Sign the FreeIPA CA** — the `step.exe certificate sign` command in [`04`](04-signing-ipa-ca.md).
-   Once per IPA CA, on the Windows workstation.
+4. **Sign the FreeIPA CA** 🪦 **retired 2026-12-20 — do not run** — the `step.exe certificate sign` command in [`04`](04-signing-ipa-ca.md).
+   Once per IPA CA, on the Windows workstation. The CA is retired per [runbook 52 §9](../../runbooks/52-retire-freeipa-domain.md).
 
 Both scripts take the stick's mount path as the first argument and an optional passphrase file as the
 second. Neither has a default — the destination is always explicit.

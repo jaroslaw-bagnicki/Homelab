@@ -1,5 +1,7 @@
 # 59 — Entra ID, FreeIPA and Authentik — Guest Federation, Source of Truth and Per-Service SSO
 
+> 🪦 **Retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43); the Entra external-IdP leg was already withdrawn 2026-11-30. Kept as history; the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md).
+
 **Source**: Gemini thread (Everyday help), created 2026‑11‑10 14:42, published 2026‑11‑28 14:15 —
 "Integracja Entra ID z FreeIPA" ([chat](https://gemini.google.com/share/807b1414baf5bfed9642e15a5efc00a6) ·
 short link <https://share.gemini.google/xdkcCXAZIr0b>). Four turns, in Polish; transcribed here in English.

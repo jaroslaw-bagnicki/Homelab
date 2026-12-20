@@ -6,6 +6,9 @@
 **Amended:** 2026-12-20 — the Kerberized-SMB follow-up (decision #4 and the open follow-up in Consequences)
 is resolved by [ADR 56](56-mit-kdc-kerberized-smb.md): a bare MIT KDC adopted for passwordless SMB.
 This ADR's withdrawal stands unchanged.
+**Amended:** 2026-12-20 — decision #6's retention of the `ansible/workloads/freeipa/` code is
+superseded: the operator directed its removal during the runbook 52 execution (PR #224). Runbooks,
+research and kit docs remain as retired history with banners.
 
 ---
 
@@ -64,6 +67,12 @@ per-service local.**
 6. **The work is preserved as history.** Runbooks 41/48/49/51, the `ansible/workloads/freeipa/` code and
    the research thread stay in the repository, marked retired — the map keeps its tombstones. Issue
    #164 is closed by the rollback runbook.
+
+   > **Amendment 2026-12-20:** the `ansible/workloads/freeipa/` code (with its `freeipa_server` role),
+   > the `ipa_host`/`ipa_client` roles, host vars, inventory entries, playbooks and the password script
+   > were **removed** on the operator's direction during the runbook 52 execution (PR #224) — this
+   > supersedes the retention clause above for the ansible code. Runbooks 41/48/49/51, the research
+   > thread and the ca-signing-kit IPA docs stay as retired history with banners.
 
 ## Consequences
 

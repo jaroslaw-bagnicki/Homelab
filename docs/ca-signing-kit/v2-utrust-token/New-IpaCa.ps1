@@ -1,4 +1,6 @@
 #Requires -Version 7.0
+# 🪦 RETIRED 2026-12-20 — the FreeIPA domain is withdrawn (ADR 55); the CA this script signs is
+# retired per runbook 52 §9. Kept as history — do not run.
 # Signs FreeIPA's ipa.csr with the root key on the uTrust Security Key. Run inside WSL.
 # Same ceremony as New-Intermediate.ps1, different inputs: 1 year, IPA CA subject.
 $ErrorActionPreference = 'Stop'

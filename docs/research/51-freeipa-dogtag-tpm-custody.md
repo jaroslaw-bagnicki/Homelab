@@ -1,5 +1,7 @@
 # 51 — FreeIPA Dogtag CA Key Custody — Is the Host TPM a Fit?
 
+> 🪦 **Retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43); the Dogtag CA is retired per [runbook 52 §9](../runbooks/52-retire-freeipa-domain.md). Kept as history.
+
 **Status**: 📝 Research — parked, not pursued for M1/M2
 **Date**: 2026-11-01
 **Question**: Can FreeIPA's Dogtag CA private key live in the `pve` host TPM through `tpm2-pkcs11`, and does that improve M1/M2 enough to justify the change?

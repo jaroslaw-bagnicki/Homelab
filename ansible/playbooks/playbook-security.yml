@@ -14,8 +14,6 @@
 # Excluded everywhere:
 #   `router` — a FreeBSD appliance driven over its REST API; both roles are Linux-only
 #              (apt / ufw / update-ca-certificates).
-#   `ipa`    — an EL guest served by `ipa_host` + `ca_trust` (playbook-ipa.yml); `security`
-#              is Debian/Ubuntu-only.
 #
 # Two plays, not one, because `ca_trust` and `security` have different host scopes: the CA guest
 # must not receive `ca_trust` (it installs the fleet root, while `ca` manages its own root and
@@ -27,13 +25,13 @@
 # from a workstation (`--limit 'physical:proxmox_guests'`).
 
 - name: Trust the fleet CA root on the fleet
-  hosts: all:!ca:!router:!ipa
+  hosts: all:!ca:!router
   become: true
   roles:
     - ca_trust
 
 - name: Apply host hardening and SSH certificate trust
-  hosts: all:!router:!ipa
+  hosts: all:!router
   become: true
   roles:
     - security

@@ -1,5 +1,7 @@
 # Idea 13 — FreeIPA as the Lab's Domain Controller
 
+> 🪦 **Retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md).
+
 > One directory, one Kerberos realm, one place that answers *who may log in where, with which
 > privileges* — and one registry of the machines themselves. **FreeIPA on `pve`**, with Authentik staying
 > the web-facing IdP and **`step-ca` staying the fleet CA** — its retirement was considered and reverted.
