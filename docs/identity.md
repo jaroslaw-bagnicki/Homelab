@@ -6,10 +6,6 @@ Implementation detail lives in the ADRs and runbooks; this page deliberately sta
 [Research](research/README.md) holds the analysis, [runbooks](runbooks/README.md) the operations,
 [plan 01](plans/01-identity-and-access-stack.md) the rollout order.
 
-> This page replaces the FreeIPA-era draft (PR #214, closed unmerged). FreeIPA was withdrawn 2026-12-19
-> ([ADR 55](decisions/55-withdraw-freeipa-domain.md), rollback in
-> [runbook 52](runbooks/52-retire-freeipa-domain.md)); everything below describes the post-withdrawal model.
-
 ## The model at a glance
 
 One offline trust anchor, **no directory**, and three authorities — each owning the protocols the others
