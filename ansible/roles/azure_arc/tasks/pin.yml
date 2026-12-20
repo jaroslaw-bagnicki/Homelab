@@ -1,0 +1,24 @@
+---
+# Pins the Microsoft prod repo list to the keyring packages-microsoft-prod
+# ships. Microsoft rotated the repo signing key; a list without signed-by
+# makes libapt's cache update fail hard (NO_PUBKEY) — the apt-get CLI only
+# warns, so the breakage stays invisible until Ansible runs.
+# Guarded: no-op where the repo or keyring is absent. Idempotent once pinned.
+- name: Check for the Microsoft prod repo list
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/microsoft-prod.list
+  register: azure_arc_microsoft_prod_list
+
+- name: Check for the Microsoft prod keyring
+  ansible.builtin.stat:
+    path: /usr/share/keyrings/microsoft-prod.gpg
+  register: azure_arc_microsoft_prod_keyring
+
+- name: Pin the Microsoft prod repo to its keyring
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list.d/microsoft-prod.list
+    regexp: '^deb \[(?!.*signed-by)([^\]]*)\] '
+    replace: 'deb [\1 signed-by=/usr/share/keyrings/microsoft-prod.gpg] '
+  when:
+    - azure_arc_microsoft_prod_list.stat.exists
+    - azure_arc_microsoft_prod_keyring.stat.exists
