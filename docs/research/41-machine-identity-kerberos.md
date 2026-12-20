@@ -1,6 +1,6 @@
 # 41 — Kerberos and Machine Identity — Keytabs, FreeIPA vs step-ca, and Passwordless Backups from Proxmox
 
-> 🪦 **Retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md).
+> 🪦 **FreeIPA leg retired 2026-12-20** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43); the rollback executed in [runbook 52](../runbooks/52-retire-freeipa-domain.md). The Kerberos/keytab analysis remains **active input** to the Kerberized-SMB direction — [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (bare MIT KDC) cites §4 and §13.
 
 **Source**: Gemini thread (3.6 Flash), created 2026-10-18 05:05, published 2026-10-18 07:20 —
 "Kerberos" ([chat](https://gemini.google.com/share/be4663811fbc)). Twelve turns, in Polish; transcribed
