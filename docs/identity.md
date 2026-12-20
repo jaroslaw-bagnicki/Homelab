@@ -8,18 +8,20 @@ Implementation detail lives in the ADRs and runbooks; this page deliberately sta
 
 ## The model at a glance
 
-One offline trust anchor, **no directory**, and three authorities — each owning the protocols the others
-cannot speak:
+Three independent authorities, **no directory**, and nothing that syncs between them — each owning the
+protocols the others cannot speak:
 
 ```
-                     ┌─ Authentik ────────────── people · web / HTTP
-offline root CA ─────┼─ step-ca ──────────────── humans, hosts, agents · SSH + TLS
-(air-gapped)         └─ MIT KDC (Proposed) ───── machines, workloads · SMB file access
+Authentik ──────────── people · web / HTTP
+step-ca ────────────── humans, hosts, agents · SSH + TLS
+MIT KDC (Proposed) ─── machines, workloads · SMB file access
 ```
 
 Nothing syncs between the three: a person is an Authentik object, a machine or workload is a KDC principal,
 and each authority is reached only through the protocol it owns. Compromise of one says nothing about the
-others — that separation is the point.
+others — that separation is the point. The one trust relationship between them: step-ca's certificate chain
+roots in the offline root CA ([ADR 38](decisions/38-private-ca-hierarchy-and-custody.md)); Authentik and the
+KDC stand on their own.
 
 ## The authorities
 
@@ -66,7 +68,6 @@ present, the human's own identity is used, never the workload's.
 
 | Authority / service | Node | Decision |
 |---|---|---|
-| Offline root CA | air-gapped signing kit | [ADR 38](decisions/38-private-ca-hierarchy-and-custody.md) |
 | step-ca | `pve1` | ADR 38 · [runbook 35](runbooks/35-deploy-step-ca.md) |
 | Authentik | `pve2` (planned) | [ADR 44](decisions/44-authentik-identity-provider.md) |
 | MIT KDC | `pve2` (planned, Proposed) | [ADR 56](decisions/56-mit-kdc-kerberized-smb.md) |
