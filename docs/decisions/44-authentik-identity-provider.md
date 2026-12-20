@@ -1,4 +1,4 @@
-# Authentik as the Fleet Identity Provider — an LXC on `pve2`, FreeIPA Source, Management Planes on Break-Glass
+# Authentik as the Fleet Identity Provider — an LXC on `pve2`, Local Users (amended 2026-12-19), Management Planes on Break-Glass
 
 **Date:** 2026-10-27
 **Status:** Accepted
@@ -8,6 +8,10 @@ exemption is replaced by a break-glass condition. No separate ADR: the decision 
 this, so the log corrects it rather than layering a successor over a false original.
 **Amended:** 2026-12-19 — the user source becomes **Authentik-local users**: FreeIPA is withdrawn as the
 lab's domain ([ADR 55](55-withdraw-freeipa-domain.md)). See the amendment note below.
+
+> ⚠ **Read the amendment first.** The user source is **Authentik-local users** — decisions #4 and #11
+> below still describe the withdrawn FreeIPA-source design and are **historical**. The amendment note at
+> the end of this file is the authoritative text.
 
 ---
 
@@ -46,7 +50,7 @@ candidate for SSO behind a rehearsed break-glass path.**
    short-lived `step-ca` leaf ([ADR 38](38-private-ca-hierarchy-and-custody.md)).** Caddy's `tls internal`
    is rejected — it would add a second root to every client. WebAuthn/passkeys need exactly this shape:
    HTTPS on a stable FQDN.
-4. **FreeIPA over LDAPS is the only user source** ([ADR 43](43-freeipa-domain-realm.md)). No local accounts
+4. ⚠ *Historical — superseded by the 2026-12-19 amendment (the source is Authentik-local users); kept for the record.* **FreeIPA over LDAPS is the only user source** ([ADR 43](43-freeipa-domain-realm.md)). No local accounts
    beyond the bootstrap `akadmin`. People are directory objects; Authentik authenticates them and holds
    their MFA enrolment. **Workload identities are directory objects too** — `svc-` users in the
    `workloads` group, synced the same way ([ADR 45](45-workload-identity.md), [ADR 43](43-freeipa-domain-realm.md)
@@ -71,7 +75,7 @@ candidate for SSO behind a rehearsed break-glass path.**
 10. **Scope: LAN-only.** Nothing is published to the WAN, no cloud IdP is federated (an Entra ID guest
     pattern is a B2B feature this lab has no use for), and no local-account tree grows in parallel with
     the directory.
-11. **PostgreSQL is a configuration store, not a second identity database.** The directory remains the
+11. ⚠ *Historical — superseded by the 2026-12-19 amendment (PostgreSQL is the primary identity store); kept for the record.* **PostgreSQL is a configuration store, not a second identity database.** The directory remains the
     only source of identities ([ADR 43](43-freeipa-domain-realm.md)); the database holds flows, stages,
     policies, providers, outposts and a **projection** of the synced users. Configuration is declared as
     **blueprints in Git** rather than clicked in the UI, so the guest can be rebuilt from the repository.

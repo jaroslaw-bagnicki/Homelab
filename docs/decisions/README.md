@@ -24,7 +24,7 @@ Significant architectural and technology choices recorded in
 | 47 | 2026-11-06 | [Second Proxmox VE Node — pve2, a Two-Node Cluster and an Edge QDevice](47-second-proxmox-node-cluster-qdevice.md) | Accepted |
 | 46 | 2026-10-31 | [Observability Host — VictoriaLogs, Netdata Parent and Grafana in One LXC](46-grafana-logs-ui-victorialogs.md) | Proposed |
 | 45 | 2026-10-27 | [Workload Identity — One Mechanism per Protocol, Workloads as Directory Users](45-workload-identity.md) | Accepted (amended 2026-12-19) |
-| 44 | 2026-10-27 | [Authentik as the Fleet Identity Provider — an LXC on `pve1`, FreeIPA Source, Management Planes on Break-Glass](44-authentik-identity-provider.md) | Accepted (corrected 2026-11-28, amended 2026-12-19) |
+| 44 | 2026-10-27 | [Authentik as the Fleet Identity Provider — an LXC on `pve2`, Local Users (amended 2026-12-19), Management Planes on Break-Glass](44-authentik-identity-provider.md) | Accepted (corrected 2026-11-28, amended 2026-12-19) |
 | 43 | 2026-10-25 | [FreeIPA as the Lab's Domain — `lab.internal`, Technitium Keeps DNS](43-freeipa-domain-realm.md) | Superseded by [ADR 55](55-withdraw-freeipa-domain.md) |
 | 42 | 2026-10-25 | [PKI Topology — One Offline Root, Sibling Subordinate CAs](42-pki-topology-sibling-cas.md) | Accepted (amended 2026-12-19) |
 | 41 | 2026-10-18 | [SSH Access — step-ca Certificates, Authentik Identity, Shared AI-Agent Identity](41-ssh-certificates-step-ca.md) | Accepted |

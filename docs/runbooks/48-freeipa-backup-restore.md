@@ -1,5 +1,7 @@
 # FreeIPA Guest Backup and Restore — Proxmox `vzdump` to a Local Directory
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the backup job and archives are removed by [runbook 52](52-retire-freeipa-domain.md) §3. **Do not execute against the current lab.**
+
 > Back up and restore the lab's **directory server**: FreeIPA on VM **250** (`ipa.internal`, realm
 > `LAB.INTERNAL`) on the `pve2` node, using Proxmox's own `vzdump` — a full image of the guest, scheduled
 > by `pvescheduler`, retained by `prune-backups` and restored with `qmrestore`. Target for now: `pve2`'s

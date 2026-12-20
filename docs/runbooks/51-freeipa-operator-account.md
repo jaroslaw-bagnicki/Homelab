@@ -1,5 +1,7 @@
 # FreeIPA M3 — Operator Account (local user `jarek@bagnicki.net`, password + uTrust TOTP)
 
+> 🪦 **Retired 2026-12-19** — FreeIPA is withdrawn as the lab's domain ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), superseding ADR 43). Kept as history; the M3 gate **never passed** (login rejected 2026-12-16) and the account, token and guest are removed by [runbook 52](52-retire-freeipa-domain.md). The OTP seed hex recorded during M3 is scrubbed in this PR. **Do not execute against the current lab.**
+
 > Creates the human operator as a **local FreeIPA user `jarek@bagnicki.net`** whose login is
 > **password + TOTP**, the token registered on the **uTrust FIDO2 NFC+** hardware token — entirely
 > inside the lab, no external IdP. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended

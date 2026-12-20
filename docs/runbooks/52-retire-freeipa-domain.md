@@ -193,11 +193,11 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - **#165** (LDAPS for Authentik) — its premise (FreeIPA as the LDAPS source) is withdrawn; comment
   pointing at ADR 55 + the amended ADR 44, then close or rescope to the Authentik-local deployment.
 - **#168** (workload identity implementation) — same: point at the ADR 45 amendment, close or rescope.
-- **Repo wind-down (separate PR, its own review)** — mark runbooks 41/48/49/51 retired in
-  `docs/runbooks/README.md` and their headers; remove or retire `ansible/workloads/freeipa/`, the
+- **Repo wind-down (separate PR, its own review)** — runbooks 41/48/49/51 are already marked retired
+  (index + headers) and plan 01 is refreshed in the withdrawal PR; remove or retire `ansible/workloads/freeipa/`, the
   `ipa_host` / `ipa_client` / `freeipa_server` roles, `host_vars/ipa.yml` + `ipapilot.yml`, the
-  inventory entries and `playbook-ipa.yml` / `playbook-ipapilot.yml`; add retired banners to the ca-signing-kit IPA docs, research 41/46/48/51/59, idea 13 and
-  plan 01. The ADRs themselves already carry their amendments — no further edits there.
+  inventory entries and `playbook-ipa.yml` / `playbook-ipapilot.yml`; add retired banners to the ca-signing-kit IPA docs, research 41/46/48/51/59 and idea 13.
+  The ADRs themselves already carry their amendments — no further edits there.
 
 ## Verification checklist
 
