@@ -13,7 +13,7 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§3 done 2026-12-20, §4–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§4 done 2026-12-20, §5–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -203,7 +203,7 @@ ansible-playbook ansible/playbooks/playbook-auth.yml --diff
 **Verify:** `PLAY RECAP` failed=0; `ufw status verbose` inside shows `22` ALLOW from the
 LAN; `docker --version` answers; Authentik container logs appear in VictoriaLogs once §5 runs.
 
-## 4. Secrets in Key Vault  ⏸ needs confirmation
+## 4. Secrets in Key Vault
 
 Three secrets, generated on a workstation and written to `homelab-bysxdb-kv` — values
 never printed, never in the repo ([ADR 16](../decisions/16-agent-identity-pattern.md) pattern):
@@ -234,6 +234,16 @@ Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-secret-key | S
 
 **Verify:** all three secrets exist and are `Enabled`; the role's §5 run fetches them
 without printing (`no_log`).
+
+> **Execution record — 2026-12-20** · operator-confirmed, generated on the controller with
+> a CSPRNG (the pattern above) and written to `homelab-bysxdb-kv`; a pre-check refused to
+> overwrite anything already present:
+>
+> - `authentik-secret-key` (48), `authentik-postgres-password` (32),
+>   `authentik-bootstrap-token` (48) — all `Enabled=True`, created 2026-12-20 15:18 UTC
+> - Values never printed; metadata only verified
+>
+> **Next:** §5 (deploy the stack) — the workload role fetches all three with `no_log`.
 
 **Rotation is per-secret — never blanket** (the three values have different lifecycles):
 - **`authentik-secret-key`** — rotating it makes existing encrypted fields and MFA enrolments
@@ -420,13 +430,13 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§3 done; §4–§10 pending — run step-by-step with operator
+Executed on: **2026-12-20** (§1–§4 done; §5–§10 pending — run step-by-step with operator
 confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root (2026-12-20)
 - [x] §3 `playbook-auth.yml` clean; UFW active; Docker installed; logs flowing (2026-12-20)
-- [ ] §4 three Key Vault secrets present, values never printed
+- [x] §4 three Key Vault secrets present, values never printed (2026-12-20)
 - [ ] §5 stack up; health endpoints answer; plaintext 9000 unreachable from the LAN
 - [ ] §5 idempotent re-run (containers unrecreated; `changed` from `pull: always` by design)
 - [ ] §6 `https://auth.internal` serves a fleet-CA leaf; WebAuthn works on workstation + phone
