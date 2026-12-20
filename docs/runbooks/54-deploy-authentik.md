@@ -164,16 +164,22 @@ Three secrets, generated on a workstation and written to `homelab-bysxdb-kv` —
 never printed, never in the repo ([ADR 16](../decisions/16-agent-identity-pattern.md) pattern):
 
 ```powershell
-# run on a workstation with Az PowerShell signed in; generate locally, store directly
-$secretKey = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+# run on a workstation with Az PowerShell signed in; generate locally with a CSPRNG
+# (pattern mirrors scripts/New-HomelabVictoriaLogsPassword.ps1) — values never printed
+$alphabet = -join ([char[]](48..57) + [char[]](65..90) + [char[]](97..122))
+function New-HomelabSecret([int]$length) {
+  -join (1..$length | ForEach-Object { $alphabet[[Security.Cryptography.RandomNumberGenerator]::GetInt32(0, $alphabet.Length)] })
+}
+
+$secretKey = New-HomelabSecret 48
 Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-secret-key `
   -SecretValue (ConvertTo-SecureString $secretKey -AsPlainText -Force)
 
-$pgPassword = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object {[char]$_})
+$pgPassword = New-HomelabSecret 32
 Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-postgres-password `
   -SecretValue (ConvertTo-SecureString $pgPassword -AsPlainText -Force)
 
-$bootstrapToken = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+$bootstrapToken = New-HomelabSecret 48
 Set-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-bootstrap-token `
   -SecretValue (ConvertTo-SecureString $bootstrapToken -AsPlainText -Force)
 
@@ -182,7 +188,18 @@ Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name authentik-secret-key | S
 ```
 
 **Verify:** all three secrets exist and are `Enabled`; the role's §5 run fetches them
-without printing (`no_log`). Rotation: re-run with new values, then re-run §5.
+without printing (`no_log`).
+
+**Rotation is per-secret — never blanket** (the three values have different lifecycles):
+- **`authentik-secret-key`** — rotating it makes existing encrypted fields and MFA enrolments
+  **unreadable**; rotate only as part of a restore from the backup pair (§10), never in place
+  on a live stack.
+- **`authentik-postgres-password`** — editing the env file does **not** change an
+  already-initialized PostgreSQL role: rotation requires `ALTER ROLE authentik WITH PASSWORD ...`
+  inside the database **and** the Key Vault + env update, then re-run §5.
+- **`authentik-bootstrap-token`** — first-startup-only by design; after initialization it is
+  not a rotation path. Break-glass access is the `akadmin` credential (§7); recovery is the
+  backup pair (§10).
 
 ## 5. Deploy the stack
 
@@ -242,8 +259,13 @@ outpost's HTTPS listener proves unusable, the fallback is an external proxy outp
 ## 7. Local identity + MFA  ⏸ needs confirmation
 
 Authentik-local users are the only source (ADR 44 amendment 2026-12-19) — no LDAPS bind,
-no directory sync. In the Authentik UI at `https://auth.internal` (log in as `akadmin`
-first — its credential is break-glass in Key Vault):
+no directory sync. **First login:** on first start Authentik prints a one-time initial `akadmin`
+password in the server container logs (`ssh fleetadm@192.168.2.250 'sudo docker compose -f
+/opt/authentik/docker-compose.yml logs server'` — ⚠ verify the exact log line against the
+pinned release) — use it to log in at `https://auth.internal`, then **store the break-glass
+password in Key Vault as `authentik-akadmin-password`**. (The §4 bootstrap token is an API
+token, not a UI password; it can alternatively create the admin via the API — verify that flow
+against the pinned release.) Then:
 
 1. Apply the groups blueprint (`ansible/workloads/authentik/blueprints/00-groups.yml`)
    via the Authentik API/CLI against the pinned release — **validate the blueprint
@@ -253,8 +275,8 @@ first — its credential is break-glass in Key Vault):
 3. **Enrol MFA on the uTrust FIDO2 NFC+ token with a FRESH seed** — the previous OTP hex
    is compromised in git history (runbook 51/52) and must never be reused. Store no seed
    anywhere; the token holds it.
-4. Keep **`akadmin` as break-glass** — credential in Key Vault, documented before any
-   service is gated (ADR 44 item 6).
+4. Keep **`akadmin` as break-glass** — credential in Key Vault (`authentik-akadmin-password`,
+   stored above), documented and tested before any service is gated (ADR 44 item 6).
 5. Declare further providers/flows/apps as **blueprints in Git**
    (`ansible/workloads/authentik/blueprints/`) — the UI is for exploring, the repository
    is the source (ADR 44 item 11).
@@ -303,22 +325,53 @@ Authentik stopped.
 
 ## 10. Backup pair, restore rehearsal, rebuild gate  ⏸ needs confirmation
 
-The pair is **PostgreSQL dump + `AUTHENTIK_SECRET_KEY`** — MFA secrets and encrypted
-fields are unreadable without the key (ADR 44 item 7). Interim target: **restic →
-Backblaze B2** (ADR 49/50) until the TrueNAS target exists (ADR 44 amendment
-2026-12-20); re-point when it does.
+The pair is **PostgreSQL dump + `AUTHENTIK_SECRET_KEY`** — MFA secrets and encrypted fields
+are unreadable without the key (ADR 44 item 7). Interim target: **restic → Backblaze B2**
+(ADR 49/50) until the TrueNAS target exists (ADR 44 amendment 2026-12-20); re-point when it
+does. The repository follows ADR 50's shape — `s3:s3.eu-central-003.backblazeb2.com/homelab-restic`
+over B2's S3-compatible endpoint (⚠ confirm the exact bucket, region and the Key Vault names of
+the S3 credentials and the restic repo key at execution; runbook 07's Azure Blob path is
+superseded by ADR 50).
+
+**Backup — from a LAN workstation with restic installed and the B2 S3 credentials in the
+environment (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` from Key Vault, never printed):**
 
 ```sh
-# on the auth guest — dump + key material, then restic to the B2 repo (path per runbook 07)
+export RESTIC_REPOSITORY="s3:s3.eu-central-003.backblazeb2.com/homelab-restic/authentik"
+export RESTIC_PASSWORD=<restic repo key from Key Vault>   # ADR 50
+restic init                                                # first use only
+
+# 1. dump on the guest, streamed to the controller (no intermediate on the guest)
 ssh fleetadm@192.168.2.250 'sudo docker compose -f /opt/authentik/docker-compose.yml exec -T postgresql \
   pg_dump -U authentik authentik' > /secure/tmp/authentik-pg.sql
-# AUTHENTIK_SECRET_KEY is fetched from Key Vault on the controller (never printed) and
-# stored beside the dump in the restic repo; restic repo/password per runbook 07 / ADR 50.
+
+# 2. place the secret key beside the dump in a root-only temp file (never printed)
+umask 077
+az keyvault secret show --vault-name homelab-bysxdb-kv --name authentik-secret-key \
+  --query value -o tsv > /secure/tmp/authentik-secret-key.txt
+
+# 3. back up the pair, apply retention, then shred the local copies
+restic backup /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt \
+  --tag authentik --tag identity-pair
+restic forget --tag authentik --keep-daily 7 --keep-weekly 4 --prune
+shred -u /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt
+restic snapshots --tag authentik
 ```
 
-**Restore rehearsal:** restore the pair to a throwaway location, rebuild the stack from
-repo + pair in a throwaway container, and prove a login works — **the rebuild gate**
-(ADR 44 item 11 exists for this test). Record the RTO.
+**Restore rehearsal — the gate:**
+
+```sh
+restic restore latest --tag authentik --target /secure/tmp/authentik-restore
+ls -l /secure/tmp/authentik-restore          # → authentik-pg.sql + authentik-secret-key.txt
+
+# rebuild gate: stand a throwaway stack from the repo + the restored pair
+# (fresh guest or container, /opt/authentik from git, env from the restored secret,
+#  postgres seeded with the restored dump), then prove a login works — ADR 44 item 11.
+# Record the RTO, then shred the restored secrets:
+shred -u /secure/tmp/authentik-restore/authentik-secret-key.txt /secure/tmp/authentik-restore/authentik-pg.sql
+```
+
+Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2026-12-20).
 
 ## Verification Checklist
 

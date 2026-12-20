@@ -4,7 +4,7 @@ version: 1
 metadata:
   name: homelab-groups
   labels:
-    - homelab
+    homelab: "true"
 entries:
   # Membership of this group gates the step-ca OIDC application (M4) — the gate lives
   # in Authentik because step-ca has no per-provisioner policy (plan 01 stage 3 gate:
