@@ -11,3 +11,7 @@
     state: restarted
     enabled: true
     daemon_reload: true
+
+- name: Reload systemd after posture removal
+  ansible.builtin.systemd_service:
+    daemon_reload: true

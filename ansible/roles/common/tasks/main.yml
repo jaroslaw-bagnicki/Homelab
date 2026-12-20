@@ -88,6 +88,14 @@
 # periodic apt config (replaces the zero-byte 20auto-upgrades), the role-owned policy file
 # and the timer. Retires lab's hand-built config (runbook 01 §6.3) and the edge_host UU
 # tasks, so a rebuilt host converges with no manual patching step.
+- name: Remove the patching-disabled override drop-in
+  ansible.builtin.file:
+    path: /etc/apt/apt.conf.d/99homelab-patch-disabled
+    state: absent
+  when:
+    - common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
 - name: Install unattended-upgrades
   ansible.builtin.apt:
     name: unattended-upgrades
@@ -172,3 +180,51 @@
   when:
     - common_patch_enabled | bool
     - ansible_facts['os_family'] == 'Debian'
+
+# Disabled path (ADR 57, amended 2026-12-20): common_patch_enabled: false is an active
+# off-switch, not a skip — a host that previously converged with patching on must not keep
+# unattended upgrades and automatic reboots running. The override drop-in is lexically last
+# in apt.conf.d, so it gates off the unattended run without modifying or deleting files the
+# role does not own, and apt-daily index maintenance keeps working for other services.
+- name: Gate off the unattended run via an override drop-in
+  ansible.builtin.copy:
+    content: |
+      // Managed by Ansible — common role (ADR 57). Lexically last in apt.conf.d: overrides
+      // any 20auto-upgrades / 50unattended-upgrades setting without modifying them.
+      // Removed again when common_patch_enabled returns to true.
+      APT::Periodic::Unattended-Upgrade "0";
+    dest: /etc/apt/apt.conf.d/99homelab-patch-disabled
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - not common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Check for the role-owned posture timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/patch-posture.timer
+  register: common_patch_posture_timer
+
+- name: Disable the patch posture timer
+  ansible.builtin.systemd_service:
+    name: patch-posture.timer
+    enabled: false
+    state: stopped
+  when:
+    - not common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+    - common_patch_posture_timer.stat.exists
+
+- name: Remove the role-owned posture artifacts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/patch-posture.service
+    - /etc/systemd/system/patch-posture.timer
+    - /usr/local/bin/patch-posture
+  when:
+    - not common_patch_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  notify: Reload systemd after posture removal

@@ -19,8 +19,10 @@ common_ssh_fleet_key_options: "no-port-forwarding,no-agent-forwarding,no-X11-for
 
 # OS patching (ADR 57) — this role is the single owner of unattended-upgrades on every
 # Debian/Ubuntu host. host_vars pick the class (`common_patch_class`) and may override any
-# effective var; `common_patch_enabled: false` opts a host out entirely (nas until the
-# OMV → TrueNAS move #187, cloudlab while decommissioning #65). ${distro_id}/${distro_codename}
+# effective var; `common_patch_enabled: false` is an active off-switch (nas until the
+# OMV → TrueNAS move #187, cloudlab while decommissioning #65): a lexically-last override
+# drop-in gates off the unattended run and the posture reporter is removed, without
+# touching files the role does not own. ${distro_id}/${distro_codename}
 # in the origins are expanded by apt itself, not by Ansible.
 common_patch_enabled: true
 common_patch_class: standard
