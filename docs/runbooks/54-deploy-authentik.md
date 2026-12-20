@@ -13,7 +13,8 @@
 > the OIDC application this runbook delivers (§8). The MIT KDC is stage 6 (ADR 56) — out
 > of scope here.
 >
-> ⚠ **Status: executing — §1–§7 done (2026-12-20), §8–§10 pending.** Each executed § carries an
+> ⚠ **Status: executing — §1–§7 done (2026-12-20), §8 in progress (refusal gate proven;
+> member test pending), §9–§10 pending.** Each executed § carries an
 > **Execution record** blockquote; the rest remain procedures to run. **Live execution runs
 > step-by-step with operator confirmation** (the runbook 52 pattern): §1–§2 are manual
 > on the `pve2` host (`ssh fleetadm@192.168.2.202`); §3–§5, §10 are Ansible from a LAN
@@ -467,7 +468,7 @@ against the pinned release.) Then:
 **Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
 MFA is refused; `akadmin` break-glass login documented and tested.
 
-## 8. OIDC application for `step-ca`  ⏸ needs confirmation — stage 3 exit gate
+## 8. OIDC application for `step-ca` — in progress (refusal gate proven 2026-12-20; member test with operator)
 
 1. Create an **OAuth2/OIDC provider + application** in Authentik, bound to the
    **`homelab-ssh` group** — non-members cannot complete the flow. The gate lives here
@@ -496,6 +497,39 @@ MFA is refused; `akadmin` break-glass login documented and tested.
 
 **Verify — the stage 3 exit gate (plan 01):** a user **outside** `homelab-ssh` is
 **refused** the OIDC flow (no token `step-ca` will accept); a member completes it.
+
+> **Execution record — 2026-12-20 (§8 applied; refusal gate proven, member test pending)** ·
+> operator-confirmed ("go with step 8"), API-driven with the §4 bootstrap token (values
+> never printed):
+>
+> - **Blueprint `01-stepca-oidc.yml` authored with the importer's canonical tags** —
+>   `!Find [model, [field, value]]` for managed defaults and `!KeyOf <entry id>` for
+>   cross-entry references, verified against the image's own
+>   `/blueprints/testing/oidc-conformance.yaml`. Raw UUID/name string references are
+>   rejected ("Expected pk value, received str") — the first draft's pinned-pk approach
+>   failed validate/import on exactly that. Validated via
+>   `POST /api/v3/managed/blueprints/validate/` (all 4 entries, no drift), then imported
+>   via `/import/`.
+> - **Objects created:** expression policy `stepca-homelab-ssh-members`
+>   (`return request.user.groups.filter(name="homelab-ssh").exists()` — the 2026.11
+>   relation, per the image's default profile scope mapping; no group-policy model exists
+>   after the RBAC rewrite), OAuth2 provider `step-ca` (confidential, `authorization_code`
+>   only, **strict redirect `http://127.0.0.1:10000`** — fixed loopback URI because the
+>   step CLI binds a random port by default; stage 4 sets the provisioner
+>   `listenAddress` to match, openid/profile/email scope mappings, claims in id_token),
+>   application `step-ca` (slug `step-ca`), policy binding order 0 `failure_result: false`.
+> - **Client secret auto-generated at import** (128 chars), read once via the API and
+>   stored in Key Vault — `authentik-stepca-client-secret`, `authentik-stepca-client-id`
+>   (`step-ca`), `authentik-stepca-discovery-url` — all `Enabled`, values never printed.
+>   Discovery endpoint answers 200 (issuer `https://auth.internal/application/o/step-ca/`).
+> - **Refusal gate PROVEN:** drove the flow end-to-end via curl as `akadmin` (non-member,
+>   password-only — MFA stage skipped, no device) → the authorize endpoint returned
+>   **"Permission denied … Policy binding 'Binding from step-ca SSH certificates #0 to
+>   Policy stepca-homelab-ssh-members' returned result 'False'"**; no code issued.
+> - **Member gate PENDING:** operator browser test as `jarek` (WebAuthn not drivable via
+>   curl; the temporary-test-user option was declined). Success = browser lands on
+>   `http://127.0.0.1:10000/?code=…` (connection refused is expected — nothing listens
+>   yet); "Permission denied" would mean the gate wrongly blocks members.
 
 ## 9. First protected services  ⏸ needs confirmation per service
 
@@ -567,7 +601,8 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-Executed on: **2026-12-20** (§1–§7 done; §8–§10 pending — run step-by-step
+Executed on: **2026-12-20** (§1–§7 done; §8 in progress — refusal proven, member test
+pending; §9–§10 pending — run step-by-step
 with operator confirmation). Record each `ansible-playbook --diff` summary and result as you go.
 
 - [x] §1 LXC 250 created — unprivileged, `auth`, `192.168.2.250`, `nesting=1,keyctl=1,fuse=1`, `onboot 1` (2026-12-20)
@@ -584,7 +619,8 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [ ] §7 **MFA enforced** — deferred by operator decision (2026-12-20): enforcing MFA must
       never block `akadmin` (owns no device); `not_configured_action` stays `skip` until a
       scoped policy can exempt the break-glass account (§7 gap)
-- [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
+- [ ] §8 exit gate — **refusal proven** 2026-12-20 (akadmin denied by the homelab-ssh
+      policy binding, no code issued); member completion pending operator browser test
 - [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
 - [ ] §10 backup pair restored in a rehearsal; rebuild gate proven; RTO recorded
 
