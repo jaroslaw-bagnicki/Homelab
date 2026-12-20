@@ -404,23 +404,46 @@ against the pinned release.) Then:
 > - WebAuthn stage `default-authenticator-webauthn-setup` defaults confirmed on 2026.11.1:
 >   `user_verification: preferred`, `resident_key_requirement: preferred`.
 > - Token's FIDO2 PIN is set (from the earlier diagnostic); enrolment needs touch, not PIN.
+> - **The token was exercised on the very next login** — device `last_used`
+>   `2026-12-20T16:11:00Z`, matching jarek's `last_login` `16:11:00.617Z` — so the MFA stage
+>   did prompt and the credential works end-to-end, not just at enrolment.
+> - Device ownership verified: the WebAuthn device belongs to user **pk 5 (`jarek`)**;
+>   **`akadmin` (pk 4) has no device** — relevant to the break-glass constraint below.
 >
-> **Remaining (operator-hands-on):** login verification (jarek + MFA end-to-end, incognito
-> refusal, `akadmin` break-glass) and rotating jarek's initial password.
+> **Remaining (operator-hands-on):** confirm the `akadmin` break-glass login in a clean
+> browser and rotate jarek's initial password.
 >
-> ⚠ **Gap found — MFA is not mandatory for group members.** The
-> `default-authentication-mfa-validation` stage (`20460f26…`) is bound at order 30 in
-> `default-authentication-flow` with **no policy bindings** and
-> **`not_configured_action: skip`** — a user who has enrolled no device passes the stage
-> unauthenticated by a second factor. Two consequences:
-> - The §8 exit gate (group-gated OIDC for `step-ca`) still holds — a non-member is refused
->   the flow regardless of MFA — but **MFA itself is opt-in**. A `homelab-ssh` member who
->   never enrols gets an SSH certificate with password-only login.
-> - Enforcing it needs a stage-policy binding (`not_configured_action: deny` bound to a
->   group/expression, or an enrolment enforcer flow). Recommended shape: set the stage to
->   `deny` and bind it to `homelab-ssh`, so group membership implies MFA. Tracked as a
->   follow-up below — **not** applied here, since it changes the login flow for every user
->   and must be a confirmed, separate change.
+> ⚠ **Gap found — MFA is not mandatory for group members.** Verified on the live instance
+> (2026-12-20) with the API — note the correction to the first reading of this stage:
+>
+> - The MFA stage (`20460f26…`) at order 30 of `default-authentication-flow` carries
+>   **one** policy binding, `default-authentication-flow-authenticator-validate-stage`
+>   (`e221cf2a…`, order 10, `negate: false`). Its expression **evaluates to `true`** for
+>   every normal password login, so the stage always runs — it exists only to *skip* MFA
+>   for passwordless WebAuthn (`auth_webauthn_pwl`) logins. There is **no** group scoping
+>   on it. (My earlier note said "no policy bindings" — that was a query error, not a fact.)
+> - The real gap is `not_configured_action: skip`: the stage runs, finds no device, and
+>   **waved the user through anyway**. A `homelab-ssh` member who never enrols gets an
+>   SSH certificate on password alone.
+>
+> **What the settings mean** (`not_configured_action` on the Authenticator Validation Stage):
+> - `skip` (current) — no device enrolled → log in with password only.
+> - `configure` — no device enrolled → force an enrolment flow, then log in.
+> - `deny` — no device enrolled → **refuse login outright**.
+>
+> **Break-glass impact — the decisive constraint.** `akadmin` (pk 4) has **no MFA device**
+> (only jarek owns the token; the device's `user` is pk 5). So a global `deny` would lock
+> `akadmin` out — exactly the account that must survive when everything else breaks. It is
+> pinned at **user-level permission** — `is_superuser: true` and membership in
+> `authentik Admins` — with no passwordless path, so that is a real lockout.
+>
+> **Recommended shape (deferred to §8, not applied):** prefer per-stage scoping over a
+> custom flow. Add a second policy binding to that stage, a group policy on `homelab-ssh`
+> with **`negate: true`** and `failure_result: false` at order 20 — bindings are ANDed with
+> the built-in expression, so for `jarek` (member) the negative test fails and the stage is
+> skipped, leaving today's working login untouched; non-members keep MFA when they have a
+> device. Enforce strictly only once `akadmin` has a token or a tested break-glass route
+> exists — and only after §8 makes the certificate gate real.
 
 **Verify:** login as `jarek` with MFA works end-to-end; a fresh incognito session without
 MFA is refused; `akadmin` break-glass login documented and tested.
@@ -528,17 +551,20 @@ with operator confirmation). Record each `ansible-playbook --diff` summary and r
 - [x] §6 `https://auth.internal` serves a fleet-CA leaf (2026-12-20); WebAuthn trust on workstation + phone still operator-side (runbook 39)
 - [x] §7 WebAuthn MFA enrolled on the uTrust FIDO2 token (AAGUID verified, no seed created) (2026-12-20)
 - [ ] §7 operator login with MFA works end-to-end; `akadmin` break-glass tested; jarek's initial password rotated
-- [ ] §7 **MFA enforced** — stage `not_configured_action` is `skip`, so enrolment is opt-in (§7 gap)
+- [ ] §7 **MFA enforced** — `not_configured_action` is `skip`, so enrolment is opt-in;
+      `akadmin` owns no device, so a global `deny` would lock the break-glass account out (§7 gap)
 - [ ] §8 **group-less user refused** the step-ca OIDC flow (stage 3 exit gate)
 - [ ] §9 Netdata behind forward auth; break-glass path tested with Authentik stopped
 - [ ] §10 backup pair restored in a rehearsal; rebuild gate proven; RTO recorded
 
 ## Follow-ups
 
-- **Make MFA mandatory** — bind `default-authentication-mfa-validation` with
-  `not_configured_action: deny` to `homelab-ssh` (or add an enrolment enforcer flow), so
-  group membership implies a second factor. Without it §7 enrolment stays opt-in and a
-  member who never enrols gets a password-only SSH certificate (§7 gap, 2026-12-20).
+- **Make MFA mandatory** — not a global `deny`: `akadmin` owns no MFA device, so a global
+  deny locks out break-glass. Use a per-stage binding (group policy on `homelab-ssh`,
+  `negate: true`, order 20, `not_configured_action: deny`) so the stage is skipped for
+  members and enforced for everyone else, once `akadmin` has a token or a tested
+  break-glass route (§7 gap, 2026-12-20). Deliberately deferred until §8 makes the
+  certificate gate real.
 - **Stage 4 (#166)** — human SSH certificates consume the §8 OIDC application.
 - **Backup re-point** — move the pair from interim B2 to the TrueNAS target when the
   cutover (idea 17 → superseding ADR 29) lands (ADR 44 amendment 2026-12-20).
