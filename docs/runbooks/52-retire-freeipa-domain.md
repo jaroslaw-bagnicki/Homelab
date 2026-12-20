@@ -221,6 +221,14 @@ disclosed value must **never be reused**: any future TOTP enrolment generates a 
 > recorded the seed hex for reprogramming; that line is redacted there. The credential itself dies in
 > this run — the LDAP copy with VM 250 (§6), the token slot below.
 
+> **Execution record — 2026-12-20** · manual step, performed by the operator in the uTrust Key
+> Manager (Applications → OTP → OATH slot deleted) and confirmed to the agent. The seed's three
+> copies now stand at: LDAP — destroyed with VM 250 (§6); token slot — **cleared here**; public git
+> history — permanently compromised, never to be reused (any future TOTP enrolment generates a
+> fresh seed).
+>
+> **Next:** §8 (purge the Key Vault secrets) awaits operator confirmation.
+
 ## 8. Purge the Key Vault secrets
 
 ```powershell
@@ -287,7 +295,7 @@ Per the state-docs rule, the map changes in the same change as the teardown:
 - [x] `dig`: no record points at `.250`/`.217`; all seven SRV records gone; `lab.internal` A (`.200`) intact
 - [x] `pct list` on `pve1`: no 217 · `qm list` on `pve2`: no 250 · both IPs answer nothing
 - [x] No IPA port rules on the `pve2` host firewall or OPNsense
-- [ ] uTrust OTP slot cleared
+- [x] uTrust OTP slot cleared
 - [ ] `Get-AzKeyVaultSecret` (active **and** `-InRemovedState`): no `freeipa*` secrets remain in either list
 - [ ] Dogtag CA serial recorded in the #164 comment; no client trust store carries `ipa-ca.crt`
 - [ ] `docs/overview.md` / `docs/hardware.md` / `docs/workloads.md` tombstones in the same PR
