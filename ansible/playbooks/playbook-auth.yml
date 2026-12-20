@@ -1,0 +1,10 @@
+---
+- name: Configure auth (Authentik IdP guest on pve2) base
+  hosts: auth
+  become: true
+  roles:
+    - common
+    - ca_trust
+    - security
+    - docker_host
+    - fluentbit

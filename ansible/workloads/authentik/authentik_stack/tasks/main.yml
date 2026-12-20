@@ -1,0 +1,90 @@
+---
+# Authentik stack deploy — mirrors the victorialogs_store recipe (runbook 33):
+# Key Vault lookup on the controller, root-only env file, Compose via the Docker CLI
+# path (community.docker.docker_compose_v2 — no Python SDK needed on the guest).
+
+- name: Assert Azure controller credentials are set
+  when: authentik_secret_key | length == 0 or authentik_postgres_password | length == 0 or authentik_bootstrap_token | length == 0
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.env', 'AZURE_CLIENT_ID', default='') | length > 0
+      - lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET', default='') | length > 0
+      - lookup('ansible.builtin.env', 'AZURE_TENANT_ID', default='') | length > 0
+    fail_msg: "AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TENANT_ID must be set on the Ansible controller for the Key Vault lookup."
+  delegate_to: localhost
+
+- name: Fetch the Authentik secrets from Key Vault
+  when: authentik_secret_key | length == 0 or authentik_postgres_password | length == 0 or authentik_bootstrap_token | length == 0
+  vars:
+    authentik_vault_url: "https://{{ authentik_keyvault_name }}.vault.azure.net"
+    authentik_azure_client_id: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_ID') }}"
+    authentik_azure_secret: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET') }}"
+    authentik_azure_tenant_id: "{{ lookup('ansible.builtin.env', 'AZURE_TENANT_ID') }}"
+  ansible.builtin.set_fact:
+    authentik_secret_key: >-
+      {{ lookup('azure.azcollection.azure_keyvault_secret',
+      authentik_secret_key_name, vault_url=authentik_vault_url,
+      client_id=authentik_azure_client_id, secret=authentik_azure_secret,
+      tenant=authentik_azure_tenant_id) }}
+    authentik_postgres_password: >-
+      {{ lookup('azure.azcollection.azure_keyvault_secret',
+      authentik_postgres_password_name, vault_url=authentik_vault_url,
+      client_id=authentik_azure_client_id, secret=authentik_azure_secret,
+      tenant=authentik_azure_tenant_id) }}
+    authentik_bootstrap_token: >-
+      {{ lookup('azure.azcollection.azure_keyvault_secret',
+      authentik_bootstrap_token_name, vault_url=authentik_vault_url,
+      client_id=authentik_azure_client_id, secret=authentik_azure_secret,
+      tenant=authentik_azure_tenant_id) }}
+  delegate_to: localhost
+  no_log: true
+
+- name: Ensure the Authentik directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ authentik_dir }}"
+    - "{{ authentik_media_dir }}"
+    - "{{ authentik_templates_dir }}"
+    - "{{ authentik_certs_dir }}"
+    - "{{ authentik_geoip_dir }}"
+    - "{{ authentik_postgres_dir }}"
+    - "{{ authentik_blueprints_dir }}"
+
+- name: Template the Authentik env file (secrets — root-only)
+  ansible.builtin.template:
+    src: authentik.env.j2
+    dest: "{{ authentik_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart Authentik
+
+- name: Template the Authentik Compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ authentik_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Authentik
+
+- name: Copy the blueprints into the guest
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/blueprints/"
+    dest: "{{ authentik_blueprints_dir }}/"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Authentik
+
+- name: Deploy the Authentik stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ authentik_dir }}"
+    state: present
+    pull: always

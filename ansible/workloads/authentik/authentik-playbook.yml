@@ -1,0 +1,23 @@
+---
+# Authentik IdP workload — self-contained recipe.
+#
+# Deploys the fleet identity provider (Authentik) on the `auth` guest (LXC 250 on the
+# `pve2` node) per issue #226 / ADR 44 (amended 2026-12-19: Authentik-local users).
+# One role recipe co-located under ansible/workloads/authentik/:
+#   - role: authentik_stack   (Key Vault secrets + env file + Compose deploy)
+#
+# The base guest (common/ca_trust/security/docker_host/fluentbit) is applied by
+# playbook-auth.yml — this workload assumes a Docker-capable Debian host.
+#
+# Run standalone (from a LAN workstation, after CR):
+#   ansible-playbook ansible/workloads/authentik/authentik-playbook.yml
+#
+# See:
+#   ansible/workloads/authentik/README.md        ansible-side facts
+#   docs/workloads.md                            general rules + index
+#   docs/runbooks/54-deploy-authentik.md         operational steps
+- name: Deploy the Authentik identity provider on the auth guest
+  hosts: auth
+  become: true
+  roles:
+    - role: authentik_stack

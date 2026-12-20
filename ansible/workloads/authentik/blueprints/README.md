@@ -1,0 +1,16 @@
+# Blueprints — Authentik configuration as code (ADR 44 item 11)
+
+Providers, applications, flows and groups are declared here, in Git — the UI is for
+exploring, the repository is the source. The role copies this directory to
+`/opt/authentik/blueprints/` on the guest (mounted into the server container at
+`/blueprints:ro`).
+
+**Applying** happens at execution time (runbook 54 §7–§8), against the pinned release —
+validate every file then; blueprint schema drifts between releases. Initial content:
+
+- `00-groups.yml` — the authorization groups. `homelab-ssh` membership gates the
+  step-ca OIDC application (M4): the gate lives in Authentik because step-ca has no
+  per-provisioner policy. More groups join as services are gated (M5).
+
+Authored 2026-12-20 with the stage-3 artifacts (#226); user/provider/application
+blueprints are authored at M3–M4 execution and validated there.

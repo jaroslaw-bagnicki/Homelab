@@ -1,0 +1,18 @@
+---
+common_enable_avahi: true
+
+# OS patching class (ADR 57) — standard origins, automatic reboot at 04:00.
+common_patch_class: standard
+
+# Authentik IdP guest (ADR 44, stage 3 / #226) — LXC 250 `auth` on pve2.
+# UFW inside the LXC guards SSH and everything Docker does not publish.
+# NOTE: the Compose file publishes 9443 (HTTPS) through Docker's DNAT path, which
+# bypasses in-LXC UFW (runbook 33 §5 finding) — acceptable because the listener is
+# TLS (ADR 34); 9000 (plaintext HTTP) is published on 127.0.0.1 only. If 9443 ever
+# needs edge-only restriction, move the stack to host networking and allow 9443
+# here from 192.168.2.240 only.
+security_ufw_deny_inbound_tcp_80: true
+security_ufw_allow_ssh_from: "192.168.2.0/24"
+
+# Fluent Bit collector (ADR 36) — journald plus the Authentik containers' JSON stdout.
+fluentbit_collect_docker: true

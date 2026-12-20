@@ -8,6 +8,10 @@ exemption is replaced by a break-glass condition. No separate ADR: the decision 
 this, so the log corrects it rather than layering a successor over a false original.
 **Amended:** 2026-12-19 — the user source becomes **Authentik-local users**: FreeIPA is withdrawn as the
 lab's domain ([ADR 55](55-withdraw-freeipa-domain.md)). See the amendment note below.
+**Amended:** 2026-12-20 — stage 3 implementation artifacts authored ([runbook 54](../runbooks/54-deploy-authentik.md),
+[#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)): the guest takes the freed LXC 250 / `.250`
+slot on `pve2`, and the backup pair's target is **interim restic → Backblaze B2** (ADR 49/50) until the
+TrueNAS target exists. See the amendment note below.
 
 > ⚠ **Read the amendment first.** The user source is **Authentik-local users** — decisions #4 and #11
 > below still describe the withdrawn FreeIPA-source design and are **historical**. The amendment note at
@@ -172,6 +176,25 @@ only user source. What changes:
 
 What does not change: `auth.internal` over a `step-ca` leaf, the two integration patterns, management
 planes behind a rehearsed break-glass path, the backup pair, LAN-only scope.
+
+### Amendment — 2026-12-20 — stage 3 implementation shape
+
+[Runbook 54](../runbooks/54-deploy-authentik.md) and [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)
+implement stage 3 with this ADR's decisions unchanged (LXC on `pve2`, `auth.internal`, embedded outpost,
+local users per the 2026-12-19 amendment, management planes behind a rehearsed break-glass path). Two
+parameters are pinned now:
+
+- **Guest slot** — LXC 250 `auth`, `192.168.2.250`: the slot freed by
+  [runbook 52](../runbooks/52-retire-freeipa-domain.md) (VM 250 destroyed), inside the `25x` block
+  ([ADR 31](31-static-address-scheme.md)).
+- **Backup target (item 7)** — interim **restic → Backblaze B2** ([ADR 49](49-backup-3-2-1-strategy.md) /
+  [ADR 50](50-backblaze-b2-offsite-backup.md)) because the NAS target is in flux (OMV retired; the
+  TrueNAS cutover is undecided — [idea 17](../ideas/17-truenas-vs-omv-nas-os.md)). The pair
+  (PostgreSQL dump + `AUTHENTIK_SECRET_KEY`) is re-pointed to the TrueNAS target when it exists; the
+  restore rehearsal and rebuild gate are unchanged.
+
+What does not change: host `pve2`, `auth.internal` over a `step-ca` leaf, local users as the only
+source, the two integration patterns, LAN-only scope, the backup pair restored together.
 
 ## References
 
