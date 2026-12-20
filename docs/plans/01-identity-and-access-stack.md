@@ -40,7 +40,7 @@ disagree, the ADR wins and this document is corrected.
 | **2** | ~~**FreeIPA domain**~~ — **withdrawn 2026-12-19** ([ADR 55](../decisions/55-withdraw-freeipa-domain.md)): M1+M2 delivered, M3 built but never passed its gate; rollback in [runbook 52](../runbooks/52-retire-freeipa-domain.md). Section kept as history below | [#164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) | — | — |
 | **3** | **Authentik IdP** — LXC on `pve2`, `auth.internal`, **Authentik-local users** (ADR 44 amendment 2026-12-19 — no LDAPS source, no directory sync), group-gated OIDC, first protected services, backup pair (now carrying people + MFA enrolment) | [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) | stage 1 only — no dependency on the withdrawn stage 2 | A group-less user is refused by the OIDC application; PostgreSQL dump + `AUTHENTIK_SECRET_KEY` restored together |
 | **4** | **Human certificates** — OIDC provisioner, `admin@internal` `enableSSHCA: false`, principals on final names, runbook, close-out (split out of #161) | [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) | stage 3 | A non-member **cannot** obtain a certificate; no human-held JWK path can mint an SSH certificate |
-| **5** | **Workload identity** — dev container and agent workloads: **Authentik-local `svc-` service accounts** (ADR 45 amendment 2026-12-19), Authentik client credentials, shared `agent-ai` certificates with per-agent key IDs; **keytab withdrawn** — no Kerberos consumer | [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) | stages 1, 3, 4 — one slice attaches to each | A workload obtains a token with no credential in git, the image or a persistent volume; a deactivated identity stops issuing immediately; the shared `agent-ai` principal carries a per-agent key ID |
+| **5** | **Workload identity** — dev container and agent workloads: **Authentik-local `svc-` service accounts** (ADR 45 amendment 2026-12-19), Authentik client credentials, shared `agent-ai` certificates with per-agent key IDs; **keytab question deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) | [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) | stages 1, 3, 4 — one slice attaches to each | A workload obtains a token with no credential in git, the image or a persistent volume; a deactivated identity stops issuing immediately; the shared `agent-ai` principal carries a per-agent key ID |
 
 ## Stage 0 — Decisions
 
@@ -182,17 +182,18 @@ where they are proven together.
 | Authentik client-credentials provider | stage 3 (#165) | the HTTP identity, secret in Key Vault |
 | `agent-ai` certificate (opencode, Copilot, Hermes) | stage 1 (#161 M5) | the shared SSH identity; per-agent key ID for audit |
 | Dev-container credential flow | stages 1, 3, 4 | fleet root trusted in-container, device flow for the operator, `client_credentials` when unattended |
-| ~~Keytab~~ — **withdrawn** (ADR 45 amendment) | — | no Kerberos consumer exists or is planned |
+| Keytab — **deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) | — | passwordless SMB requirement; MIT KDC + LLDAP vs Samba AD DC vs narrowed FreeIPA under evaluation |
 
 The boundaries the stage exists to hold ([ADR 45](../decisions/45-workload-identity.md)):
 
 - **Mechanism per protocol, one per service** — HTTP → Authentik; SSH → `step-ca`; Azure → Entra
-  ([ADR 16](../decisions/16-agent-identity-pattern.md)); pod internals → k3s service-account token. No
-  Kerberos mechanism is adopted (ADR 45 amendment, 2026-12-19).
+  ([ADR 16](../decisions/16-agent-identity-pattern.md)); pod internals → k3s service-account token. Kerberos
+  is **deferred** to the Kerberized-SMB follow-up ADR (2026-12-20) — SMB speaks no OIDC.
 - **IdP-local identities** — the identity is created once in Authentik; there is no directory to project
   from and no second authority to reconcile (ADR 44 amendment).
-- **~~A keytab only for a consumer that exists~~ — withdrawn.** No Kerberos consumer exists or is
-  planned; a future SMB/NFS `sec=krb5` need reopens the question as a new ADR (ADR 45 amendment).
+- **A keytab only for a consumer that exists — and one now does.** Passwordless SMB (2026-12-20) is the
+  consumer; the keytab question (machine and workload tickets) is deferred to the Kerberized-SMB
+  follow-up ADR.
 - **A credential never rests** in git, the image, `devcontainer.json` or a persistent volume; it is fetched
   at start from Key Vault, as [ADR 16](../decisions/16-agent-identity-pattern.md) already does.
 
@@ -228,14 +229,13 @@ scope is **conditional**: the keytab half exists only when a non-HTTP consumer d
 
 **Why OIDC and not Kerberos for `step-ca`.** `step-ca` has no Kerberos provisioner and cannot have one:
 it validates a bearer token (OIDC) or a shared secret (JWK), while Kerberos is a KDC ticket exchange with
-no HTTP token to present. Kerberos's home in this stack was OS login via SSSD + HBAC (stage 2) — **historical**: no Kerberos path
-is adopted (ADR 55) — which is a
+no HTTP token to present. Kerberos's home in this stack was OS login via SSSD + HBAC (stage 2) — **deferred**: the Kerberized-SMB follow-up ADR (2026-12-20) evaluates a KDC for passwordless SMB — which is a
 different question from "who may obtain a certificate".
 
 **Why not a standalone MIT KDC.** FreeIPA *is* a MIT KDC, with 389 Directory Server, HBAC, central
 `sudo`, host objects and `certmonger` on top. A bare KDC gives ticket mechanics and nothing else — no
 directory, so no "which user", no "who may log in where", no host registry — and FreeIPA or OpenLDAP
-would still follow. It stays a sandbox exercise, not a stage. *(Moot after ADR 55 — no KDC of any kind is adopted.)*
+would still follow. It stays a sandbox exercise, not a stage. *(Reopened 2026-12-20 — the Kerberized-SMB follow-up ADR evaluates a bare MIT KDC among the options.)*
 
 **Why certificates and HBAC do not conflict.** They compose along the authentication / authorization
 split: the certificate proves *who* (and which principal), `AuthorizedPrincipalsFile` decides *which Unix
@@ -257,7 +257,7 @@ adopted; ADR 55 accepts per-service local login.)*
 | ~~Which hosts enrol as FreeIPA clients~~ **Withdrawn 2026-12-19** — no clients will enrol (ADR 55) | — | — |
 | ~~HBAC + central `sudo` (refusal proven) — deferred beyond stage 3~~ **Not adopted 2026-12-19** — ADR 55 accepts per-service local login; revisit on a second human user | — | — |
 | ~~Authentik LDAP-source scoping~~ **Moot 2026-12-19** — no LDAP source (ADR 44 amendment); service accounts are Authentik-local (ADR 45 amendment) | — | — |
-| ~~When the keytab slice is built~~ **Withdrawn 2026-12-19** — no Kerberos consumer exists or is planned (ADR 45 amendment) | — | — |
+| When the keytab slice is built — **deferred 2026-12-20** to the Kerberized-SMB follow-up ADR (passwordless SMB for machines and workloads) | follow-up ADR | MIT KDC + LLDAP vs Samba AD DC vs narrowed FreeIPA |
 | Whether the fleet key is ever removed from `authorized_keys` | after stage 4 | it stays as break-glass |
 
 ## Documentation rules for every stage

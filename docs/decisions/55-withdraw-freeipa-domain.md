@@ -49,9 +49,12 @@ per-service local.**
    account, and `sudo` stays local. Human SSH uses `step-ca` certificates ([ADR 41](41-ssh-certificates-step-ca.md)),
    unchanged. **HBAC and central `sudo` are not adopted** — the gap ADR 43 opened is accepted as out of
    scope for a one-operator lab. Revisit trigger: a second human user who needs OS login.
-4. **No Kerberos consumers exist, so no keytabs are built** — [ADR 45](45-workload-identity.md) is
-   amended: its keytab row is withdrawn and workload identities become Authentik-local service accounts
-   (OIDC `client_credentials`), the mechanism its own table already preferred for HTTP.
+4. **Kerberos is deferred, not denied** — [ADR 45](45-workload-identity.md) is amended: workload
+   identities become Authentik-local service accounts (OIDC `client_credentials`) for HTTP, and its
+   keytab row is withdrawn *with FreeIPA*. **Follow-up (2026-12-20):** passwordless SMB for machines
+   and workloads is a stated requirement — SMB speaks no OIDC, so Kerberos is its only passwordless
+   mechanism. MIT KDC + LLDAP backend vs Samba AD DC vs narrowed FreeIPA is under evaluation in a
+   follow-up ADR; the keytab question (machine and workload tickets) is deferred to it.
 5. **`step-ca` becomes the only online subordinate CA** under the offline fleet root —
    [ADR 42](42-pki-topology-sibling-cas.md) is amended; the Dogtag CA the root signed is retired with
    the guest, its serial recorded by runbook 52.
@@ -74,13 +77,19 @@ per-service local.**
   §7) clears the slot and destroys the LDAP copy. The hex remains in git history — **permanently
   compromised**: clearing the live copies revokes the credential, but the disclosed value must never be
   reused, so the teardown should not be deferred.
+- **Open follow-up — Kerberized SMB** (raised 2026-12-20): passwordless SMB access for machines and
+  workloads requires Kerberos (SMB has no OIDC). The evaluation — MIT KDC + LLDAP backend vs Samba AD DC
+  vs FreeIPA narrowed to KDC+LDAP — happens in a follow-up ADR. This ADR's withdrawal of FreeIPA stands
+  regardless: any future KDC is built fresh, not revived from VM 250.
 
 ### Alternatives Considered
 
 - **Keep the domain running until Authentik needs it** — rejected: a running directory with an unproven
   login path and no consumers is pure attack surface and backup burden.
 - **Replace FreeIPA with a lighter directory (LLDAP, Authelia)** — rejected: it repeats the overkill
-  pattern; the lab has one operator and no second human asking for OS login.
+  pattern; the lab has one operator and no second human asking for OS login. *(Partially reopened
+  2026-12-20 — LLDAP may return as the KDC **backend** in the Kerberized-SMB evaluation, a different
+  question than replacing the IdP.)*
 - **Amend ADR 43 in place instead of superseding** — rejected: the reversal changes the decision's core
   (adopt → withdraw), not a parameter. The log records reversals as supersession, and ADR 43 stays
   readable as the analysis that was overturned.
