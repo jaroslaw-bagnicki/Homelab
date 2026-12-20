@@ -84,7 +84,7 @@
     key: "{{ lookup('file', role_path ~ '/files/ssh/fleetadm.pub') }}"
     key_options: "{{ common_ssh_fleet_key_options }}"
 
-# OS patching (ADR 55) — one owner for unattended-upgrades fleet-wide: the package, the
+# OS patching (ADR 57) — one owner for unattended-upgrades fleet-wide: the package, the
 # periodic apt config (replaces the zero-byte 20auto-upgrades), the role-owned policy file
 # and the timer. Retires lab's hand-built config (runbook 01 §6.3) and the edge_host UU
 # tasks, so a rebuilt host converges with no manual patching step.
@@ -131,7 +131,7 @@
     - common_patch_enabled | bool
     - ansible_facts['os_family'] == 'Debian'
 
-# Pending-patch posture (ADR 55): a daily one-shot reporting pending/security counts,
+# Pending-patch posture (ADR 57): a daily one-shot reporting pending/security counts,
 # reboot-required, kernel drift and apt index age as one JSON line to journald
 # (SyslogIdentifier=patch-posture), shipped to VictoriaLogs by Fluent Bit (ADR 36).
 - name: Install the patch posture reporter

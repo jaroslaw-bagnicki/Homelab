@@ -1,7 +1,7 @@
 ---
 common_enable_avahi: true
 
-# OS patching class (ADR 55) — proxmox: Debian security/updates only, Proxmox-origin packages
+# OS patching class (ADR 57) — proxmox: Debian security/updates only, Proxmox-origin packages
 # blacklisted. Reboot window staggered against pve2's so the two-node cluster (quorum 2/3 via
 # the edge QDevice, ADR 47) never reboots both nodes at once.
 common_patch_class: proxmox

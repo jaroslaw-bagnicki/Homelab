@@ -13,7 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
-| 55 | 2026-12-13 | [OS Patching Policy — Unattended-Upgrades Fleet-Wide, Reboots Enabled, Posture Visible](55-os-patching-policy.md) | Accepted |
+| 57 | 2026-12-13 | [OS Patching Policy — Unattended-Upgrades Fleet-Wide, Reboots Enabled, Posture Visible](57-os-patching-policy.md) | Accepted |
 | 56 | 2026-12-20 | [Adopt a Bare MIT KDC for Passwordless SMB — Kerberized File Access Without a Domain](56-mit-kdc-kerberized-smb.md) | Proposed |
 | 55 | 2026-12-19 | [Withdraw FreeIPA as the Lab's Domain — Authentik with Local Users as the Identity Tier](55-withdraw-freeipa-domain.md) | Accepted |
 | 54 | 2026-11-08 | [VM Provisioning — Cloud Image + Cloud-Init, Never a Hand-Clicked Installer](54-vm-provisioning-cloud-image.md) | Accepted |

@@ -17,7 +17,7 @@ common_time_sync_enabled: "{{ ansible_virtualization_type | default('none') not 
 # ssh authorized_keys restrictions for the fleet key — automation only needs exec + sftp/scp
 common_ssh_fleet_key_options: "no-port-forwarding,no-agent-forwarding,no-X11-forwarding"
 
-# OS patching (ADR 55) — this role is the single owner of unattended-upgrades on every
+# OS patching (ADR 57) — this role is the single owner of unattended-upgrades on every
 # Debian/Ubuntu host. host_vars pick the class (`common_patch_class`) and may override any
 # effective var; `common_patch_enabled: false` opts a host out entirely (nas until the
 # OMV → TrueNAS move #187, cloudlab while decommissioning #65). ${distro_id}/${distro_codename}

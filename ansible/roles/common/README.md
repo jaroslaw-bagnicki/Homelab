@@ -5,7 +5,7 @@ Base host identity and services applied to every managed host: sets the hostname
 ## Files
 
 - `defaults/main.yml` — role parameters.
-- `tasks/main.yml` — hostname, `/etc/hosts`, host resolver, UTC, NTP, Avahi, fleet key, OS patching (ADR 55).
+- `tasks/main.yml` — hostname, `/etc/hosts`, host resolver, UTC, NTP, Avahi, fleet key, OS patching (ADR 57).
 - `handlers/main.yml` — restart the selected NTP service, restart the patch posture timer.
 - `templates/50unattended-upgrades.j2` — the role-owned UU policy (origins, blacklist, reboot window per class).
 - `templates/patch-posture.{service,timer}.j2` — daily posture report into journald.
@@ -20,13 +20,13 @@ Base host identity and services applied to every managed host: sets the hostname
 | `common_dns_server` | `192.168.2.240` | Fleet resolver — Technitium on `edge` ([ADR 40](../../../docs/decisions/40-internal-dns-proxy-edge.md)). Empty disables the pin: `cloudlab` (no LAN route) and `edge` (it *is* the resolver; the `technitium` role owns its file). Ignored on guests, which inherit the host's file. |
 | `common_dns_search` | `internal` | Search suffix written next to the nameserver. |
 | `common_ssh_fleet_key_options` | `no-port-forwarding,no-agent-forwarding,no-X11-forwarding` | `authorized_keys` restrictions for the fleet key. |
-| `common_patch_enabled` | `true` | Master switch for the patching block (ADR 55). `false` on `nas` (until #187) and `cloudlab` (decommissioning). |
+| `common_patch_enabled` | `true` | Master switch for the patching block (ADR 57). `false` on `nas` (until #187) and `cloudlab` (decommissioning). |
 | `common_patch_class` | `standard` | `standard` · `proxmox` · `edge` — selects the preset in `common_patch_class_presets`; set per host in `host_vars`. |
 | `common_patch_allowed_origins` | preset | Effective UU `Allowed-Origins`; overridable per host. |
 | `common_patch_package_blacklist` | preset | Effective UU `Package-Blacklist` (Proxmox stack on the `proxmox` class). |
 | `common_patch_auto_reboot` | preset `true` | `Unattended-Upgrade::Automatic-Reboot`. |
 | `common_patch_reboot_time` | preset | `Automatic-Reboot-Time` window — staggered on `pve1`/`pve2` so the cluster never reboots together. |
-| `common_patch_reboot_with_users` | `true` | Reboot even with users logged in — the homelab leans in (ADR 55). |
+| `common_patch_reboot_with_users` | `true` | Reboot even with users logged in — the homelab leans in (ADR 57). |
 
 ## Notes
 
@@ -35,7 +35,7 @@ Base host identity and services applied to every managed host: sets the hostname
 - Also writes `127.0.1.1 <hostname>` to `/etc/hosts` (sudo startup speed).
 - **Resolver — hosts only, guests inherit.** The host's `/etc/resolv.conf` is written (replacing a `systemd-resolved` symlink rather than writing through it); containers skip the task, because PVE rewrites their `/etc/resolv.conf` from the host's own file at every start — the same host-vs-guest split as the clock ([#171](https://github.com/jaroslaw-bagnicki/Homelab/issues/171)).
 - **An unreachable fleet resolver fails the run.** The probe (`wait_for` on `:53`, 3 s) stops the host before its file is replaced, so no host is ever pointed at a resolver that is not there. Raise the edge stack first ([runbook 37](../../../docs/runbooks/37-deploy-internal-access-stack.md) §1–§4), or pass `-e common_dns_server=` for a bootstrap before `edge` exists.
-- **OS patching (ADR 55).** This role is the single owner of `unattended-upgrades` fleet-wide: `20auto-upgrades`, the role-owned `50unattended-upgrades` (per-class origins/blacklist/reboot window) and the timer. The daily `patch-posture` timer feeds VictoriaLogs via journald → Fluent Bit (ADR 36).
+- **OS patching (ADR 57).** This role is the single owner of `unattended-upgrades` fleet-wide: `20auto-upgrades`, the role-owned `50unattended-upgrades` (per-class origins/blacklist/reboot window) and the timer. The daily `patch-posture` timer feeds VictoriaLogs via journald → Fluent Bit (ADR 36).
 
 ---
 

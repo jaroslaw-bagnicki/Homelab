@@ -1,5 +1,5 @@
 #!/bin/sh
-# Patch posture reporter (ADR 55) — one JSON line to stdout, captured by journald under
+# Patch posture reporter (ADR 57) — one JSON line to stdout, captured by journald under
 # SyslogIdentifier=patch-posture and shipped to VictoriaLogs by Fluent Bit (ADR 36).
 set -u
 

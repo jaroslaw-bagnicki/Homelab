@@ -3,6 +3,8 @@
 **Date:** 2026-12-13  
 **Status:** Accepted
 
+> Renumbered 55 → 57 on 2026-12-20: `main` took ADR 55 (FreeIPA withdrawal) and ADR 56 (MIT KDC) while this was in review. The decision date is unchanged.
+
 ---
 
 ## Context

@@ -2,7 +2,7 @@
 common_enable_avahi: true
 
 # OS patching stays manual on OMV until the TrueNAS replacement (#187) — the backports kernel
-# trap of runbook 32 applies (ADR 55); the common role's unattended-upgrades block is off.
+# trap of runbook 32 applies (ADR 57); the common role's unattended-upgrades block is off.
 common_patch_enabled: false
 
 security_ufw_deny_inbound_tcp_80: true

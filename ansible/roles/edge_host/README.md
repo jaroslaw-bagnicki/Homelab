@@ -9,7 +9,7 @@ separate roles so they can run on any node.
 - `tasks/main.yml` — `logrotate`, journald `Storage=volatile` (eMMC longevity).
 - `handlers/main.yml` — restart `systemd-journald`.
 
-> **Patching moved to `common` (ADR 55, 2026-12-13).** The `unattended-upgrades` install and
+> **Patching moved to `common` (ADR 57, 2026-12-13).** The `unattended-upgrades` install and
 > `20auto-upgrades` tasks that lived here are retired — the `common` role owns unattended-upgrades
 > on every Debian/Ubuntu host with a per-class policy (`edge` class: automatic reboot at 04:30,
 > because this box's reboot blackholes fleet DNS). A rebuilt edge converges with no manual step.

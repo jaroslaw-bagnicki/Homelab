@@ -1,5 +1,5 @@
 ---
-# Unattended-upgrades moved to the `common` role (ADR 55, 2026-12-13) — one owner fleet-wide;
+# Unattended-upgrades moved to the `common` role (ADR 57, 2026-12-13) — one owner fleet-wide;
 # this role keeps only the write-light housekeeping below.
 - name: Install logrotate
   ansible.builtin.apt:

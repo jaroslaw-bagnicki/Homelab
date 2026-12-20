@@ -1,7 +1,7 @@
 ---
 common_enable_avahi: true
 
-# OS patching class (ADR 55) — automatic reboot in a deep-night window (04:30): the edge is
+# OS patching class (ADR 57) — automatic reboot in a deep-night window (04:30): the edge is
 # the sole fleet resolver and QDevice arbitrator, its ~72 s reboot blackholes DNS for all hosts.
 common_patch_class: edge
 
