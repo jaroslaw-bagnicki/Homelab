@@ -4,6 +4,8 @@
 **Status:** Accepted
 
 > Renumbered 55 → 57 on 2026-12-20: `main` took ADR 55 (FreeIPA withdrawal) and ADR 56 (MIT KDC) while this was in review. The decision date is unchanged.
+>
+> Amended 2026-12-20: the `rhel`/`ipa` alert-only class below is **moot** — FreeIPA was withdrawn before this landed ([ADR 55](55-withdraw-freeipa-domain.md), teardown per [runbook 52](../runbooks/52-retire-freeipa-domain.md)) and no `ipa_host` follow-up will come. The table row and the exceptions list stay as the record of the 2026-12-13 decision; the patched fleet is now the six Debian/Ubuntu hosts plus `nas` (manual, until #187).
 
 ---
 
