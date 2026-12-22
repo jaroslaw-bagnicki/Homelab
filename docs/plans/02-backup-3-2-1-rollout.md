@@ -83,10 +83,12 @@ blocks.
 - Secrets in Azure Key Vault `homelab-bysxdb-kv`: the B2 S3 credentials + the restic repo key —
   looked up at execution, never printed.
 - **Retire the Azure Blob POC restic resources**: container `backups` + the Arc managed-identity
-  RBAC assignment — the operator confirmed 2026-12-22 the restic content is disposable (destructive,
-  confirm at execution). The account `homelabcloud5` also serves the documented `opencode-backups`
-  OpenCode session-data path (runbook 15 / ADR 17) — its disposition is a deferred decision (below);
-  the account itself is retired only after that decision lands.
+  RBAC assignment — the operator confirmed 2026-12-22 the content is disposable (destructive,
+  confirm at execution). The account `homelabcloud5` itself is retired at execution with an explicit
+  operator confirm: the existing snapshots were declared disposable 2026-12-22 (OpenCode
+  re-provisioned as v2), and the backup is manual/on-demand (ADR 17) — if the runbook 15 backup
+  path turns out to still be in use, re-point it to B2 first; otherwise mark runbook 15 / ADR 17
+  retired.
 - Exit gate: `restic init` + a backup + a restore proven from a LAN workstation against the B2
   stream repo runbook 59 uses (`s3:s3.eu-central-003.backblazeb2.com/homelab-restic/authentik`).
 
@@ -187,7 +189,7 @@ Parked 2026-12-22 — the operator takes them when able; each names the mileston
 | step-ca backup shape (TPM-bound intermediate) | M5 | needs an ADR 38/41 amendment or explicit acceptance |
 | PBS vs `vzdump` + restic for Proxmox guests | M5, M7 | research 41 stays as analysis |
 | Two Opencode POC snapshots disposable | M1 | the Blob retirement is destructive; operator confirms at execution |
-| OpenCode session-data backup path (`opencode-backups` container, runbook 15 / ADR 17) — migrate to B2, re-point, or retire with runbook 15/ADR 17 amendments | M1 (account retirement) | the account `homelabcloud5` is retired only after this decision lands |
+| OpenCode session-data backup path (`opencode-backups` container, runbook 15 / ADR 17) | M1 (execution) | snapshots declared disposable 2026-12-22 (OpenCode re-provisioned as v2); account retirement is an execution-time operator confirm — re-point to B2 first if the path is still in use, else mark runbook 15 / ADR 17 retired |
 
 ## Documentation rules for every milestone
 
