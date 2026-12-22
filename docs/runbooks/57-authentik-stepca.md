@@ -476,9 +476,9 @@ Post-merge the repo and the CA agree.
 > while the CA re-persists in its own format. Fixed in the same branch (normalized duration
 > strings + order-insensitive canonical write guard); subsequent runs changed=1 then
 > **changed=0**. Machine path proven: fresh certificate issued through the renamed `agent-ai`
-> (key ID `agent-rename-test`, 8 h validity). Human path: `authentik` OIDC entry verified intact
-> (clientID, discovery endpoint, listenAddress, updated template data) — the browser login test
-> remains with the operator; the backup is shredded after that confirms.
+> (key ID `agent-rename-test`, 8 h validity). Human path proven by the operator's browser
+> login (`step ssh login --provisioner authentik` → ✔ SSH Agent: yes); the ca.json backup
+> was shredded after the gate passed.
 
 ## Verification Checklist
 
@@ -504,7 +504,7 @@ Post-merge the repo and the CA agree.
 - [x] §6 rename executed 2026-12-22 — suffix-free names live (ca.json edit with CA stopped,
       key material verified identical to backup); admin auth + machine issuance through the
       renamed `agent-ai` proven; playbook no-op (changed=0) after the rewrite-loop fix;
-      human browser login + backup shred pending operator
+      human OIDC login proven (operator browser test) and backup shredded
 
 ## Follow-ups
 
