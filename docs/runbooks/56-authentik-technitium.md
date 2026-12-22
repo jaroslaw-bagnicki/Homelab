@@ -1,6 +1,7 @@
 # Authentik + Technitium DNS — SSO for the admin console (dns.internal)
 
-> ⚠ **Status: §1 done 2026-12-22; §2–§4 NOT executed** — every step ⏸ operator
+> ⚠ **Status: §1 done; §2 steps 1–4 done 2026-12-22 (step 5 pending operator
+> decision); §3–§4 NOT executed** — every step ⏸ operator
 > confirmation, all flags ⚠ verify against the live console/API at execution.
 > Scope: the Technitium **admin console** only (`https://dns.internal` on `edge`,
 > runbook 37) — the DNS service itself (port 53) is not behind SSO. Local admin
@@ -41,7 +42,7 @@
 > - Secret hygiene: admin password staged to tmpfs (mode 600) and shredded after
 >   use; only non-secret fields were selected from API responses.
 
-## 2. Authentik side — blueprint `03-technitium-oidc.yml` ⏸
+## 2. Authentik side — blueprint `03-technitium-oidc.yml` ⏸ steps 1–4 done 2026-12-22, step 5 pending
 
 1. **Validate + import** the blueprint via the bootstrap-token API (multipart
    `-F file=@...`, the runbook 55 §1 pattern): provider `technitium`
@@ -70,6 +71,33 @@
    at authoring time): name `technitium-admins`, application = the `technitium`
    app, bound to the `technitium-admins` group. Until the attrs are verified,
    this stays an execution-time API step; the blueprint declaration follows.
+
+> **Execution record — 2026-12-22 (§2 steps 1–4)** · operator-confirmed go:
+>
+> - **Blueprint validated + imported**: validate `success=true` (10 info logs, zero
+>   errors/warnings), import `success=true, imported=true`. All responses passed
+>   through a jq filter stripping `client_secret`/`clientSecret` before display.
+> - **Objects created**: OAuth2 provider pk 14 (`technitium`, client_id
+>   `technitium`), application pk `9685f8bd-3653-4e5b-9fd1-d43865fd7e97` (slug
+>   `technitium`, name "Technitium DNS"), group pk
+>   `40a7e9b6-d090-4fb0-86a6-d497d501f7fc` (`technitium-admins`), expression policy
+>   pk `9d318834-f259-4f7c-85af-e0cf0aac9f9d` (`technitium-admins-members`), policy
+>   binding (created by the import).
+> - **jarek added to `technitium-admins`**: user pk 5 via `PATCH` with
+>   `{"users": [5]}` — finding: the `members` field is not writable, `users` is;
+>   verified `users_obj: ["jarek"]`.
+> - **Client secret NOT read in §2** — per the §3 API-driven amendment it is
+>   read at §3 execution and POSTed straight into Technitium `sso/set` in the
+>   same session (never printed, never persisted).
+> - **Step 5 (application entitlement) — finding, decision pending**: the live
+>   schema shows `ApplicationEntitlement` = {`pbm_uuid`, `name`, `app`, `app_name`,
+>   `app_slug`, `attributes`} with **no user/group binding fields**, and neither
+>   the User nor Group schema carries entitlement fields; the binding mechanism
+>   is unclear (`pbm_uuid` hints at policy-binding linkage). Creation deferred
+>   pending operator decision — the §4 gate test empirically decides whether the
+>   `roles` claim is needed at all (the `groups` claim via the profile mapping is
+>   already emitted; the attached entitlements mapping currently emits
+>   `roles: []`, harmless).
 
 ## 3. Technitium side — API-driven ⏸
 
