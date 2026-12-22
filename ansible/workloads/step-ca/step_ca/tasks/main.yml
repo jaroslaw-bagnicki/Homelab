@@ -340,7 +340,9 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Rebuild the system CA certificate store
+  notify:
+    - Rebuild the system CA certificate store
+    - Restart step-ca
 
 - name: Enable step-ca
   when: step_ca_cert.stat.exists and step_ca_root.stat.exists

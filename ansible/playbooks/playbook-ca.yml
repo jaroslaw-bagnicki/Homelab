@@ -4,9 +4,11 @@
   become: true
   # NOTE: deliberately no ca_trust here — documented invariant (host_vars/ca.yml,
   # playbook-ca-trust.yml, playbook-security.yml): ca manages its own root under
-  # /etc/step-ca/certs and must not receive the fleet root in its system store.
-  # The step-ca service gets scoped outbound trust for OIDC fetches via
-  # SSL_CERT_FILE in step-ca.service.j2 instead (PR #239 CR remark 3).
+  # /etc/step-ca/certs and must not receive the ca_trust role. Single documented
+  # exception (PR #239 CR remark 3): the step_ca role installs a byte-identical
+  # LOCAL copy of /etc/step-ca/certs/root_ca.crt into ca's system store so the
+  # authority can fetch OIDC discovery/JWKS from the IdP — no service env
+  # override, no KV lookup on ca.
   roles:
     - common
     - security

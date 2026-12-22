@@ -222,7 +222,9 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > `/usr/local/share/ca-certificates/homelab-root-ca.crt` (fingerprint matches the
 > role's pinned `ca_trust_root_sha256`), `update-ca-certificates`, system trust now
 > answers the discovery endpoint 200; `ca_trust` added to `playbook-ca.yml` in this PR
-> so rebuilds are reproducible. Retry succeeded: `oidc` (OIDC) provisioner persisted
+> so rebuilds are reproducible. *(Superseded same day — see the outbound-trust record
+> below: that playbook addition was reverted; the final mechanism is the step_ca
+> role's local-root-copy task into ca's system store.)* Retry succeeded: `oidc` (OIDC) provisioner persisted
 > in `ca.json` — `listenAddress 127.0.0.1:10000`, configurationEndpoint = the §1
 > discovery URL, clientID/clientSecret set, `enableSSHCA: true`. Client id/secret
 > staged to tmpfs (`/run/step-ca-oidc`, 0600 root) and shredded on both sides after
@@ -235,8 +237,9 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > `step ca provisioner update oidc --ssh-template <tmpfs file>` (admin API, admin
 > credential staged, never printed); persisted in `ca.json` (`options.ssh.template`,
 > 425 chars). Syntax verified against smallstep docs (`.Token.<claim>`, sprig `list`)
-> and the live CLI 0.31.1 flags. Template (the reproducible source — no repo file
-> holds it yet):
+> and the live CLI 0.31.1 flags. Template (committed at
+> `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`, byte-identical to what is
+> persisted in ca.json):
 >
 >     {
 >     {{ if ne .Type "user" }}{{ fail "oidc signs user certificates only" }}{{ end }}
@@ -311,6 +314,21 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > `enableSSHCA`, as designed. Break-glass SSH remains the fleet key (ADR 28).
 > Caveat recorded: `step ca provisioner list` prints the OIDC clientSecret in its
 > JSON output — do not pipe it into logs; rotation offered to the operator.
+>
+> **Execution record — 2026-12-22 (PR #239 CR round 3, 4 remarks)** · operator-confirmed
+> resolutions applied: (1) handler-ordering bug in the `step_ca` role fixed — handlers
+> reordered so `Rebuild the system CA certificate store` runs before `Restart step-ca`,
+> and the local-root-copy task now notifies both; (2) `playbook-ca.yml` guard comment
+> rewritten to describe the shipped local-root-copy mechanism (it described the
+> rejected SSL_CERT_FILE approach); (3) §3 step 1 record's stale `ca_trust`-added
+> sentence marked superseded inline; (4) §3 step 2 record now points at the committed
+> `files/ssh/oidc.tpl`. **Live verification**: root copy deleted from ca's system
+> store, `step-ca-playbook.yml --diff` re-run — log shows handler order
+> `Rebuild the system CA certificate store` → `Restart step-ca`, recap `failed=0`;
+> root re-installed, health ok, list shows `authentik` (OIDC), and a no-op admin-API
+> update on the `authentik` provisioner returned rc=0 — the server fetched OIDC
+> discovery with its freshly rebuilt cert pool (the exact fresh-run failure mode the
+> remark flagged). ansible-lint: 0 failures (production profile).
 
 ## 4. Host mapping — principal `jarek` → `fleetadm`  ✅ done 2026-12-22 (steps 1–3; nas pending — host unreachable)
 
