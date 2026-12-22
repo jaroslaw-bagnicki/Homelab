@@ -50,10 +50,11 @@
    `technitium-admins` + expression policy + binding (the `02-proxmox-oidc.yml`
    pattern).
 2. **Add `jarek` to `technitium-admins`** (API or UI).
-3. **Client secret custody** — auto-generated at import; read once via the API
-   and hand straight to the operator for the console paste (§3) — **not in Git,
-   not in AKV** (mirrors the Proxmox decision 2026-12-22; operator confirms at
-   execution). Never print it; redact whole lines, never pattern-match values.
+3. **Client secret custody** — auto-generated at import; read once via the API at
+   §3 execution and POSTed straight into Technitium's `sso/set` in the same
+   session — **not in Git, not in AKV, never printed, never persisted**
+   (mirrors the Proxmox decision 2026-12-22; API-driven hand-off per operator
+   decision 2026-12-22). Redact whole lines, never pattern-match values.
 4. ⚠ **Claim design (verified live 2026-12-22):** Technitium's consumed
    group-claim name is **not documented** and community reports conflict
    (Pocket-ID guide: `groups`; Kanidm + Authentik integrations: `roles`).
@@ -70,24 +71,38 @@
    app, bound to the `technitium-admins` group. Until the attrs are verified,
    this stays an execution-time API step; the blueprint declaration follows.
 
-## 3. Technitium console side (operator browser) ⏸
+## 3. Technitium side — API-driven ⏸
 
-1. Log in as **local admin** (break-glass), open **Administration → SSO
-   Providers**.
-2. Fill in (⚠ exact field labels against the live console):
-   - **Authority**: `https://auth.internal`
-   - **Metadata Address**: `https://auth.internal/application/o/technitium/.well-known/openid-configuration`
-   - **Client ID**: `technitium`
-   - **Client Secret**: paste from §2
-   - **Scopes**: `openid profile email entitlements` (see §2 step 4)
-   - **Allow Signup**: enabled · **Allow Signup Only for Mapped Users**: enabled
-3. **Group Map**: remote `technitium-admins` → local `Administrators` — the
-   remote name matches either claim (`groups` via profile, `roles`/`entitlements`
-   via the entitlements mapping; see §2 step 4).
-4. **Save** — Technitium restarts its web service to apply the OIDC middleware.
-   ⚠ Verify whether the restart also bounces port 53 (`edge` is the sole fleet
-   resolver): watch `dig @127.0.0.1 edge.internal` during the save and plan the
-   window accordingly.
+Amended 2026-12-22 during execution (operator decision): the SSO config is
+fully API-settable — `GET /api/admin/sso/get` verified live on 15.6.1 returning
+the full schema (`ssoEnabled`, `ssoAuthority`, `ssoClientId`, `ssoClientSecret`,
+`ssoMetadataAddress`, `ssoScopes`, `ssoAllowSignup`,
+`ssoAllowSignupOnlyForMappedUsers`, `ssoGroupMap`); the write call is what the
+console itself uses. The browser is needed only for the §4 gate tests and the
+break-glass rehearsal.
+
+1. **Browser break-glass rehearsal (operator)** — log in as local admin at
+   `https://dns.internal` with the AKV `technitium-admin-password` before
+   enabling SSO (the §1 API-level proof is already recorded).
+2. **API login as local admin** (agent side) — credential staged to tmpfs
+   mode 600, shredded after; session token never printed.
+3. **Read the client secret once from Authentik** (provider `technitium`) and
+   **POST it straight into Technitium** in the same session —
+   `POST /api/admin/sso/set` ⚠ exact payload confirmed against the live
+   `GET /api/admin/sso/get` schema:
+   - `ssoEnabled=true` · `ssoAuthority=https://auth.internal`
+   - `ssoMetadataAddress=https://auth.internal/application/o/technitium/.well-known/openid-configuration`
+   - `ssoClientId=technitium` · `ssoClientSecret=<read from Authentik, never printed>`
+   - `ssoScopes=openid profile email entitlements` (see §2 step 4)
+   - `ssoAllowSignup=true` · `ssoAllowSignupOnlyForMappedUsers=true`
+   - `ssoGroupMap=` ⚠ encoding confirmed at execution via set-then-get
+     round-trip: remote `technitium-admins` → local `Administrators`
+4. **Verify the round-trip** — `GET /api/admin/sso/get` echoes the config
+   (⚠ never print `ssoClientSecret`); `/api/status` → `"ssoEnabled":true`.
+5. **Restart watch** — the set restarts the web service to apply the OIDC
+   middleware. ⚠ Verify whether port 53 also bounces (`edge` is the sole
+   fleet resolver): watch `dig @192.168.2.240 edge.internal` from any fleet
+   node during the set.
 
 ## 4. Gate ⏸
 
