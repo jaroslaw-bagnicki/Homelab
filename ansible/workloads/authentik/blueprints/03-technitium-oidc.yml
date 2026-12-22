@@ -15,10 +15,10 @@
 # Entitlements mapping carries "entitlements" + "roles". Both mappings are
 # attached below so the Group Map remote name matches either claim; see runbook
 # 56 §2/§4 for the scope field and the verify-which-claim gate step.
-# The application entitlement ("technitium-admins", bound to the group) is
-# created at execution via the API (runbook 56 §2) — its blueprint attrs are
-# ⚠ unverified against the live schema at authoring time; declare it here once
-# validated.
+# The application entitlement object was NOT created — runbook 56 §2 step 5 was
+# cancelled after the live gate proved the "groups" claim is sufficient
+# (2026-12-22). The entitlements scope mapping above is retained
+# compatibility-only; no entitlement object is required.
 #
 # client_secret is NOT in Git and NOT in AKV: authentik auto-generates it at import;
 # it is read once via the API at execution and handed to the operator for the

@@ -42,7 +42,7 @@
 > - Secret hygiene: admin password staged to tmpfs (mode 600) and shredded after
 >   use; only non-secret fields were selected from API responses.
 
-## 2. Authentik side — blueprint `03-technitium-oidc.yml` ✅ steps 1–4 done 2026-12-22; step 5 deferred
+## 2. Authentik side — blueprint `03-technitium-oidc.yml` ✅ steps 1–4 done 2026-12-22; step 5 cancelled
 
 1. **Validate + import** the blueprint via the bootstrap-token API (multipart
    `-F file=@...`, the runbook 55 §1 pattern): provider `technitium`
@@ -187,8 +187,10 @@ break-glass rehearsal.
 2. **Member path**: log out → "Login with SSO" → Authentik → `jarek` + MFA →
    lands in the console as **Administrator** (auto-provisioned on first SSO
    login).
-3. **Non-member path**: `akadmin` (not in `homelab-admins`) is refused — at
-   the IdP by the named binding, and at Technitium by the group map.
+3. **Non-member path**: `akadmin` (not in `homelab-admins`) is refused at the
+   IdP by the named binding (executed 2026-12-22 — the IdP denial stops the
+   flow before Technitium sees a login, so the Technitium-side group-map
+   refusal is not exercised by this test).
 4. **Break-glass**: local admin login still works with SSO enabled.
 5. ⚠ **Verify which claim Technitium consumed** (its claim name is undocumented):
    inspect the token claims at the authorize/token step — if the member lands as
@@ -201,7 +203,7 @@ break-glass rehearsal.
 > - **Member path PROVEN**: SSO login as `jarek` + MFA landed in the console as
 >   **Administrator** — profile shows Type `Remote/SSO`, 2FA `SSO Managed`,
 >   Member Of `Administrators` (screenshot evidence). Username claim used by
->   Technitium: the email (`jarek@bagnicki.net`).
+>   Technitium: the email (`jarek@example.com`, sanitized).
 > - **Claim question ANSWERED (§4 step 5)**: the mapping worked while the `roles`
 >   claim was empty (no entitlements exist) — Technitium consumes the **`groups`**
 >   claim (profile scope mapping), matching the Pocket-ID guide. The entitlement/
@@ -219,7 +221,7 @@ break-glass rehearsal.
 ## Verification Checklist
 
 - [x] §1 detection done 2026-12-22 — version 15.6.1 ≥ 15.2, console reachable, break-glass proven (API level; browser rehearsal at §3 step 1)
-- [x] §2 blueprint imported 2026-12-22, `jarek` in `technitium-admins`, secret hand-off executed on-the-fly at §3 (step 5 entitlement cancelled — not needed, see §4 record)
+- [x] §2 blueprint imported 2026-12-22, `jarek` in `homelab-admins` (consolidated gate; legacy `technitium-admins` emptied), secret hand-off executed on-the-fly at §3 (step 5 entitlement cancelled — not needed, see §4 record)
 - [x] §3 SSO configured via API 2026-12-22, group map applied, restart survived (DNS watch: 0 failures)
 - [x] §4 gate passed 2026-12-22 — jarek lands as Administrator (`groups` claim proven), akadmin refused at the IdP (named binding), local admin break-glass works
 
