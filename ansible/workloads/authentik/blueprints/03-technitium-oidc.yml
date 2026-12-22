@@ -1,8 +1,8 @@
 # Technitium DNS console OIDC application (ADR 40 / ADR 44, #226; runbook 56).
-# Login gate lives here, roles live in Technitium's group map: only members of the
-# technitium-admins group may complete the OIDC flow (expression policy + binding
+# Login gate lives here, roles live in Technitium's group map: only members of the shared
+# homelab-admins group (blueprint 00) may complete the OIDC flow (expression policy + binding
 # below, same pattern as 02-proxmox-oidc.yml), and the Technitium side maps
-# technitium-admins → local Administrators (console: Administration → SSO Providers).
+# homelab-admins → local Administrators (API: /api/admin/sso/set).
 #
 # Redirect URI: the console is published at https://dns.internal (edge Caddy →
 # 127.0.0.1:5380, runbook 37); Technitium's SSO callback is /sso/callback, so the
@@ -31,14 +31,8 @@ metadata:
   labels:
     homelab: "true"
 entries:
-  - model: authentik_core.group
-    id: technitium-admins
-    identifiers:
-      name: technitium-admins
-    attrs:
-      name: technitium-admins
-      is_superuser: false
-
+  # Legacy policy name kept for identifier stability (live pk 9d318834…); the gate
+  # group is the shared homelab-admins from blueprint 00 (consolidation 2026-12-22).
   - model: authentik_policies_expression.expressionpolicy
     id: technitium-admins-members
     identifiers:
@@ -46,7 +40,7 @@ entries:
     attrs:
       name: technitium-admins-members
       expression: |
-        return request.user.groups.filter(name="technitium-admins").exists()
+        return request.user.groups.filter(name="homelab-admins").exists()
 
   - model: authentik_providers_oauth2.oauth2provider
     id: technitium-provider

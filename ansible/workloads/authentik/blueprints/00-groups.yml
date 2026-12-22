@@ -1,4 +1,5 @@
-# Initial blueprint — the authorization groups (ADR 44, stage 3 / #226 M3).
+# Initial blueprint — the authorization groups
+# (ADR 44, stage 3 / #226 M3; homelab-admins added 2026-12-22 per ADR 44 amendment).
 # Applied at execution time; validate against the pinned Authentik release (runbook 54 §7).
 version: 1
 metadata:
@@ -14,4 +15,14 @@ entries:
       name: homelab-ssh
     attrs:
       name: homelab-ssh
+      is_superuser: false
+
+  # Single group for the human admin planes (Proxmox UI, Technitium console, future
+  # consoles) — operator decision 2026-12-22 (ADR 44 amendment): one-operator fleet,
+  # per-app groups bought nothing. homelab-ssh stays separate (SSH certificate minting).
+  - model: authentik_core.group
+    identifiers:
+      name: homelab-admins
+    attrs:
+      name: homelab-admins
       is_superuser: false

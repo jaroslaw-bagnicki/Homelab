@@ -47,10 +47,10 @@
 1. **Validate + import** the blueprint via the bootstrap-token API (multipart
    `-F file=@...`, the runbook 55 §1 pattern): provider `technitium`
    (confidential, `authorization_code`, strict redirect
-   `https://dns.internal/sso/callback`), application slug `technitium`, group
-   `technitium-admins` + expression policy + binding (the `02-proxmox-oidc.yml`
-   pattern).
-2. **Add `jarek` to `technitium-admins`** (API or UI).
+   `https://dns.internal/sso/callback`), application slug `technitium`, gate via the
+   shared `homelab-admins` group (blueprint 00) + expression policy + binding (the
+   `02-proxmox-oidc.yml` pattern; consolidated 2026-12-22).
+2. **Add `jarek` to `homelab-admins`** (API or UI).
 3. **Client secret custody** — auto-generated at import; read once via the API at
    §3 execution and POSTed straight into Technitium's `sso/set` in the same
    session — **not in Git, not in AKV, never printed, never persisted**
@@ -68,8 +68,8 @@
    Technitium actually consumed.
 5. **Create the application entitlement** via the API (⚠ exact payload against
    the live schema at `/api/v3/core/application_entitlements/` — attrs unverified
-   at authoring time): name `technitium-admins`, application = the `technitium`
-   app, bound to the `technitium-admins` group. Until the attrs are verified,
+   at authoring time): name `homelab-admins`, application = the `technitium`
+   app, bound to the `homelab-admins` group. Until the attrs are verified,
    this stays an execution-time API step; the blueprint declaration follows.
    → **Deferred 2026-12-22 (operator decision, option a)**: the §4 gate test decides
    whether the `roles` claim is needed; if required, build via custom scope mapping
@@ -128,7 +128,7 @@ break-glass rehearsal.
    - `ssoClientId=technitium` · `ssoClientSecret=<read from Authentik, never printed>`
    - `ssoScopes=openid|profile|email|entitlements` (pipe-separated table format, like the group map)
    - `ssoAllowSignup=true` · `ssoAllowSignupOnlyForMappedUsers=true`
-   - `ssoGroupMap=technitium-admins|Administrators` (pipe-separated; verified via round-trip)
+   - `ssoGroupMap=homelab-admins|Administrators` (pipe-separated; verified via round-trip)
 4. **Verify the round-trip** — `GET /api/admin/sso/get` echoes the config
    (⚠ never print `ssoClientSecret`); `/api/status` → `"ssoEnabled":true`.
 5. **Restart watch** — the set restarts the web service to apply the OIDC
@@ -158,6 +158,23 @@ break-glass rehearsal.
 >   watch log all shredded after; the client secret existed only in shell
 >   variables within the single session.
 
+> **Execution record — 2026-12-22 (admin-group consolidation, operator decision)** ·
+> single `homelab-admins` group for the human admin planes (one-operator fleet):
+>
+> - **Blueprint 00 updated + imported**: group `homelab-admins` pk
+>   `5cb6b7a1-45fb-4bed-9f6b-42cb5451bb08` created; jarek (pk 5) added.
+> - **Both gate policies re-pointed**: `proxmox-admins-members` (pk 9c8dffaa…) and
+>   `technitium-admins-members` (pk 9d318834…) expressions now check
+>   `homelab-admins` — bindings untouched (REST PATCH on bindings returns HTTP 500
+>   in this Authentik version; identifiers kept stable instead).
+> - **Old groups emptied** (not deleted — deletion pending operator confirm):
+>   `proxmox-admins`, `technitium-admins` now have no members.
+> - **Technitium group map updated** via `sso/set`: `homelab-admins → Administrators`
+>   (full config re-POSTed, secret read once again, never printed).
+> - **Loose end**: a shared `homelab-admins-members` policy from an earlier
+>   blueprint-00 draft exists live but is unreferenced — deletion pending operator
+>   confirm at close-out, together with the legacy groups/policies.
+
 ## 4. Gate ⏸
 
 1. Login page shows a **"Login with SSO"** button; `api/status` shows
@@ -165,7 +182,7 @@ break-glass rehearsal.
 2. **Member path**: log out → "Login with SSO" → Authentik → `jarek` + MFA →
    lands in the console as **Administrator** (auto-provisioned on first SSO
    login).
-3. **Non-member path**: `akadmin` (not in `technitium-admins`) is refused — at
+3. **Non-member path**: `akadmin` (not in `homelab-admins`) is refused — at
    the IdP by the named binding, and at Technitium by the group map.
 4. **Break-glass**: local admin login still works with SSO enabled.
 5. ⚠ **Verify which claim Technitium consumed** (its claim name is undocumented):

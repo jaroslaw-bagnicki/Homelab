@@ -14,6 +14,12 @@
 > `docs/runbook-55-execution`.
 > Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
+> **Amendment — 2026-12-22 (admin-group consolidation)**: the gate group is now the
+> shared **`homelab-admins`** (blueprint 00) instead of the per-app `proxmox-admins` —
+> operator decision: one-operator fleet, per-app groups bought nothing. Live policies
+> re-pointed, old group emptied (deletion pending operator confirm). Execution records
+> below remain historical.
+
 ## Why
 
 Proxmox still authenticates locally (PAM realms) and nobody can answer *"who logged in
@@ -27,8 +33,8 @@ provider + application `proxmox` — confidential client, `authorization_code`, 
 strict redirect URI `https://proxmox.internal` (PVE builds `redirect_uri` from
 `location.origin`, so the canonical UI URL is the only entry needed), openid/profile/email
 claims in the id_token. Login is gated here: only members of the blueprint-declared
-`proxmox-admins` group may complete the OIDC flow (expression policy + binding in the
-blueprint, same pattern as the step-ca app). Roles still come from Proxmox ACLs (§3).
+shared `homelab-admins` group (blueprint 00) may complete the OIDC flow (expression policy + binding in the
+blueprint, same pattern as the step-ca app; consolidated from per-app groups 2026-12-22 — see amendment note). Roles still come from Proxmox ACLs (§3).
 The client secret is not in Git and not in AKV — authentik auto-generates it at
 import; it is read once and passed straight to §3.
 
@@ -38,7 +44,7 @@ exists only in memory between them — never printed, never persisted (recovery 
 read-back from the Authentik API or the M7 PostgreSQL-dump restore):
 
 1. Validate + import via the API (`POST /api/v3/managed/blueprints/validate/`, then `/import/`).
-2. Add `jarek` to the `proxmox-admins` group via API PATCH (membership is execution-time
+2. Add `jarek` to the `homelab-admins` group via API PATCH (membership is execution-time
    state, like runbook 54 §7).
 3. Read the auto-generated client secret once via the API and hold it for §3 — never
    printed, never written anywhere. The client_id is the literal `proxmox`.
@@ -138,7 +144,7 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 - `--scopes` explicit: the property default is `email profile`; `openid` is required for
   the id_token.
 - `--autocreate 1`: first sign-in auto-provisions the Proxmox account; who may log in at
-  all is gated in Authentik (the `proxmox-admins` group, §1) — the group is NOT synced
+  all is gated in Authentik (the `homelab-admins` group, §1) — the group is NOT synced
   into Proxmox, it only gates the flow at the IdP.
 - `--default 1`: the login window pre-selects the `authentik` realm; `root@pam` stays
   reachable via the realm dropdown (break-glass intact).
@@ -184,7 +190,7 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 2. `root@pam` break-glass — rehearsed directly on both nodes (`:8006` each, realm
    `pam`); the IdP-down variant was **waived by operator decision 2026-12-22**
    (PAM is node-local, structurally independent of the IdP — see record).
-3. Optional negative test: `akadmin` (not in `proxmox-admins`) via the OIDC realm →
+3. Optional negative test: `akadmin` (not in `homelab-admins`) via the OIDC realm →
    Authentik refuses with "Permission denied", no code issued — Proxmox never sees the
    login and no account is provisioned.
 
@@ -226,7 +232,7 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 ## Follow-ups
 
 - Future AI-agent account (`agent@authentik`, scoped role + its own login gate —
-  `proxmox-admins` implies Administrator) — design when requested.
+  `homelab-admins` implies Administrator) — design when requested.
 - MFA enforcement gap (inherited from runbook 54): `not_configured_action: skip` until a
   scoped policy lands — must never block `akadmin`.
 - WebAuthn trust: the fleet root must be trusted on the operator workstation AND phone
