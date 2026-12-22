@@ -36,3 +36,6 @@ security_ssh_authorized_principals:
   fleetadm:
     - automation
     - agent-ai
+    # Human operator via Authentik OIDC (runbook 57 §3): certificate principal
+    # jarek (preferred_username claim), mapped to the fleetadm account per ADR 41.
+    - jarek

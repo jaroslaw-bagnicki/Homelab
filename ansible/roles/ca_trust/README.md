@@ -61,6 +61,10 @@ without a per-family pair.
   implemented because no FreeBSD host exists.
 - **Not applied to `ca`** — the CA guest installs root **and** intermediate in `/etc/step-ca/certs`
   for its own TLS ([runbook 35](../../../docs/runbooks/35-deploy-step-ca.md) §7).
+  Exception (2026-12-22, [runbook 57](../../../docs/runbooks/57-authentik-stepca.md) / PR #239
+  CR remark 3): the `step_ca` role installs a byte-identical **local copy** of that root into
+  ca's system store for OIDC discovery/JWKS fetches to the IdP — `ca` still never receives
+  this role, and no KV lookup is involved on ca.
 - **Containers are not covered** — a host store does not reach inside a container; see
   [runbook 39](../../../docs/runbooks/39-trust-private-ca.md).
 

@@ -20,6 +20,9 @@
 # intermediate under /etc/step-ca/certs — see playbook-ca-trust.yml and the role README), but it
 # does need `security`. Same split as the node playbooks, where playbook-ca.yml is
 # common → security → fluentbit with no ca_trust.
+# Exception (2026-12-22, runbook 57 / PR #239 CR remark 3): the step_ca role installs the
+# LOCAL root copy into ca's system store for OIDC fetches to the IdP — ca still never
+# receives ca_trust, and playbook-ca.yml keeps its role list.
 #
 # Control node: the LAN nodes from a workstation (`--limit 'physical:proxmox_guests'`).
 

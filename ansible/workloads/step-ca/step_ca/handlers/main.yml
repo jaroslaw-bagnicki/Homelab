@@ -3,6 +3,15 @@
   ansible.builtin.systemd:
     daemon_reload: true
 
+# Handler order matters (PR #239 CR remark, 2026-12-22): the system store must be
+# rebuilt BEFORE step-ca restarts — the authority caches its certificate pool at
+# startup, so a restart before update-ca-certificates leaves OIDC discovery to the
+# IdP broken on fresh runs.
+- name: Rebuild the system CA certificate store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true
+  when: ansible_facts['os_family'] == 'Debian'
+
 - name: Restart step-ca
   ansible.builtin.systemd:
     name: step-ca
