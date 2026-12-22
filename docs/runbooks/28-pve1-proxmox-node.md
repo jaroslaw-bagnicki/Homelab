@@ -75,6 +75,11 @@ DDR4 (both slots full — 16 GB means replacing both), M.2 **SATA** 128 GB (SK h
 
 4. Set a **strong root password** → **Keeper**. This is the breaking-glass account (Proxmox web UI
    admin + console).
+   > ⚠ **2026-12-22 amendment (runbook 55 §2):** the break-glass root credential is now a
+   > **shared password on both nodes**, stored in KV as **`proxmox-root-password`**
+   > (aligned on pve1 + pve2 via `chpasswd`; the install-time passwords are invalid
+   > since). For any future node install, set `root` from this KV secret instead of
+   > creating a new one — the break-glass login must work on every node.
 5. Finish the install, reboot (remove the USB).
 6. **Verify:**
    ```sh

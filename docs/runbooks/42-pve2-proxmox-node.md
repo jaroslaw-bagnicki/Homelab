@@ -108,6 +108,11 @@ Authored 2026-11-06, before execution — the checklist fills in as the install 
 | Gateway | `192.168.2.1` |
 | DNS | **`192.168.2.240`** — the fleet resolver on `edge` ([ADR 40](../decisions/40-internal-dns-proxy-edge.md)); a public resolver cannot answer `.internal` |
 4. Set a strong `root` password → **Keeper**. Reboot, remove the USB.
+   > ⚠ **2026-12-22 amendment (runbook 55 §2):** the break-glass root credential is now
+   > a **shared password on both nodes**, stored in KV as **`proxmox-root-password`**
+   > (aligned on pve1 + pve2 via `chpasswd`; the install-time passwords are invalid
+   > since). For any future node install, set `root` from this KV secret instead of
+   > creating a new one — the break-glass login must work on every node.
 5. Verify:
 
    ```sh

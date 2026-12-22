@@ -16,7 +16,7 @@
 > **Execution record** blockquote. **Live execution ran step-by-step with operator
 > confirmation** (the runbook 52 pattern). The consumers of this IdP — the step-ca OIDC
 > application, first protected services, the backup pair — live in
-> runbooks 55–58 (moved from this runbook's former §8–§10): [55](55-enable-sso.md) SSO ·
+> runbooks 55–58 (moved from this runbook's former §8–§10): [55](55-authentik-proxmox.md) Proxmox UI SSO ·
 > [56](56-authentik-stepca.md) step-ca · [57](57-netdata-forward-auth.md) Netdata · [58](58-authentik-backup.md) backup.
 
 ## Why
@@ -514,6 +514,6 @@ Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `a
 - [ADR 49](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 07](07-restic-backup.md) — interim backup target
 - [Runbook 33](33-deploy-victorialogs.md) — the LXC + Compose + AKV + verification pattern this runbook mirrors
 - [Runbook 39](39-trust-private-ca.md) — fleet root trust (WebAuthn prerequisite) · [runbook 42](42-pve2-proxmox-node.md) — `pve2` base
-- Runbooks [55](55-enable-sso.md) · [56](56-authentik-stepca.md) · [57](57-netdata-forward-auth.md) · [58](58-authentik-backup.md) — the consumers moved out of this runbook's former §8–§10 (SSO, step-ca OIDC, Netdata forward-auth, backup pair)
+- Runbooks [55](55-authentik-proxmox.md) · [56](56-authentik-stepca.md) · [57](57-netdata-forward-auth.md) · [58](58-authentik-backup.md) — the consumers moved out of this runbook's former §8–§10 (SSO, step-ca OIDC, Netdata forward-auth, backup pair)
 - [Issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (this stage) · [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) (stage 4) · [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) (closed as not-planned, superseded)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 3 · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (SSH certificates) · [ADR 57](../decisions/57-os-patching-policy.md) (patch class)
