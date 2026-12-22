@@ -5,7 +5,8 @@ description: >-
   operator's step-by-step supervision. Defines the binding execution process:
   one step at a time with a stop-and-prompt after each, detection before
   destruction, execution records in the runbook's specified location committed
-  and pushed after every step, and GitHub writes only on explicit operator request.
+  and pushed after every step, executed steps marked done with the ✅ emoji,
+  and GitHub writes only on explicit operator request.
   USE FOR: executing a runbook, continuing a paused runbook execution,
   operator confirms the next runbook step, recording execution evidence,
   closing runbook trackers.
@@ -38,7 +39,10 @@ skill must never contradict it; where they overlap, AGENTS.md wins.
    format the runbook itself specifies (e.g. runbook 48's consolidated
    `## Execution record` at the bottom). When the runbook specifies no
    location, default to a `> **Execution record — <date>**` blockquote under
-   that step's section. Commit and push after each step so the record is
+   that step's section. **Mark the step done with the ✅ emoji** in the same
+   commit: replace the step's status marker (e.g. ⏸) in its section header
+   with ✅ and tick its checklist checkboxes — an executed step never keeps a
+   pending marker. Commit and push after each step so the record is
    visible; a missing documentation update is a failure, not an oversight.
 5. **Work on a feature branch, visibly checked out.** Never on `main` — per
    the AGENTS.md worktree workflow, or in the primary checkout when the
