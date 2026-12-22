@@ -1,4 +1,4 @@
-# step-ca OIDC application (ADR 41 / ADR 44, #226; runbook 57 §1, consumed by stage 4 / #166).
+# step-ca OIDC application (ADR 41 / ADR 44, #226; runbook 57 §1, consumed by milestone 4 / #166).
 # Gate: only homelab-ssh members may complete the OIDC flow — the group gate lives at the
 # IdP because self-hosted step-ca has no per-provisioner policy.
 #
@@ -11,7 +11,7 @@
 #   defaults, !KeyOf <entry id> for cross-entry references. Raw UUID/name string
 #   references are rejected ("Expected pk value, received str").
 # - redirect_uris entries are objects {matching_mode, url} (strict mode); fixed loopback
-#   URI because the step CLI binds 127.0.0.1 on a random port by default — stage 4 sets
+#   URI because the step CLI binds 127.0.0.1 on a random port by default — milestone 4 sets
 #   the provisioner listenAddress to 127.0.0.1:10000 so the CLI's redirect_uri matches.
 # - client_secret is deliberately NOT in Git: authentik auto-generates one at import;
 #   it is read once via the API, stored in Key Vault (authentik-stepca-client-secret)

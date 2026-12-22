@@ -1,4 +1,4 @@
-# Authentik IdP — LXC 250 `auth` on `pve2` (stage 3)
+# Authentik IdP — LXC 250 `auth` on `pve2` (milestone 3)
 
 > Deploy the fleet **identity provider** — Authentik as a Docker Compose stack on the
 > `auth` guest (LXC 250, `192.168.2.250`) on the `pve2` node — `auth.internal` through
@@ -6,11 +6,11 @@
 > only source. Decision: [ADR 44](../decisions/44-authentik-identity-provider.md)
 > (amended 2026-12-19 and 2026-12-20); withdrawal context: [ADR 55](../decisions/55-withdraw-freeipa-domain.md).
 >
-> ⚠ **Scope.** Stage 3 of [plan 01](../plans/01-identity-and-access-stack.md) — tracked in
+> ⚠ **Scope.** Milestone 3 of [plan 01](../plans/01-identity-and-access-stack.md) — tracked in
 > [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (rescoped successor of
-> #165, closed as not-planned 2026-12-20). Stage 4 (#166, human SSH certificates) consumes
+> #165, closed as not-planned 2026-12-20). Milestone 4 (#166, human SSH certificates) consumes
 > the OIDC application delivered in [runbook 57](57-authentik-stepca.md) §1 (moved out
-> of this runbook 2026-12-20). The MIT KDC is stage 6 (ADR 56) — out of scope here.
+> of this runbook 2026-12-20). The MIT KDC is milestone 6 (ADR 56) — out of scope here.
 >
 > ⚠ **Status: complete — §1–§7 done 2026-12-20.** Each executed § carries an
 > **Execution record** blockquote. **Live execution ran step-by-step with operator
@@ -26,7 +26,7 @@ Netdata has **no login**, VictoriaLogs has basic auth, Proxmox uses a local PAM 
 MFA exists nowhere, and nobody can answer *"who logged in from where"* across the fleet.
 Authentik is the fleet IdP ([ADR 44](../decisions/44-authentik-identity-provider.md)) and
 the **only** way a human obtains an SSH user certificate from `step-ca` ([ADR 41](../decisions/41-ssh-certificates-step-ca.md),
-stage 4 / #166). FreeIPA as the user source was withdrawn ([ADR 55](../decisions/55-withdraw-freeipa-domain.md));
+milestone 4 / #166). FreeIPA as the user source was withdrawn ([ADR 55](../decisions/55-withdraw-freeipa-domain.md));
 [ADR 44's 2026-12-19 amendment](../decisions/44-authentik-identity-provider.md) makes
 **Authentik-local users** the only source, with PostgreSQL as the primary identity store.
 
@@ -493,7 +493,7 @@ Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `a
   certificate gate real. **Operator decision 2026-12-20:** MFA enforcement must never
   block `akadmin` — it stays password-only break-glass until it has its own device or a
   tested IdP-independent route.
-- **Stage 4 (#166)** — human SSH certificates consume the OIDC application from
+- **Milestone 4 (#166)** — human SSH certificates consume the OIDC application from
   [runbook 57](57-authentik-stepca.md) §1; the CA-side wiring (OIDC provisioner +
   authority policy extension) is authored there.
 - **9443 tightening** — if edge-only restriction of the Authentik HTTPS listener is
@@ -515,5 +515,5 @@ Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `a
 - [Runbook 33](33-deploy-victorialogs.md) — the LXC + Compose + AKV + verification pattern this runbook mirrors
 - [Runbook 39](39-trust-private-ca.md) — fleet root trust (WebAuthn prerequisite) · [runbook 42](42-pve2-proxmox-node.md) — `pve2` base
 - Runbooks [55](55-authentik-proxmox.md) · [56](56-authentik-technitium.md) · [57](57-authentik-stepca.md) · [59](59-authentik-backup.md) — the Authentik consumers (55, 57, 59 moved out of this runbook's former §8–§10: SSO, step-ca OIDC, backup pair; 56 authored new 2026-12-22; Netdata forward-auth dropped 2026-12-22)
-- [Issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (this stage) · [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) (stage 4) · [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) (closed as not-planned, superseded)
-- [Plan 01](../plans/01-identity-and-access-stack.md) stage 3 · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (SSH certificates) · [ADR 57](../decisions/57-os-patching-policy.md) (patch class)
+- [Issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (this milestone) · [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) (milestone 4) · [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) (closed as not-planned, superseded)
+- [Plan 01](../plans/01-identity-and-access-stack.md) milestone 3 · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (SSH certificates) · [ADR 57](../decisions/57-os-patching-policy.md) (patch class)

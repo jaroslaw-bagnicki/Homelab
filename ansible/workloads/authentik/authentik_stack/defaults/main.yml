@@ -1,5 +1,5 @@
 ---
-# Authentik stack (ADR 44, stage 3 / #226) — tunables for the Compose deploy on the
+# Authentik stack (ADR 44, milestone 3 / #226) — tunables for the Compose deploy on the
 # `auth` guest (LXC 250 on pve2). Image tags are pinned here; verify them against the
 # current Authentik release notes at execution time (runbook 54 §5).
 

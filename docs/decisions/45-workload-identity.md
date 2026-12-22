@@ -156,4 +156,4 @@ change: one mechanism per protocol, Authentik-local `svc-` accounts for HTTP, `s
 - [ADR 43 — FreeIPA domain](43-freeipa-domain-realm.md) · [ADR 44 — Authentik IdP](44-authentik-identity-provider.md) · [ADR 22 — k3s](22-k3s-arc-homelab.md)
 - [Idea 13 — FreeIPA domain](../ideas/13-freeipa-domain-controller.md) · [idea 14 — self-hosted secret store](../ideas/14-self-hosted-secret-store.md)
 - [Research 41 — machine identity and Kerberos](../research/41-machine-identity-kerberos.md) · [research 46 — identity and access stack](../research/46-identity-and-access-stack.md)
-- Implementation: [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) · [plan 01 stage 5](../plans/01-identity-and-access-stack.md)
+- Implementation: [#168](https://github.com/jaroslaw-bagnicki/Homelab/issues/168) · [plan 01 milestone 5](../plans/01-identity-and-access-stack.md)

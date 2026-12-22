@@ -1,5 +1,5 @@
 # Initial blueprint — the authorization groups
-# (ADR 44, stage 3 / #226 M3; homelab-admins added 2026-12-22 per ADR 44 amendment).
+# (ADR 44, milestone 3 / #226 M3; homelab-admins added 2026-12-22 per ADR 44 amendment).
 # Applied at execution time; validate against the pinned Authentik release (runbook 54 §7).
 version: 1
 metadata:
@@ -8,7 +8,7 @@ metadata:
     homelab: "true"
 entries:
   # Membership of this group gates the step-ca OIDC application (M5) — the gate lives
-  # in Authentik because step-ca has no per-provisioner policy (plan 01 stage 3 gate:
+  # in Authentik because step-ca has no per-provisioner policy (plan 01 milestone 3 gate:
   # a group-less user is refused the OIDC flow).
   - model: authentik_core.group
     identifiers:

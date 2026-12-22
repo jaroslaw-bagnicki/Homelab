@@ -57,9 +57,9 @@ ls = readlines(p)
 # bottom conflict first (status board ~line 100)
 start = next(i for i, l in enumerate(ls) if l.startswith('<<<<<<< HEAD'))
 end = next(i for i, l in enumerate(ls) if l.startswith('>>>>>>> origin/docs/runbook-54-execution') and i > start)
-assert 'Authentik IdP (stage 3)' in ls[start+1] and '§1–§8 done' in ls[end-1]
+assert 'Authentik IdP (milestone 3)' in ls[start+1] and '§1–§8 done' in ls[end-1]
 ls[start:end+1] = [
-"| **Authentik IdP (stage 3)** | ⭐⭐⭐ | **§1–§8 done 2026-12-20** — stack healthy, `auth.internal` live, uTrust FIDO2 WebAuthn MFA enrolled + verified, `akadmin` break-glass verified, operator user fully provisioned, step-ca OIDC gate proven both directions; runbook 54 complete at §7 — consumers (SSO/Proxmox first · step-ca · Netdata · backup) in runbooks 55–58, stage 4 (#166) = runbook 56 | [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) · [ADR 44](decisions/44-authentik-identity-provider.md) · [runbook 54](runbooks/54-deploy-authentik.md) · runbooks 55–58 |\n",
+"| **Authentik IdP (milestone 3)** | ⭐⭐⭐ | **§1–§8 done 2026-12-20** — stack healthy, `auth.internal` live, uTrust FIDO2 WebAuthn MFA enrolled + verified, `akadmin` break-glass verified, operator user fully provisioned, step-ca OIDC gate proven both directions; runbook 54 complete at §7 — consumers (SSO/Proxmox first · step-ca · Netdata · backup) in runbooks 55–58, milestone 4 (#166) = runbook 56 | [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) · [ADR 44](decisions/44-authentik-identity-provider.md) · [runbook 54](runbooks/54-deploy-authentik.md) · runbooks 55–58 |\n",
 ]
 # top conflict (LXC 250 row): take HEAD side (§1–§7 done)
 start = next(i for i, l in enumerate(ls) if l.startswith('<<<<<<< HEAD'))

@@ -7,13 +7,13 @@
 > inside the lab, no external IdP. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended
 > 2026-11-28, rewritten 2026-11-30 — the cloud-IdP leg is withdrawn, see the amendment); tracker:
 > [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
-> [plan 01](../plans/01-identity-and-access-stack.md) stage 2. Token analysis:
+> [plan 01](../plans/01-identity-and-access-stack.md) milestone 2. Token analysis:
 > [research 54](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md).
 >
 > ⚠ **Rescope 2026-11-30 (owner decision).** The 2026-11-28 plan to make the operator passwordless via an
 > **Entra ID external IdP** (app registration + `bagnicki.net` address binding) is **withdrawn** — no app
 > registration, no external domain, no external reachability dependency. [Research 59](../research/59-entra-id-freeipa-authentik-federation.md)
-> stays as analysis for the separate, optional stage-3 Authentik B2B source.
+> stays as analysis for the separate, optional milestone-3 Authentik B2B source.
 >
 > **No SSH anywhere in this run.** §1 is one Ansible playbook (it reaches the guest itself); every other
 > step is a browser at **`https://ipa.internal`** — the account, its password, the token and the gate are
@@ -293,6 +293,6 @@ different second factor.
 ## References
 
 - [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 34](../decisions/34-lan-tls-only.md)
-- [Plan 01](../plans/01-identity-and-access-stack.md) stage 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; stage-3 B2B analysis)
+- [Plan 01](../plans/01-identity-and-access-stack.md) milestone 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; milestone-3 B2B analysis)
 - [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 the ephemeral test user pruned here) · [runbook 48](48-freeipa-backup-restore.md) (M2)
 - [FreeIPA Web UI](https://ipa.internal) · [FreeIPA OTP tokens](https://freeipa.readthedocs.io/en/latest/plugins/otp.html)
