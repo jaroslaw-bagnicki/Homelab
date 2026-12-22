@@ -154,8 +154,26 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
    type OIDC, issuer = the discovery URL, client id/secret from §2 step 1,
    **`listenAddress 127.0.0.1:10000`** — must match §1's strict redirect URI
    `http://127.0.0.1:10000` (the step CLI binds a random port by default).
+   Reproducible definition (rebuild from Git alone; secrets from Key Vault, never in
+   Git): `authentik-stepca-client-id`, `authentik-stepca-client-secret`,
+   `authentik-stepca-discovery-url` in `homelab-bysxdb-kv`, staged to tmpfs (0600),
+   then on `ca` as root:
+   ```sh
+   step ca provisioner add oidc --type OIDC --ssh --listen-address 127.0.0.1:10000 \
+     --client-id "$CLIENT_ID" --client-secret "$CLIENT_SECRET" \
+     --configuration-endpoint "$DISCOVERY_URL" \
+     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
+   ```
 2. **SSH certificate template** — maps `preferred_username` → principal `jarek`
-   (⚠ verify the template flags against the live CLI; claim agreed in §1).
+   (claim agreed in §1; flags verified against the live CLI 2026-12-22). Source of
+   truth in Git: `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`; applied live
+   on `ca` as root:
+   ```sh
+   step ca provisioner update oidc --ssh-template /path/to/oidc.tpl \
+     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
+   ```
 3. **Extend the authority policy additively** — allow the human principal `jarek`;
    the email-domain question (`@bagnicki.net`) is resolved against the live `ca.json`
    and what the template actually places in the principals — ⚠ exact policy JSON
@@ -232,6 +250,25 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > fresh `agent-ai` certificate issued via the JWK provisioner and SSH to `ca`
 > accepted it. §3 complete — the OIDC provisioner, username-only template, and
 > `jarek` policy extension are all live.
+>
+> **Execution record — 2026-12-22 (outbound trust rework, CR remark 3 — in progress)** ·
+> the first `oidc` add attempt exposed that `ca` could not validate `auth.internal`'s
+> TLS chain. Root cause: `playbook-ca.yml` omitted `ca_trust`, so the fleet root was
+> never in `ca`'s system store — but `host_vars/ca.yml`, `playbook-ca-trust.yml` and
+> `playbook-security.yml` document that exclusion as a deliberate invariant, so the
+> first fix (adding `ca_trust` to the playbook + a manual system-store install) was
+> **reverted**: playbook addition reverted with a guard comment, manual install
+> removed (`update-ca-certificates`), system store verified empty. A process-scoped
+> alternative (`Environment=SSL_CERT_FILE=/etc/step-ca/certs/root_ca.crt` in the
+> step-ca unit) was then tried live: the env var was confirmed present in the server
+> process (`/proc/<pid>/environ`) yet the OIDC validation fetch still failed — the
+> step CLI honors `SSL_CERT_FILE` (additive, verified with clean-store tests), the
+> step-ca **server does not**. Unit reverted (backup: `/root/step-ca.service.bak-20261222`;
+> the running process keeps the inert env var until its next restart). **Current
+> state: system store clean (invariant restored), CA healthy, `oidc` provisioner
+> present — but OIDC validation fetches fail, so the human login flow cannot complete
+> until outbound trust is restored. Pending operator decision on amending the
+> documented invariants together with a role-controlled local-root install.**
 
 ## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ steps 1–2 done 2026-12-22; step 3 (rollout) awaits PR review
 
@@ -292,6 +329,11 @@ still issue as before.
 
 ## Follow-ups
 
+- **Role-managed OIDC provisioner** — follow-up from PR #239 CR round 2: wire `oidc`
+  creation (KV client-id/secret lookups, create-if-missing, template install from
+  `files/ssh/oidc.tpl`, listenAddress) into the `step_ca` role so
+  `step-ca-playbook.yml` recreates the human path on a fresh CA without runbook
+  steps. Until then §3 steps 1–2 above are the reproducible definition.
 - **MFA enforcement** — see [runbook 54](54-deploy-authentik.md) Follow-ups: deferred
   until this runbook's §5 gate passes; must never block `akadmin`.
 - **PR close-out** — record the execution in #166 and close it when the §5 gate passes.
