@@ -1,11 +1,11 @@
 # ProxmoxVE OIDC application (ADR 44, #226 M4; runbook 55 §1).
-# Login gate lives here, roles live in Proxmox ACLs: only members of the
-# proxmox-admins group may complete the OIDC flow (expression policy + binding
+# Login gate lives here, roles live in Proxmox ACLs: only members of the shared
+# homelab-admins group (blueprint 00) may complete the OIDC flow (expression policy + binding
 # below, same pattern as the step-ca app in 01-stepca-oidc.yml). The realm is
 # added with --autocreate 1 (first sign-in provisions the Proxmox account
 # automatically) and --default 1 (login window pre-selects this realm);
 # jarek@authentik is pre-created + ACL'd so the first login lands with rights,
-# and jarek is added to proxmox-admins at execution via API. The group is NOT
+# and jarek is added to homelab-admins at execution via API. The group is NOT
 # synced into Proxmox — it only gates the flow at the IdP.
 #
 # Redirect URI: PVE 9.3.1 builds redirect_uri from location.origin (verified in
@@ -25,14 +25,8 @@ metadata:
   labels:
     homelab: "true"
 entries:
-  - model: authentik_core.group
-    id: proxmox-admins
-    identifiers:
-      name: proxmox-admins
-    attrs:
-      name: proxmox-admins
-      is_superuser: false
-
+  # Legacy policy name kept for identifier stability (live pk 9c8dffaa…); the gate
+  # group is the shared homelab-admins from blueprint 00 (consolidation 2026-12-22).
   - model: authentik_policies_expression.expressionpolicy
     id: proxmox-admins-members
     identifiers:
@@ -40,7 +34,7 @@ entries:
     attrs:
       name: proxmox-admins-members
       expression: |
-        return request.user.groups.filter(name="proxmox-admins").exists()
+        return request.user.groups.filter(name="homelab-admins").exists()
 
   - model: authentik_providers_oauth2.oauth2provider
     id: proxmox-provider

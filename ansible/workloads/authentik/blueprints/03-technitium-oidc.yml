@@ -1,8 +1,8 @@
 # Technitium DNS console OIDC application (ADR 40 / ADR 44, #226; runbook 56).
-# Login gate lives here, roles live in Technitium's group map: only members of the
-# technitium-admins group may complete the OIDC flow (expression policy + binding
+# Login gate lives here, roles live in Technitium's group map: only members of the shared
+# homelab-admins group (blueprint 00) may complete the OIDC flow (expression policy + binding
 # below, same pattern as 02-proxmox-oidc.yml), and the Technitium side maps
-# technitium-admins → local Administrators (console: Administration → SSO Providers).
+# homelab-admins → local Administrators (API: /api/admin/sso/set).
 #
 # Redirect URI: the console is published at https://dns.internal (edge Caddy →
 # 127.0.0.1:5380, runbook 37); Technitium's SSO callback is /sso/callback, so the
@@ -15,10 +15,10 @@
 # Entitlements mapping carries "entitlements" + "roles". Both mappings are
 # attached below so the Group Map remote name matches either claim; see runbook
 # 56 §2/§4 for the scope field and the verify-which-claim gate step.
-# The application entitlement ("technitium-admins", bound to the group) is
-# created at execution via the API (runbook 56 §2) — its blueprint attrs are
-# ⚠ unverified against the live schema at authoring time; declare it here once
-# validated.
+# The application entitlement object was NOT created — runbook 56 §2 step 5 was
+# cancelled after the live gate proved the "groups" claim is sufficient
+# (2026-12-22). The entitlements scope mapping above is retained
+# compatibility-only; no entitlement object is required.
 #
 # client_secret is NOT in Git and NOT in AKV: authentik auto-generates it at import;
 # it is read once via the API at execution and handed to the operator for the
@@ -31,14 +31,8 @@ metadata:
   labels:
     homelab: "true"
 entries:
-  - model: authentik_core.group
-    id: technitium-admins
-    identifiers:
-      name: technitium-admins
-    attrs:
-      name: technitium-admins
-      is_superuser: false
-
+  # Legacy policy name kept for identifier stability (live pk 9d318834…); the gate
+  # group is the shared homelab-admins from blueprint 00 (consolidation 2026-12-22).
   - model: authentik_policies_expression.expressionpolicy
     id: technitium-admins-members
     identifiers:
@@ -46,7 +40,7 @@ entries:
     attrs:
       name: technitium-admins-members
       expression: |
-        return request.user.groups.filter(name="technitium-admins").exists()
+        return request.user.groups.filter(name="homelab-admins").exists()
 
   - model: authentik_providers_oauth2.oauth2provider
     id: technitium-provider

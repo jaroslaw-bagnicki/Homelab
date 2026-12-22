@@ -12,6 +12,9 @@ lab's domain ([ADR 55](55-withdraw-freeipa-domain.md)). See the amendment note b
 [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)): the guest takes the freed LXC 250 / `.250`
 slot on `pve2`, and the backup pair's target is **interim restic → Backblaze B2** (ADR 49/50) until the
 TrueNAS target exists. See the amendment note below.
+**Amended:** 2026-12-22 — the human admin planes share one gate group **`homelab-admins`** (was per-app
+`proxmox-admins` / `technitium-admins`): one-operator fleet, per-app groups bought nothing.
+`homelab-ssh` stays separate (SSH certificate minting). See the amendment note below.
 
 > ⚠ **Read the amendment first.** The user source is **Authentik-local users** — decisions #4 and #11
 > below still describe the withdrawn FreeIPA-source design and are **historical**. The amendment note at
@@ -195,6 +198,18 @@ parameters are pinned now:
 
 What does not change: host `pve2`, `auth.internal` over a `step-ca` leaf, local users as the only
 source, the two integration patterns, LAN-only scope, the backup pair restored together.
+
+### Amendment — 2026-12-22 — single admin gate group
+
+Operator decision during runbook 56 execution: the human admin planes (Proxmox UI,
+Technitium console, future consoles) share one Authentik group **`homelab-admins`**
+(blueprint 00) instead of per-app groups. Rationale: single-operator fleet — the
+least-privilege benefit of per-app groups only materializes with a second human user.
+`homelab-ssh` remains separate: it gates SSH certificate minting, a different
+capability class. Consequence: anyone added to `homelab-admins` later gains every
+admin plane at once; re-introduce per-app groups if a scoped human ever appears.
+Legacy groups/policies (`proxmox-admins`, `technitium-admins` and their policies)
+are emptied but kept as tombstones pending deletion confirmation.
 
 ## References
 
