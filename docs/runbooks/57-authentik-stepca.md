@@ -14,6 +14,8 @@
 > (OIDC login as `jarek` → certificate principal `jarek` → `ssh fleetadm@<host>`
 > verified on lab + pve1) (restructured 2026-12-22 into detection / CA side / host
 > mapping / gate, mirroring runbooks 55–56).
+> Post-gate 2026-12-22: provisioner renamed `oidc` → `authentik` (operator request) —
+> daily command: `step ssh login --provisioner authentik`.
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
 > SSO) executed 2026-12-22 (PR #238); this runbook's remaining steps stay ⏸ operator
 > confirmation.
@@ -179,7 +181,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
    `authentik-stepca-discovery-url` in `homelab-bysxdb-kv`, staged to tmpfs (0600),
    then on `ca` as root:
    ```sh
-   step ca provisioner add oidc --type OIDC --ssh --listen-address 127.0.0.1:10000 \
+   step ca provisioner add authentik --type OIDC --ssh --listen-address 127.0.0.1:10000 \
      --client-id "$CLIENT_ID" --client-secret "$CLIENT_SECRET" \
      --configuration-endpoint "$DISCOVERY_URL" \
      --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
@@ -190,7 +192,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
    truth in Git: `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`; applied live
    on `ca` as root:
    ```sh
-   step ca provisioner update oidc --ssh-template /path/to/oidc.tpl \
+   step ca provisioner update authentik --ssh-template /path/to/oidc.tpl \
      --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
@@ -347,7 +349,7 @@ Without this section, §3 issues a certificate **no host accepts**.
 1. **Root cert** — fetched per the fingerprint-pinned `step ca root` flow on the
    operator workstation.
 2. **Member path** —
-   `step ssh login --provisioner <name> --ca-url https://ca.internal:9000 --root ./root_ca.crt`
+   `step ssh login --provisioner authentik --ca-url https://ca.internal:9000 --root ./root_ca.crt`
    → browser opens `auth.internal` → log in as `jarek` + MFA → code returns to the
    CLI → token presented to step-ca → short-lived SSH certificate for principal
    `jarek` lands in the ssh-agent.
@@ -381,8 +383,18 @@ still issue as before.
 > `/root/step-ca.service.bak-20261222` removed on `ca`.
 > Environment notes for repro: the step CLI *requires* `--root` (no system-store
 > fallback) — solved on the operator machine with `step ca bootstrap` (defaults in
-> `~/.step/config/defaults.json`, so plain `step ssh login --provisioner oidc`
+> `~/.step/config/defaults.json`, so plain `step ssh login --provisioner authentik`
 > works); the root fingerprint must be passed lowercase without colons.
+>
+> **Execution record — 2026-12-22 (post-gate provisioner rename)** · operator go:
+> `step ca provisioner update oidc --name authentik` via admin API on `ca` + restart;
+> health ok, live list shows `authentik` (OIDC) alongside the six other provisioners;
+> CLI verified accepting `--provisioner authentik` (`✔ Provisioner: authentik (OIDC)
+> [client: step-ca]`). Authentik side (application/provider `step-ca`, client ID,
+> redirect URI) untouched — only the CA-side label changed. Historical records above
+> refer to the original name `oidc`; the template file `files/ssh/oidc.tpl` and its
+> fail-message strings still say `oidc` (cosmetic, left for CR-thread stability).
+> Daily command is now `step ssh login --provisioner authentik`.
 
 ## Verification Checklist
 
@@ -391,7 +403,8 @@ still issue as before.
       `preferred_username: jarek` + `homelab-ssh` group claim (executed as runbook 54 §8)
 - [x] §2 detection 2026-12-22: KV values present; live provisioner list (no OIDC yet),
       policy audit confirmed, CLI 0.31.1 flags recorded
-- [x] §3 steps 1–5 done 2026-12-22 — `oidc` provisioner + template + policy live after
+- [x] §3 steps 1–5 done 2026-12-22 — `authentik` provisioner (renamed from `oidc`
+      post-gate) + template + policy live after
       restart; list shows OIDC, health ok, machine provisioners re-proven
 - [x] §3 step 6 done 2026-12-22 — `admin@internal` `enableSSHCA: false` live +
       role-controlled; negative test refused (`sshCA is disabled for jwk provisioner
@@ -416,9 +429,6 @@ still issue as before.
   until this runbook's §5 gate passes; must never block `akadmin`.
 - **PR close-out** — §5 gate passed 2026-12-22; record the execution in #166 and
   close it (operator action, with the PR #239 merge).
-- **Provisioner rename `oidc` → `authentik`** — operator asked 2026-12-22, deferred
-  until after the gate; on operator go: admin-API rename on `ca` + runbook/role
-  reference updates (command becomes `--provisioner authentik`).
 
 ## References
 
