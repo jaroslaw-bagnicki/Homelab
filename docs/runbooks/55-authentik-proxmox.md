@@ -8,8 +8,9 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: §1–§2 done 2026-12-22** (execution records below); §3–§4 await operator
-> confirmation, one step at a time (PR #235, branch `docs/runbook-55-execution`).
+> **Status: §1–§3 done 2026-12-22** (execution records below — §3 includes a
+> secret-exposure incident, rotated and verified); §4 awaits operator confirmation,
+> one step at a time (PR #235, branch `docs/runbook-55-execution`).
 > Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
 ## Why
@@ -111,7 +112,7 @@ below). pve1's previous root password is invalid since then.
 > - **Done:** operator verified `root@pam` browser login on **both** nodes with the new
 >   KV password (reported 2026-12-22) — §2 complete; §3 may proceed.
 
-## 3. Proxmox side — realm + user + ACL ⏸ (run on `pve1`; cluster-wide `/etc/pve`)
+## 3. Proxmox side — realm + user + ACL ✅ done 2026-12-22 (run on `pve1`; cluster-wide `/etc/pve`)
 
 ```bash
 # realm (client_id is the literal `proxmox`; client-key = the secret read in §1,
@@ -145,6 +146,34 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 - Writes land in `/etc/pve/domains.cfg` + `/etc/pve/user.cfg`, synced cluster-wide by pmxcfs.
 - Rollback: `pveum acl delete / -user jarek@authentik`,
   `pveum user delete jarek@authentik`, `pveum realm delete authentik`.
+- Verification hygiene: never print config lines containing secrets — `domains.cfg`
+  uses whitespace-separated `key value` pairs, so redact by **replacing the whole
+  line**, never by pattern-matching the value format (2026-12-22 incident, record below).
+
+> **Execution record — 2026-12-22 (§3)** · operator-confirmed ("go with step 3"):
+>
+> - **Detection:** pve1 reaches the Authentik discovery URL (200); realms before:
+>   pam/pve only; users before: root@pam only.
+> - **Realm + user + ACL:** `pveum realm add authentik --type openid … --autocreate 1
+>   --default 1` (client secret passed via `$(sudo cat)` from a root-only tmpfs file on
+>   pve1 — never in a command line or transcript), `pveum user add jarek@authentik`,
+>   `pveum acl modify / -user jarek@authentik -role Administrator` — all OK.
+> - **Propagation verified on both nodes:** realm `authentik` (openid), user
+>   `jarek@authentik`, ACL `/ Administrator jarek@authentik` present on pve1 AND pve2;
+>   the `domains.cfg` realm line is identical on both (client-key redacted) with
+>   autocreate 1, default 1, scopes, username-claim as designed.
+> - **⚠ Security incident + remediation:** while verifying, a redaction pattern written
+>   for `client-key=` did not match the file's whitespace-separated format
+>   (`client-key <value>`) and **the first client secret printed into the session
+>   transcript**. Remediated immediately: new secret generated (CSPRNG), PATCHed into
+>   the Authentik provider (200, hash-verified), `pveum realm modify authentik
+>   --client-key …` on pve1 (propagated to pve2); hash comparison confirms **both
+>   nodes store the new secret and it matches Authentik** — the exposed value is
+>   invalid everywhere. All tmpfs secret material shredded (controller + pve1).
+> - **Secret custody now:** the client secret exists only in Authentik's DB and both
+>   nodes' `domains.cfg` (cluster-synced) — no AKV copy, no files, no history.
+>
+> **Next:** §4 (operator browser test gate) awaits confirmation.
 
 ## 4. Test gate ⏸ (operator browser)
 
@@ -159,9 +188,9 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 
 ## Verification Checklist
 
-- [ ] §1 blueprint imported; `jarek` in `proxmox-admins`; client secret read once and handed to §3 (nothing persisted); discovery 200
+- [x] §1 blueprint imported; `jarek` in `proxmox-admins`; client secret read once and handed to §3 (nothing persisted); discovery 200
 - [x] §2 `root@pam` rehearsed directly on both nodes (`:8006` each) BEFORE gating; config snapshot taken
-- [ ] §3 realm `authentik` live cluster-wide (autocreate + default); `jarek@authentik` exists with the Administrator ACL
+- [x] §3 realm `authentik` live cluster-wide (autocreate + default); `jarek@authentik` exists with the Administrator ACL
 - [ ] §4 jarek + MFA lands in the UI with Administrator; `root@pam` works with Authentik stopped
 
 ## Follow-ups
