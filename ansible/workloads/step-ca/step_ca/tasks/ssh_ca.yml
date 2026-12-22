@@ -116,10 +116,13 @@
       defaultHostSSHCertDuration: "{{ step_ca_ssh_host_default_duration }}"
       maxHostSSHCertDuration: "{{ step_ca_ssh_host_max_duration }}"
 
+# Plan 01 stage 4 pins admin@internal enableSSHCA: false — the admin JWK authenticates
+# CA administration only; SSH user-cert signing belongs to the identity provisioners
+# (PR #239 CR remark 1). Break-glass SSH remains the fleet key (ADR 28).
 - name: Build the SSH authority policy and admin claims
   ansible.builtin.set_fact:
     step_ca_ssh_admin_claims: >-
-      {{ {} | combine(step_ca_ssh_durations) | combine({'enableSSHCA': true}) }}
+      {{ {} | combine(step_ca_ssh_durations) | combine({'enableSSHCA': false}) }}
     step_ca_ssh_policy:
       user:
         allow:
