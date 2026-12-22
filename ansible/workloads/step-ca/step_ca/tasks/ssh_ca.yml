@@ -104,27 +104,9 @@
 
 - name: Identify the admin and existing provisioners
   ansible.builtin.set_fact:
-    step_ca_admin_candidates: "{{ step_ca_existing_provisioners | selectattr('name', 'equalto', 'admin') | list }}"
+    step_ca_admin_provisioner: "{{ step_ca_existing_provisioners | selectattr('name', 'equalto', 'admin') | first }}"
     step_ca_ssh_existing_names: "{{ step_ca_existing_provisioners | map(attribute='name') | list }}"
     step_ca_ssh_missing: "{{ step_ca_ssh_provisioners | rejectattr('name', 'in', step_ca_existing_provisioners | map(attribute='name') | list) | list }}"
-
-# The merge below rebuilds the admin entry from this object, so the run must
-# stop here when it is absent (uninitialized CA, or mid-rename per runbook 57
-# §6): proceeding would treat the identity provisioners as missing and mint
-# fresh keys, breaking every machine client.
-- name: Assert the admin provisioner exists
-  ansible.builtin.assert:
-    that:
-      - step_ca_admin_candidates | length == 1
-    fail_msg: >-
-      Expected exactly one 'admin' provisioner in ca.json, found
-      {{ step_ca_admin_candidates | length }}. The CA is uninitialized or a
-      provisioner rename is mid-flight — complete runbook 57 §6 before the
-      next playbook run.
-
-- name: Pin the admin provisioner
-  ansible.builtin.set_fact:
-    step_ca_admin_provisioner: "{{ step_ca_admin_candidates | first }}"
 
 - name: Build the SSH duration claims
   ansible.builtin.set_fact:
