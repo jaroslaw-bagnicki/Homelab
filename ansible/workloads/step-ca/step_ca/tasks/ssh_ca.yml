@@ -106,7 +106,7 @@
   ansible.builtin.set_fact:
     step_ca_ssh_legacy_names: >-
       {{ step_ca_existing_provisioners | map(attribute='name') | list
-         | select('match', '@internal$') | list }}
+         | select('search', '@internal$') | list }}
 
 # Renaming must preserve the key material (runbook 57 §6): letting the create
 # path run against legacy names would mint fresh keys and break every machine
