@@ -2,8 +2,12 @@
 - name: Configure ca (private CA guest on pve1) base
   hosts: ca
   become: true
+  # NOTE: deliberately no ca_trust here — documented invariant (host_vars/ca.yml,
+  # playbook-ca-trust.yml, playbook-security.yml): ca manages its own root under
+  # /etc/step-ca/certs and must not receive the fleet root in its system store.
+  # The step-ca service gets scoped outbound trust for OIDC fetches via
+  # SSL_CERT_FILE in step-ca.service.j2 instead (PR #239 CR remark 3).
   roles:
     - common
-    - ca_trust
     - security
     - fluentbit
