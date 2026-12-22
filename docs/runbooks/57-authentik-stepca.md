@@ -1,16 +1,19 @@
 # Authentik + step-ca — OIDC application and CA-side wiring (stage 4, #166)
 
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
-> on 2026-12-20; execution records reference the original numbering. §2 is the CA-side
-> wiring that was always stage 4 scope — authored 2026-12-20, **NOT executed**, every
-> step ⏸ operator confirmation, all flags ⚠ verify against the live CLI/CA at execution.
+> on 2026-12-20; execution records reference the original numbering. §2–§5 are the
+> CA-side wiring + host mapping that was always stage 4 scope — authored 2026-12-20 as
+> §2, restructured 2026-12-22, **NOT executed**, every step ⏸ operator confirmation,
+> all flags ⚠ verify against the live CLI/CA at execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
-> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 pending.**
+> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2–§5 pending**
+> (restructured 2026-12-22 into detection / CA side / host mapping / gate, mirroring
+> runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
-> SSO) executed 2026-12-22 (PR #238); this runbook's §2 stays ⏸ operator confirmation.
+> SSO) executed 2026-12-22 (PR #238); this runbook's §2–§5 stay ⏸ operator confirmation.
 
 ## 1. OIDC application for `step-ca` — done 2026-12-20 (gate proven both directions)
 
@@ -82,8 +85,6 @@
 > - **Stage 3 exit gate PASSED both directions:** non-member refused (no code), member
 >   completes (code → token → claims).
 
-## 2. Wire the CA side + host mapping (stage 4 remainder)  ⏸ needs confirmation per step
-
 > **Design basis — settled with the operator 2026-12-22.** The certificate principal
 > stays the Authentik identity (`jarek`, claim `preferred_username`); **no `jarek` Unix
 > account is created** — OS login stays local
@@ -95,52 +96,79 @@
 > (`no-port-forwarding,no-agent-forwarding,no-X11-forwarding`) — ADR 41 Consequences
 > re-impose the fleet key's caps on the `AuthorizedPrincipalsFile` lines "before the
 > first user certificate is accepted"; exempting the human line would require an ADR 41
-> amendment. Step 5 (host mapping) was added the same day — without it, steps 2–4
-> issue a certificate no host accepts.
+> amendment. §4 (host mapping) was added the same day — without it, §3 issues a
+> certificate no host accepts.
+
+## 2. Detection (read-only)  ⏸ needs confirmation per step
 
 The Authentik side (§1) is done; step-ca itself still has **no OIDC provisioner** —
 `step ca provisioner list` on 2026-12-20 showed only `acme`, `admin@internal`,
-`hosts@internal`, `sshpop`, `agent-ai@internal`, `automation@internal`. Until this
-section runs, `step ssh login --provisioner oidc …` fails CLI-side with
+`hosts@internal`, `sshpop`, `agent-ai@internal`, `automation@internal`. Until the
+CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side with
 "invalid value … for flag '--provisioner'".
 
-1. **Fetch the §1 Key Vault values** (Az PowerShell, never print):
-   `authentik-stepca-client-id`, `authentik-stepca-client-secret`,
-   `authentik-stepca-discovery-url`.
-2. **Add the OIDC provisioner on `ca`** (192.168.2.215) via the admin API pattern of
-   runbook 40 — ⚠ exact `step ca provisioner add` flags against
-   `step ca provisioner add --help` on the live CLI at execution:
-   type OIDC, issuer = the discovery URL, client id/secret from step 1,
+1. **Key Vault values present** — fetch the §1 secrets via Az PowerShell, never
+   print: `authentik-stepca-client-id`, `authentik-stepca-client-secret`,
+   `authentik-stepca-discovery-url`; confirm presence only.
+2. **Live provisioner list** — `step ca provisioner list` on `ca` (192.168.2.215)
+   still shows no OIDC provisioner; `step ca health` → ok.
+3. **Live authority policy audit** — read `authority.policy.ssh` from the live
+   `ca.json`; confirm the pre-§1 audit (2026-12-20) still holds: user principals only
+   `automation` + `agent-ai`, user emails only `@internal`.
+4. **Live CLI flags** — `step ca provisioner add --help` on the live CLI; record the
+   exact OIDC flags (type, issuer, client id/secret, `listenAddress`, SSH template
+   flags) before any change.
+5. **Fleet reachability** — SSH to `ca` works with the fleet certificate
+   (fleet-connect preflight); the runbook 40 admin-API pattern needs the admin
+   credential staged, never printed.
+
+## 3. CA side — OIDC provisioner, policy, restart  ⏸ needs confirmation per step
+
+1. **Add the OIDC provisioner** on `ca` via the admin API pattern of runbook 40 —
+   type OIDC, issuer = the discovery URL, client id/secret from §2 step 1,
    **`listenAddress 127.0.0.1:10000`** — must match §1's strict redirect URI
-   `http://127.0.0.1:10000` (the step CLI binds a random port by default); the SSH
-   certificate template maps `preferred_username` → principal `jarek` (⚠ verify the
-   template flags against the live CLI).
-3. **Extend the authority policy additively** — the pre-§1 audit (2026-12-20) found user
-   principals allowed only `automation` + `agent-ai` and user emails only `@internal`;
-   an OIDC-issued human certificate would be **silently denied**. Allow the human
-   principal `jarek` (claim `preferred_username`, agreed in §1); the email-domain
-   question (`@bagnicki.net`) is resolved at execution against the live `ca.json` and
-   what the certificate template actually places in the principals — ⚠ exact policy
-   JSON shape at execution; machine accounts (`automation`, `agent-ai`) must stay
-   untouched.
-4. **Restart step-ca** — the running authority keeps the provisioner template it loaded
-   at start (runbook 40 finding), so provisioner/policy changes need a restart;
-   then `step ca provisioner list` must show the new OIDC provisioner and
-   `step ca health` → ok.
-5. **Map the human principal to `fleetadm` on the hosts** (added 2026-12-22). One-line
-   change: add `jarek` to `security_ssh_authorized_principals.fleetadm` in
-   `ansible/roles/security/defaults/main.yml` — the template already stamps the ADR 41
-   restriction options on every line. `ansible-lint ansible/roles/security/` before
-   commit; fleet rollout via the node playbooks **after CR** (deploy-after-CR rule —
-   an unreviewed change is never deployed).
-6. **End-to-end test from the operator workstation** (root cert fetched per the
-   fingerprint-pinned `step ca root` flow):
+   `http://127.0.0.1:10000` (the step CLI binds a random port by default).
+2. **SSH certificate template** — maps `preferred_username` → principal `jarek`
+   (⚠ verify the template flags against the live CLI; claim agreed in §1).
+3. **Extend the authority policy additively** — allow the human principal `jarek`;
+   the email-domain question (`@bagnicki.net`) is resolved against the live `ca.json`
+   and what the template actually places in the principals — ⚠ exact policy JSON
+   shape at execution; machine accounts (`automation`, `agent-ai`) must stay
+   untouched. Without this an OIDC-issued human certificate is **silently denied**.
+4. **Restart step-ca** — the running authority keeps the provisioner template it
+   loaded at start (runbook 40 finding), so provisioner/policy changes need a
+   restart.
+5. **Verify the CA side** — `step ca provisioner list` shows the new OIDC
+   provisioner; `step ca health` → ok.
+
+## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ needs confirmation per step
+
+Without this section, §3 issues a certificate **no host accepts**.
+
+1. **One-line defaults change** — add `jarek` to
+   `security_ssh_authorized_principals.fleetadm` in
+   `ansible/roles/security/defaults/main.yml`; the template already stamps the ADR 41
+   restriction options on every line.
+2. **Lint before commit** — `ansible-lint ansible/roles/security/`.
+3. **Rollout after CR** — fleet-wide via the node playbooks (deploy-after-CR rule:
+   an unreviewed change is never deployed); verify
+   `/etc/ssh/auth_principals/fleetadm` on each node lists `jarek`.
+
+## 5. Gate — operator workstation + browser  ⏸ needs confirmation per step
+
+1. **Root cert** — fetched per the fingerprint-pinned `step ca root` flow on the
+   operator workstation.
+2. **Member path** —
    `step ssh login --provisioner <name> --ca-url https://ca.internal:9000 --root ./root_ca.crt`
-   → browser opens `auth.internal` → log in as `jarek` + MFA → code returns to the CLI
-   → token presented to step-ca → short-lived SSH certificate for principal `jarek`
-   lands in the ssh-agent → **`ssh fleetadm@<host>` works** (certificate principal
-   `jarek` accepted for the `fleetadm` account via the step-5 mapping; no `jarek` Unix
-   account exists). A non-`homelab-ssh` user must be refused (the §1 gate).
+   → browser opens `auth.internal` → log in as `jarek` + MFA → code returns to the
+   CLI → token presented to step-ca → short-lived SSH certificate for principal
+   `jarek` lands in the ssh-agent.
+3. **Login works** — `ssh fleetadm@<host>` succeeds (certificate principal `jarek`
+   accepted for the `fleetadm` account via the §4 mapping; no `jarek` Unix account
+   exists).
+4. **Non-member path** — a user outside `homelab-ssh` is refused (the §1 gate).
+5. **Machine provisioners unaffected** — `automation` and `agent-ai` still issue as
+   before.
 
 **Verify:** member obtains a certificate whose principal is `jarek` and logs in as
 `fleetadm`; non-member is refused; machine provisioners (`automation`, `agent-ai`)
@@ -151,17 +179,20 @@ still issue as before.
 - [x] §1 gate proven 2026-12-20 — akadmin (non-member) denied, no code issued; jarek
       (member) received a code, exchanged server-side for an id_token with
       `preferred_username: jarek` + `homelab-ssh` group claim (executed as runbook 54 §8)
-- [ ] §2 OIDC provisioner present on `ca`; authority policy extended; restart done
-- [ ] §2 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`,
+- [ ] §2 detection: KV values present; live provisioner list, policy audit and CLI
+      flags recorded
+- [ ] §3 OIDC provisioner present on `ca`; authority policy extended; restart done;
+      health ok
+- [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`,
       rolled out fleet-wide after CR
-- [ ] §2 end-to-end: `step ssh login` → MFA → certificate for principal `jarek` →
+- [ ] §5 gate: `step ssh login` → MFA → certificate for principal `jarek` →
       `ssh fleetadm@<host>` works; non-member refused; machine provisioners unaffected
 
 ## Follow-ups
 
 - **MFA enforcement** — see [runbook 54](54-deploy-authentik.md) Follow-ups: deferred
-  until this runbook's §2 makes the certificate gate real; must never block `akadmin`.
-- **PR close-out** — record the execution in #166 and close it when §2 passes.
+  until this runbook's §5 gate passes; must never block `akadmin`.
+- **PR close-out** — record the execution in #166 and close it when the §5 gate passes.
 
 ## References
 
