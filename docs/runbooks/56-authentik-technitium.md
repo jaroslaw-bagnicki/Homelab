@@ -1,8 +1,8 @@
 # Authentik + Technitium DNS — SSO for the admin console (dns.internal)
 
-> ⚠ **Status: §1–§3 done 2026-12-22 (§2 step 5 entitlement deferred per operator
-> decision); §4 NOT executed** — every step ⏸ operator
-> confirmation, all flags ⚠ verify against the live console/API at execution.
+> ✅ **Status: executed §1–§4 2026-12-22 — gate passed both directions** (member lands as
+> Administrator via the `groups` claim, non-member refused at the IdP, local admin
+> break-glass works). §2 step 5 entitlement cancelled as not needed (see §4 record).
 > Scope: the Technitium **admin console** only (`https://dns.internal` on `edge`,
 > runbook 37) — the DNS service itself (port 53) is not behind SSO. Local admin
 > login stays as the break-glass path. Decisions:
@@ -71,9 +71,9 @@
    at authoring time): name `homelab-admins`, application = the `technitium`
    app, bound to the `homelab-admins` group. Until the attrs are verified,
    this stays an execution-time API step; the blueprint declaration follows.
-   → **Deferred 2026-12-22 (operator decision, option a)**: the §4 gate test decides
-   whether the `roles` claim is needed; if required, build via custom scope mapping
-   or entitlement research (live schema finding: no user/group binding fields).
+   → **Cancelled 2026-12-22**: the §4 gate proved Technitium consumes the `groups`
+   claim (mapping worked while `roles` was empty) — no entitlement or custom mapping
+   needed (live schema finding: no user/group binding fields on ApplicationEntitlement).
 
 > **Execution record — 2026-12-22 (§2 steps 1–4)** · operator-confirmed go:
 >
@@ -101,8 +101,9 @@
 >   `roles` claim is needed at all (the `groups` claim via the profile mapping is
 >   already emitted; the attached entitlements mapping currently emits
 >   `roles: []`, harmless).
-> - **Step 5 disposition**: deferred per operator decision 2026-12-22 (option a) —
->   the §4 gate test decides whether the `roles` claim is needed.
+> - **Step 5 disposition**: deferred per operator decision 2026-12-22 (option a), then
+>   **cancelled as not needed** — the §4 gate proved Technitium consumes the `groups`
+>   claim (the mapping worked while `roles` was empty).
 
 ## 3. Technitium side — API-driven ✅ done 2026-12-22
 
@@ -175,7 +176,7 @@ break-glass rehearsal.
 >   blueprint-00 draft exists live but is unreferenced — deletion pending operator
 >   confirm at close-out, together with the legacy groups/policies.
 
-## 4. Gate ⏸
+## 4. Gate ✅ done 2026-12-22 (operator browser)
 
 1. Login page shows a **"Login with SSO"** button; `api/status` shows
    `"ssoEnabled":true`.
@@ -191,12 +192,32 @@ break-glass rehearsal.
    mapped-user-only signup, a claim mismatch is the first suspect (adjust the
    Group Map remote name or the scope field accordingly).
 
+> **Execution record — 2026-12-22 (§4 gate, operator browser)** · all gate items passed:
+>
+> - **Member path PROVEN**: SSO login as `jarek` + MFA landed in the console as
+>   **Administrator** — profile shows Type `Remote/SSO`, 2FA `SSO Managed`,
+>   Member Of `Administrators` (screenshot evidence). Username claim used by
+>   Technitium: the email (`jarek@bagnicki.net`).
+> - **Claim question ANSWERED (§4 step 5)**: the mapping worked while the `roles`
+>   claim was empty (no entitlements exist) — Technitium consumes the **`groups`**
+>   claim (profile scope mapping), matching the Pocket-ID guide. The entitlement/
+>   roles path is **not needed**; §2 step 5 is cancelled, not just deferred.
+> - **Non-member path PROVEN**: `akadmin` SSO login refused at the IdP — Authentik
+>   "Permission denied", naming the binding: 'Binding from Technitium DNS #0 to
+>   Policy technitium-admins-members' returned 'False' (screenshot evidence; the
+>   legacy policy name is the stable identifier, its expression now checks
+>   `homelab-admins`).
+> - **Break-glass PROVEN**: local `admin` login works with SSO enabled — profile
+>   shows Type `Local`, Member Of `Administrators` (screenshot evidence).
+> - **SSO button**: login page renders the Single Sign-On option; `/api/status`
+>   → `"ssoEnabled":true` (verified at §3).
+
 ## Verification Checklist
 
 - [x] §1 detection done 2026-12-22 — version 15.6.1 ≥ 15.2, console reachable, break-glass proven (API level; browser rehearsal at §3 step 1)
-- [x] §2 blueprint imported 2026-12-22, `jarek` in `technitium-admins`, secret hand-off executed on-the-fly at §3 (step 5 entitlement deferred per operator decision)
+- [x] §2 blueprint imported 2026-12-22, `jarek` in `technitium-admins`, secret hand-off executed on-the-fly at §3 (step 5 entitlement cancelled — not needed, see §4 record)
 - [x] §3 SSO configured via API 2026-12-22, group map applied, restart survived (DNS watch: 0 failures)
-- [ ] §4 member login lands as Administrator, non-member refused, local admin break-glass works
+- [x] §4 gate passed 2026-12-22 — jarek lands as Administrator (`groups` claim proven), akadmin refused at the IdP (named binding), local admin break-glass works
 
 ## Follow-ups
 
@@ -204,6 +225,9 @@ break-glass rehearsal.
   `DNS Administrators` instead of full `Administrators`.
 - **MFA enforcement gap** — runbook 54 Follow-ups (never block `akadmin`).
 - **Upgrades** — `technitium_upgrade: true` with a deliberate sha256 bump.
+- **Legacy object cleanup** — delete the emptied `proxmox-admins` / `technitium-admins`
+  groups, their now-redundant policies, and the orphaned shared policy (all
+  pending operator confirm — destructive step).
 
 ## References
 
