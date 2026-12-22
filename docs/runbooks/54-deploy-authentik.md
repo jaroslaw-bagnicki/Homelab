@@ -9,15 +9,15 @@
 > ⚠ **Scope.** Stage 3 of [plan 01](../plans/01-identity-and-access-stack.md) — tracked in
 > [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (rescoped successor of
 > #165, closed as not-planned 2026-12-20). Stage 4 (#166, human SSH certificates) consumes
-> the OIDC application delivered in [runbook 56](56-authentik-stepca.md) §1 (moved out
+> the OIDC application delivered in [runbook 57](57-authentik-stepca.md) §1 (moved out
 > of this runbook 2026-12-20). The MIT KDC is stage 6 (ADR 56) — out of scope here.
 >
 > ⚠ **Status: complete — §1–§7 done 2026-12-20.** Each executed § carries an
 > **Execution record** blockquote. **Live execution ran step-by-step with operator
 > confirmation** (the runbook 52 pattern). The consumers of this IdP — the step-ca OIDC
 > application, first protected services, the backup pair — live in
-> runbooks 55–58 (moved from this runbook's former §8–§10): [55](55-authentik-proxmox.md) Proxmox UI SSO ·
-> [56](56-authentik-stepca.md) step-ca · [57](57-netdata-forward-auth.md) Netdata · [58](58-authentik-backup.md) backup.
+> runbooks 55–59 (55, 57, 59 moved from this runbook's former §8–§10): [55](55-authentik-proxmox.md) Proxmox UI SSO ·
+> [56](56-authentik-technitium.md) Technitium console SSO (new 2026-12-22) · [57](57-authentik-stepca.md) step-ca · [59](59-authentik-backup.md) backup.
 
 ## Why
 
@@ -50,7 +50,7 @@ stage 4 / #166). FreeIPA as the user source was withdrawn ([ADR 55](../decisions
   locally; `akadmin` stays break-glass in Key Vault; configuration as **blueprints in
   Git** (`ansible/workloads/authentik/blueprints/`, ADR 44 item 11).
 - **Consumers** — the step-ca OIDC application, first protected services and the
-  backup pair moved to runbooks 55–58 on 2026-12-20; this
+  backup pair moved to runbooks 55–59 on 2026-12-20; this
   runbook ends at §7. Authentik itself is never behind `forward_auth` (login loop).
 
 ## Prerequisites
@@ -239,14 +239,14 @@ without printing (`no_log`).
 
 **Rotation is per-secret — never blanket** (the three values have different lifecycles):
 - **`authentik-secret-key`** — rotating it makes existing encrypted fields and MFA enrolments
-  **unreadable**; rotate only as part of a restore from the backup pair (runbook 58 §1), never in place
+  **unreadable**; rotate only as part of a restore from the backup pair (runbook 59 §1), never in place
   on a live stack.
 - **`authentik-postgres-password`** — editing the env file does **not** change an
   already-initialized PostgreSQL role: rotation requires `ALTER ROLE authentik WITH PASSWORD ...`
   inside the database **and** the Key Vault + env update, then re-run §5.
 - **`authentik-bootstrap-token`** — first-startup-only by design; after initialization it is
   not a rotation path. Break-glass access is the `akadmin` credential (§7); recovery is the
-  backup pair (runbook 58 §1).
+  backup pair (runbook 59 §1).
 
 ## 5. Deploy the stack
 
@@ -351,7 +351,7 @@ against the pinned release.) Then:
    via the Authentik API/CLI against the pinned release — **validate the blueprint
    schema at execution** (it drifts between releases).
 2. Create the **operator user** (`jarek`) locally; add it to **`homelab-ssh`** (the group
-   that gates the step-ca OIDC application — runbook 56 §1) and to the admin group of your choice.
+   that gates the step-ca OIDC application — runbook 57 §1) and to the admin group of your choice.
 3. **Enrol MFA on the uTrust FIDO2 NFC+ token** — **WebAuthn (FIDO2/passkey), not TOTP.**
    The earlier requirement was a *fresh TOTP seed* because the FreeIPA OTP hex is
    compromised in git history (runbook 51/52); enrolling the token as a WebAuthn
@@ -448,14 +448,14 @@ against the pinned release.) Then:
 > pinned at **user-level permission** — `is_superuser: true` and membership in
 > `authentik Admins` — with no passwordless path, so that is a real lockout.
 >
-> **Recommended shape (deferred — runbook 56 §1, not applied):** prefer per-stage scoping over a
+> **Recommended shape (deferred — runbook 57 §1, not applied):** prefer per-stage scoping over a
 > custom flow. Add a second policy binding to that stage: a group policy on `homelab-ssh`
 > with **`negate: false`** at order 20 — bindings are ANDed with the built-in expression,
 > so the stage then applies **only to members**: with `not_configured_action` set to
 > `deny` (or `configure`) a member without a device is refused (or forced to enrol),
 > while non-members — `akadmin` — keep the password-only break-glass path. Enforce
 > strictly only once `akadmin` has a token or a tested break-glass route exists — and
-> only after runbook 56 §1 makes the certificate gate real.
+> only after runbook 57 §1 makes the certificate gate real.
 
 **Verify:** login as `jarek` with MFA works end-to-end (proven 2026-12-20 — device
 `last_used` matches `last_login`); `akadmin` break-glass login documented and tested.
@@ -489,12 +489,12 @@ Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `a
   `negate: false`, order 20) so the stage applies **only to members**, with
   `not_configured_action: deny` — members without a device are refused, non-members
   (`akadmin`) keep the password-only path — once `akadmin` has a token or a tested
-  break-glass route (§7 gap, 2026-12-20). Deliberately deferred until runbook 56 §1 makes the
+  break-glass route (§7 gap, 2026-12-20). Deliberately deferred until runbook 57 §1 makes the
   certificate gate real. **Operator decision 2026-12-20:** MFA enforcement must never
   block `akadmin` — it stays password-only break-glass until it has its own device or a
   tested IdP-independent route.
 - **Stage 4 (#166)** — human SSH certificates consume the OIDC application from
-  [runbook 56](56-authentik-stepca.md) §1; the CA-side wiring (OIDC provisioner +
+  [runbook 57](57-authentik-stepca.md) §1; the CA-side wiring (OIDC provisioner +
   authority policy extension) is authored there.
 - **9443 tightening** — if edge-only restriction of the Authentik HTTPS listener is
   wanted, move the stack to host networking and allow 9443 from `192.168.2.240` only
@@ -514,6 +514,6 @@ Executed on: **2026-12-20** — §1–§7 done, runbook complete. Record each `a
 - [ADR 49](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) · [runbook 07](07-restic-backup.md) — interim backup target
 - [Runbook 33](33-deploy-victorialogs.md) — the LXC + Compose + AKV + verification pattern this runbook mirrors
 - [Runbook 39](39-trust-private-ca.md) — fleet root trust (WebAuthn prerequisite) · [runbook 42](42-pve2-proxmox-node.md) — `pve2` base
-- Runbooks [55](55-authentik-proxmox.md) · [56](56-authentik-stepca.md) · [57](57-netdata-forward-auth.md) · [58](58-authentik-backup.md) — the consumers moved out of this runbook's former §8–§10 (SSO, step-ca OIDC, Netdata forward-auth, backup pair)
+- Runbooks [55](55-authentik-proxmox.md) · [56](56-authentik-technitium.md) · [57](57-authentik-stepca.md) · [59](59-authentik-backup.md) — the Authentik consumers (55, 57, 59 moved out of this runbook's former §8–§10: SSO, step-ca OIDC, backup pair; 56 authored new 2026-12-22; Netdata forward-auth dropped 2026-12-22)
 - [Issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (this stage) · [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) (stage 4) · [#165](https://github.com/jaroslaw-bagnicki/Homelab/issues/165) (closed as not-planned, superseded)
 - [Plan 01](../plans/01-identity-and-access-stack.md) stage 3 · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) (SSH certificates) · [ADR 57](../decisions/57-os-patching-policy.md) (patch class)

@@ -13,8 +13,9 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(docs)** Runbook 56 authored — Technitium DNS console SSO via Authentik OIDC; Netdata forward-auth dropped for now (step-ca 57, backup 59) — [runbook 56](docs/runbooks/56-authentik-technitium.md)
 - **(feat)** Proxmox UI behind Authentik SSO (M4) — operator login with uTrust MFA, non-members refused at the IdP, `root@pam` break-glass rehearsed on both nodes — [runbook 55](docs/runbooks/55-authentik-proxmox.md)
-- **(feat)** Authentik stage 3 executed §1–§8 (2026-12-20): 2026.11.1 healthy on LXC 250 `auth`, `auth.internal` live, WebAuthn MFA + akadmin break-glass verified, step-ca OIDC gate proven both directions; runbook 54 scoped to init (§1–§7) with consumers split into runbooks 55–58 — [runbook 54](docs/runbooks/54-deploy-authentik.md)
+- **(feat)** Authentik stage 3 executed §1–§8 (2026-12-20): 2026.11.1 healthy on LXC 250 `auth`, `auth.internal` live, WebAuthn MFA + akadmin break-glass verified, step-ca OIDC gate proven both directions; runbook 54 scoped to init (§1–§7) with consumers split into runbooks 55–59 — [runbook 54](docs/runbooks/54-deploy-authentik.md)
 - **(chore)** Retire the destroyed cloudlab VPS — config + teardown runbook — [runbook 47](docs/runbooks/47-migrate-cloudlab-docker-to-lab.md) · [runbook 53](docs/runbooks/53-retire-fleet-node.md)
 - **(feat)** Fleet-wide OS patching via `common` — per-class reboots, VictoriaLogs posture; glob-matched origins so Debian patches too — [ADR 57](docs/decisions/57-os-patching-policy.md)
 - **(fix)** Pin the Azure Arc Microsoft repo to its keyring — apt cache updates failed on lab after Microsoft's signing-key rotation — [azure_arc role](ansible/roles/azure_arc/tasks/main.yml)

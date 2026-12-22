@@ -1,4 +1,4 @@
-# step-ca OIDC application (ADR 41 / ADR 44, #226; runbook 56 §1, consumed by stage 4 / #166).
+# step-ca OIDC application (ADR 41 / ADR 44, #226; runbook 57 §1, consumed by stage 4 / #166).
 # Gate: only homelab-ssh members may complete the OIDC flow — the group gate lives at the
 # IdP because self-hosted step-ca has no per-provisioner policy.
 #
@@ -16,7 +16,7 @@
 # - client_secret is deliberately NOT in Git: authentik auto-generates one at import;
 #   it is read once via the API, stored in Key Vault (authentik-stepca-client-secret)
 #   and never printed. The SSH principal claim is preferred_username (agreed
-#   2026-12-20); see runbook 56 §1 note on the CA authority policy allow-lists.
+#   2026-12-20); see runbook 57 §1 note on the CA authority policy allow-lists.
 version: 1
 metadata:
   name: homelab-stepca-oidc

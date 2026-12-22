@@ -2,8 +2,8 @@
 
 > Consumer of the Authentik IdP built in [runbook 54](54-deploy-authentik.md)
 > (§1–§7, executed 2026-12-20). **Scope: the Proxmox UI only** — further planes get
-> their own runbooks (step-ca [56](56-authentik-stepca.md), Netdata
-> [57](57-netdata-forward-auth.md); Grafana not deployed yet). Decisions live in
+> their own runbooks (Technitium [56](56-authentik-technitium.md), step-ca [57](57-authentik-stepca.md);
+> Grafana not deployed yet). Decisions live in
 > [ADR 44](../decisions/44-authentik-identity-provider.md) and
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
