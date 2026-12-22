@@ -8,8 +8,7 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: §1 done 2026-12-22; §2 in progress** (snapshot + break-glass alignment
-> done, browser verification pending — execution record below); §3–§4 await operator
+> **Status: §1–§2 done 2026-12-22** (execution records below); §3–§4 await operator
 > confirmation, one step at a time (PR #235, branch `docs/runbook-55-execution`).
 > Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
@@ -75,7 +74,7 @@ read-back from the Authentik API or the M7 PostgreSQL-dump restore):
 >
 > **Next:** §2 (break-glass rehearsal + config snapshot) awaits operator confirmation.
 
-## 2. Break-glass FIRST + config snapshot ⏸ (operator browser)
+## 2. Break-glass FIRST + config snapshot ✅ done 2026-12-22
 
 1. Rehearse `root@pam` on **both** nodes *directly* — `https://192.168.2.201:8006` (pve1)
    and `https://192.168.2.202:8006` (pve2), realm `pam` — and document it *before*
@@ -96,7 +95,7 @@ Break-glass credential custody: the shared root password for **both** nodes live
 KV as **`proxmox-root-password`** (aligned on both nodes 2026-12-22 — execution record
 below). pve1's previous root password is invalid since then.
 
-> **Execution record — 2026-12-22 (§2, in progress)** · operator-confirmed:
+> **Execution record — 2026-12-22 (§2)** · operator-confirmed:
 >
 > - **Config snapshot:** `/etc/pve` copied to `/root/pve-config-backup-2026-12-22` on
 >   pve1; dir tightened to 0700 root, `priv/authkey.key` kept 0600 inside.
@@ -109,8 +108,8 @@ below). pve1's previous root password is invalid since then.
 >   set on **both** nodes via `chpasswd` over stdin — verified `passwd -S root` →
 >   `P 2026-12-22` on both. tmpfs staging files shredded. **pve1's old root password
 >   is invalid since then** — the KV value is the only working credential on both nodes.
-> - **Pending:** operator browser verification of `root@pam` on both nodes with the
->   new KV password → then §2 is done and §3 may proceed.
+> - **Done:** operator verified `root@pam` browser login on **both** nodes with the new
+>   KV password (reported 2026-12-22) — §2 complete; §3 may proceed.
 
 ## 3. Proxmox side — realm + user + ACL ⏸ (run on `pve1`; cluster-wide `/etc/pve`)
 
@@ -161,7 +160,7 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 ## Verification Checklist
 
 - [ ] §1 blueprint imported; `jarek` in `proxmox-admins`; client secret read once and handed to §3 (nothing persisted); discovery 200
-- [ ] §2 `root@pam` rehearsed directly on both nodes (`:8006` each) BEFORE gating; config snapshot taken
+- [x] §2 `root@pam` rehearsed directly on both nodes (`:8006` each) BEFORE gating; config snapshot taken
 - [ ] §3 realm `authentik` live cluster-wide (autocreate + default); `jarek@authentik` exists with the Administrator ACL
 - [ ] §4 jarek + MFA lands in the UI with Administrator; `root@pam` works with Authentik stopped
 
