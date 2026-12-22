@@ -1,9 +1,22 @@
 ---
-name: Triage Next Item
-description: "Triage the Homelab backlog and recommend the single next item to tackle, weighted by repo momentum. Read-only. Use when: what should I do next, backlog triage, pick the next item, weekly backlog review, triage the issues."
-argument-hint: "Optional focus or constraint (e.g. 'one session max', 'monitoring area', 'docs-only') — leave empty for a full pass"
-agent: plan
+name: triage-next-item
+description: >-
+  Triage the Homelab backlog and recommend the single next item to tackle,
+  weighted by repo momentum. Read-only: writes nothing — no commits, pushes,
+  PRs, file writes, or issue/label/board edits; the operator applies any
+  change. USE FOR: "what should I do next", backlog triage, weekly backlog
+  review, picking the next item, board-tracker reconciliation. DO NOT USE FOR:
+  executing the picked item or making any change.
+when:
+  - user asks what to work on next or "what should I do next"
+  - user asks for backlog triage or a weekly backlog review
+  - user asks to pick the next item or reconcile the overview.md board with the tracker
 ---
+
+# Triage next item
+
+AGENTS.md remains the authority for git and GitHub rules — this skill must
+never contradict it; where they overlap, AGENTS.md wins.
 
 Triage the Homelab backlog and answer one question: **what should I pick up next?** Run it
 weekly, or when the next move is unclear. "Next" means the best progress per session weighted
@@ -13,9 +26,10 @@ by what the repo is **already carrying** — not the oldest issue or the loudest
 issue bodies alone are neither. Cite every claim (path + section, `#NNN`, ADR/runbook); never
 invent an issue, label, board row, or dependency. **Write nothing** — no commit, push, PR, file
 write, or issue/label/board edit; the operator applies. Say so when the honest answer is
-"finish X first". State the run date (`YYYY-MM-DD`), which the windows below depend on. A
-constraint supplied with the invocation is a **hard filter**, applied *before* the momentum
-rules, with excluded candidates named.
+"finish X first". State the run date (`YYYY-MM-DD`), which the windows below depend on. An
+optional focus or constraint may be stated with the request (e.g. "one session max",
+"monitoring area", "docs-only"); it is a **hard filter**, applied *before* the momentum rules,
+with excluded candidates named. No constraint means a full pass.
 
 ## Read — stop once every momentum rule can be evaluated
 
