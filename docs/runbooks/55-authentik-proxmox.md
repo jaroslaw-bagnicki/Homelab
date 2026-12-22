@@ -8,10 +8,10 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: authored 2026-12-22, NOT executed** (PR #235, branch
-> `docs/runbook-55-execution`) — live steps begin after review, step-with-confirmation.
-> Every step ⏸ operator confirmation. Read-only detection done 2026-12-22; Proxmox
-> values verified against the live PVE 9.3.1.
+> **Status: §1 executed 2026-12-22** (Authentik side — execution record below);
+> §2–§4 await operator confirmation, one step at a time (PR #235, branch
+> `docs/runbook-55-execution`). Proxmox values verified against the live PVE 9.3.1
+> on 2026-12-22.
 
 ## Why
 
@@ -42,6 +42,38 @@ read-back from the Authentik API or the M7 PostgreSQL-dump restore):
 3. Read the auto-generated client secret once via the API and hold it for §3 — never
    printed, never written anywhere. The client_id is the literal `proxmox`.
 4. Verify discovery: `https://auth.internal/application/o/proxmox/.well-known/openid-configuration` → 200.
+
+> **Execution record — 2026-12-22 (§1)** · operator-confirmed ("go with runbook
+> execution"), API-driven with the §4 bootstrap token (staged on tmpfs
+> `/dev/shm/ak-token` mode 600, shredded after §1; values never printed):
+>
+> - **Detection (read-only):** bootstrap token still valid post-init; no `proxmox`
+>   provider/app/group existed; discovery 404 pre-import; jarek = pk 5 (groups:
+>   authentik Admins + homelab-ssh). API contract taken from the live schema
+>   (2026.11.1): validate/import take **multipart/form-data** file upload
+>   (`-F file=@…`), response `{imported, logs, success}`.
+> - **Validate:** `success: true, imported: false` — true dry-run; the `model_created`
+>   log lines are simulated events, **nothing persisted** (provider/app/group lists
+>   unchanged afterwards, 0 proxmox events in the audit log).
+> - **Import:** `success: true, imported: true`, no errors/warnings. Created: group
+>   `proxmox-admins` (pk 881ab381…), expression policy `proxmox-admins-members`
+>   (pk 9c8dffaa…), OAuth2 provider `proxmox` (pk 9 — client_id `proxmox`,
+>   confidential, authorization_code, single strict redirect URI
+>   `https://proxmox.internal`, claims in id_token — all verified via GET), application
+>   `proxmox` "Proxmox VE UI" (pk 69f5a34b…), policy binding order 0, enabled,
+>   failure_result=false (pk 2dc04d54…).
+> - **Group membership:** jarek (pk 5) PATCHed into `proxmox-admins` — verified via GET:
+>   now in authentik Admins + homelab-ssh + proxmox-admins.
+> - **Client secret:** read once via API (provider pk 9), staged on tmpfs
+>   `/dev/shm/proxmox-secret` mode 600 for §3 — **never printed, never persisted**, no
+>   AKV copy; shred after §3.
+> - **Discovery:** `…/application/o/proxmox/.well-known/openid-configuration` → **200**
+>   post-import (404 pre-import).
+> - **Environment notes:** `root_ca.crt` was missing from the workspace — fleet root
+>   restaged from KV `ca-root-cert` to `/dev/shm/fleet-root.crt`; SSH agent certificate
+>   (agent-vibe) verified still valid for the §2/§3 host steps.
+>
+> **Next:** §2 (break-glass rehearsal + config snapshot) awaits operator confirmation.
 
 ## 2. Break-glass FIRST + config snapshot ⏸ (operator browser)
 
