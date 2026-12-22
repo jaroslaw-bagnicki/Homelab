@@ -168,13 +168,13 @@ break-glass rehearsal.
 >   `technitium-admins-members` (pk 9d318834…) expressions now check
 >   `homelab-admins` — bindings untouched (REST PATCH on bindings returns HTTP 500
 >   in this Authentik version; identifiers kept stable instead).
-> - **Old groups emptied** (not deleted — deletion pending operator confirm):
->   `proxmox-admins`, `technitium-admins` now have no members.
+> - **Old groups emptied** (deleted at close-out 2026-12-22, see Follow-ups):
+>   `proxmox-admins`, `technitium-admins` had no members.
 > - **Technitium group map updated** via `sso/set`: `homelab-admins → Administrators`
 >   (full config re-POSTed, secret read once again, never printed).
-> - **Loose end**: a shared `homelab-admins-members` policy from an earlier
->   blueprint-00 draft exists live but is unreferenced — deletion pending operator
->   confirm at close-out, together with the legacy groups/policies.
+> - **Loose end resolved 2026-12-22**: the shared `homelab-admins-members` policy
+>   from an earlier blueprint-00 draft was unreferenced and has been deleted at
+>   close-out, together with the legacy groups (see Follow-ups).
 > - **Proxmox SSO re-verified post-consolidation** (operator browser, 2026-12-22):
 >   logout → SSO login still works with the re-pointed `proxmox-admins-members`
 >   expression. The non-member refusal on Proxmox was not re-tested after the
@@ -231,9 +231,13 @@ break-glass rehearsal.
   `DNS Administrators` instead of full `Administrators`.
 - **MFA enforcement gap** — runbook 54 Follow-ups (never block `akadmin`).
 - **Upgrades** — `technitium_upgrade: true` with a deliberate sha256 bump.
-- **Legacy object cleanup** — delete the emptied `proxmox-admins` / `technitium-admins`
-  groups, their now-redundant policies, and the orphaned shared policy (all
-  pending operator confirm — destructive step).
+- **Legacy object cleanup** — ✅ done 2026-12-22 (operator confirm): deleted the
+  emptied `proxmox-admins` / `technitium-admins` groups and the orphaned shared
+  policy `homelab-admins-members` (pk `8590dd52…`) via the API (HTTP 204 each).
+  Verified before deletion: 0 members, no expression/binding/blueprint reference.
+  The live gate policies `proxmox-admins-members` / `technitium-admins-members`
+  were deliberately kept — stable identifiers bound to the apps; post-delete
+  check confirmed both bindings and expressions intact.
 
 ## References
 
