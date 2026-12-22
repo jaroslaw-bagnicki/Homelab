@@ -3,7 +3,7 @@
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
 > on 2026-12-20; execution records reference the original numbering. §2–§5 are the
 > CA-side wiring + host mapping that was always stage 4 scope — authored 2026-12-20 as
-> §2, restructured 2026-12-22; §2 + §3 steps 1–2 executed 2026-12-22, the rest **NOT
+> §2, restructured 2026-12-22; §2 + §3 steps 1–3 executed 2026-12-22, the rest **NOT
 > executed**, every step ⏸ operator confirmation, all flags ⚠ verify against the live
 > CLI/CA at execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
@@ -11,7 +11,7 @@
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
 > ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 detection and §3
-> steps 1–2 done 2026-12-22; §3 steps 3–5 + §4–§5 pending** (restructured 2026-12-22
+> steps 1–3 done 2026-12-22; §3 steps 4–5 + §4–§5 pending** (restructured 2026-12-22
 > into detection / CA side / host mapping / gate, mirroring runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
 > SSO) executed 2026-12-22 (PR #238); this runbook's remaining steps stay ⏸ operator
@@ -147,7 +147,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > - **Fleet reachability** — SSH `fleetadm@192.168.2.215` works with the agent-ai
 >   certificate; admin credential file present on `ca`.
 
-## 3. CA side — OIDC provisioner, policy, restart  ⏸ steps 1–2 done 2026-12-22; steps 3–5 need confirmation
+## 3. CA side — OIDC provisioner, policy, restart  ⏸ steps 1–3 done 2026-12-22; steps 4–5 need confirmation
 
 1. **Add the OIDC provisioner** on `ca` via the admin API pattern of runbook 40 —
    type OIDC, issuer = the discovery URL, client id/secret from §2 step 1,
@@ -203,6 +203,18 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > keyId = preferred_username for audit. Docs note: without a custom template the OIDC
 > default derives principals from the email claim — the template is what keeps option
 > A true. Like step 1, the running authority loads it at the §3 step 4 restart.
+>
+> **Execution record — 2026-12-22 (§3 step 3 of 5)** · operator-confirmed go (all
+> substeps). Additive change only: `authority.policy.ssh.user.allow.principal` is now
+> `["automation", "agent-ai", "jarek"]` — email allow-list unchanged (`["@internal"]`,
+> option A keeps email out of certificates), host policy untouched. Mechanism
+> deviation: the `step ca policy authority ssh user allow principal` admin-API path
+> rejected password-file admin auth in this non-tty session (both flag orderings fell
+> back to interactive login), so the change was made as a backed-up `ca.json` edit
+> instead (backup: `/etc/step-ca/config/ca.json.bak-20261222-step3`, 0600 root,
+> contains the OIDC clientSecret — shred after the §5 gate passes); original 1-space
+> indent preserved, JSON validated, `step ca health` ok. Like steps 1–2, enforcement
+> starts at the §3 step 4 restart.
 
 ## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ needs confirmation per step
 
@@ -244,9 +256,9 @@ still issue as before.
       `preferred_username: jarek` + `homelab-ssh` group claim (executed as runbook 54 §8)
 - [x] §2 detection 2026-12-22: KV values present; live provisioner list (no OIDC yet),
       policy audit confirmed, CLI 0.31.1 flags recorded
-- [ ] §3 OIDC provisioner `oidc` persisted in `ca.json` + SSH template applied
-      (steps 1–2 done 2026-12-22; live list + health verified after the step-4
-      restart); authority policy extended; restart done
+- [ ] §3 OIDC provisioner `oidc` + SSH template + policy extension all persisted in
+      `ca.json` (steps 1–3 done 2026-12-22); live list + health verified after the
+      step-4 restart
 - [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`,
       rolled out fleet-wide after CR
 - [ ] §5 gate: `step ssh login` → MFA → certificate for principal `jarek` →
