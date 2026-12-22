@@ -3,16 +3,17 @@
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
 > on 2026-12-20; execution records reference the original numbering. §2–§5 are the
 > CA-side wiring + host mapping that was always stage 4 scope — authored 2026-12-20 as
-> §2, restructured 2026-12-22; §2 + §3 executed 2026-12-22, §4–§5 **NOT executed**,
-> every step ⏸ operator confirmation, all flags ⚠ verify against the live CLI/CA at
-> execution.
+> §2, restructured 2026-12-22; §2 + §3 + §4 steps 1–2 executed 2026-12-22, the rest
+> **NOT executed**, every step ⏸ operator confirmation, all flags ⚠ verify against the
+> live CLI/CA at execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
-> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 + §3 done
-> 2026-12-22; §4–§5 pending** (restructured 2026-12-22 into detection / CA side / host
-> mapping / gate, mirroring runbooks 55–56).
+> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 + §3 done and
+> §4 steps 1–2 done 2026-12-22 (§4 rollout awaits PR #239 review); §5 pending**
+> (restructured 2026-12-22 into detection / CA side / host mapping / gate, mirroring
+> runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
 > SSO) executed 2026-12-22 (PR #238); this runbook's remaining steps stay ⏸ operator
 > confirmation.
@@ -224,7 +225,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > accepted it. §3 complete — the OIDC provisioner, username-only template, and
 > `jarek` policy extension are all live.
 
-## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ needs confirmation per step
+## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ steps 1–2 done 2026-12-22; step 3 (rollout) awaits PR review
 
 Without this section, §3 issues a certificate **no host accepts**.
 
@@ -236,6 +237,13 @@ Without this section, §3 issues a certificate **no host accepts**.
 3. **Rollout after CR** — fleet-wide via the node playbooks (deploy-after-CR rule:
    an unreviewed change is never deployed); verify
    `/etc/ssh/auth_principals/fleetadm` on each node lists `jarek`.
+
+> **Execution record — 2026-12-22 (§4 steps 1–2 of 3)** · operator-confirmed go
+> (branch work). `jarek` added to `security_ssh_authorized_principals.fleetadm` in
+> `ansible/roles/security/defaults/main.yml` (comment cites runbook 57 §3 / ADR 41);
+> `ansible-lint ansible/roles/security/` passed (0 failures, production profile).
+> Step 3 (fleet rollout via the node playbooks) stays gated on the PR #239 review per
+> the deploy-after-CR rule — an unreviewed change is never deployed.
 
 ## 5. Gate — operator workstation + browser  ⏸ needs confirmation per step
 
@@ -266,8 +274,9 @@ still issue as before.
       policy audit confirmed, CLI 0.31.1 flags recorded
 - [x] §3 done 2026-12-22 — `oidc` provisioner + template + policy live after restart;
       list shows OIDC, health ok, machine provisioners re-proven
-- [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`,
-      rolled out fleet-wide after CR
+- [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`
+      (steps 1–2 done 2026-12-22), rolled out fleet-wide after CR (step 3 pending
+      PR #239 review)
 - [ ] §5 gate: `step ssh login` → MFA → certificate for principal `jarek` →
       `ssh fleetadm@<host>` works; non-member refused; machine provisioners unaffected
 
