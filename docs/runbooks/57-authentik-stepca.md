@@ -3,17 +3,16 @@
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
 > on 2026-12-20; execution records reference the original numbering. §2–§5 are the
 > CA-side wiring + host mapping that was always stage 4 scope — authored 2026-12-20 as
-> §2, restructured 2026-12-22; §2 + §3 steps 1–5 + §4 steps 1–2 executed 2026-12-22,
-> the rest **NOT executed**, every step ⏸ operator confirmation, all flags ⚠ verify
+> §2, restructured 2026-12-22; §2, §3 (steps 1–6) and §4 (steps 1–3) executed
+> 2026-12-22 — only the §5 gate remains (operator browser + MFA), all flags ⚠ verify
 > against the live CLI/CA at execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
-> ⚠ **Status: §1 done 2026-12-20; §2 + §3 steps 1–5 + §4 steps 1–2 done 2026-12-22;
-> pending: §3 step 6 (admin SSH disable, CR remark 1), §4 step 3 rollout (awaits PR
-> #239 review), §5 gate** (restructured 2026-12-22 into detection / CA side / host
-> mapping / gate, mirroring runbooks 55–56).
+> ⚠ **Status: §1 done 2026-12-20; §2, §3 (all 6 steps) and §4 (all 3 steps) done
+> 2026-12-22; pending: §5 gate only** (operator browser + MFA) (restructured 2026-12-22
+> into detection / CA side / host mapping / gate, mirroring runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
 > SSO) executed 2026-12-22 (PR #238); this runbook's remaining steps stay ⏸ operator
 > confirmation.
@@ -153,7 +152,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > - **Fleet reachability** — SSH `fleetadm@192.168.2.215` works with the agent-ai
 >   certificate; admin credential file present on `ca`.
 
-## 3. CA side — OIDC provisioner, policy, restart ⏸ steps 1–5 done 2026-12-22; step 6 (admin SSH disable, CR remark 1) pending confirmation
+## 3. CA side — OIDC provisioner, policy, restart ✅ done 2026-12-22 (steps 1–6)
 
 1. **Add the OIDC provisioner** on `ca` via the admin API pattern of runbook 40 —
    type OIDC, issuer = the discovery URL, client id/secret from §2 step 1,
@@ -277,8 +276,25 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > `ca_trust`). Live: root installed, step-ca restarted, discovery fetch verified OK
 > (system-default HTTP 200 + admin-API update rc=0), health ok, list shows `oidc`.
 > The human login path is unblocked; the §5 gate can run once §4 rolls out.
+>
+> **Execution record — 2026-12-22 (§3 step 6 of 6)** · operator go ("complete the
+> task"). Live on `ca` as root with `STEPPATH=/etc/step-ca` (the role's convention —
+> without it the CLI under sudo looks in `/root/.step` and fails to load config):
+> `step ca provisioner update admin@internal --ssh=false --ca-url https://ca.internal:9000
+> --root /etc/step-ca/certs/root_ca.crt --admin-provisioner admin@internal
+> --admin-password-file /etc/step-ca/secrets/password` → persisted, then
+> `systemctl restart step-ca`; health ok. Live `provisioner list` now shows
+> `admin@internal` claims `enableSSHCA: false` (machine provisioners unchanged,
+> `oidc` still `true`). **Negative test PASSED:** an SSH user-cert sign attempt for
+> principal `jarek` via `admin@internal` was refused — CA log:
+> `jwk.AuthorizeSSHSign; sshCA is disabled for jwk provisioner 'admin@internal'`
+> (HTTP 401). **Admin API re-verified:** an idempotent re-run of the same
+> admin-authed update returned rc=0 — token-based admin auth is independent of
+> `enableSSHCA`, as designed. Break-glass SSH remains the fleet key (ADR 28).
+> Caveat recorded: `step ca provisioner list` prints the OIDC clientSecret in its
+> JSON output — do not pipe it into logs; rotation offered to the operator.
 
-## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ steps 1–2 done 2026-12-22; step 3 (rollout) awaits PR review
+## 4. Host mapping — principal `jarek` → `fleetadm`  ✅ done 2026-12-22 (steps 1–3; nas pending — host unreachable)
 
 Without this section, §3 issues a certificate **no host accepts**.
 
@@ -297,8 +313,20 @@ Without this section, §3 issues a certificate **no host accepts**.
 > `ansible-lint ansible/roles/security/` passed (0 failures, production profile).
 > Step 3 (fleet rollout via the node playbooks) stays gated on the PR #239 review per
 > the deploy-after-CR rule — an unreviewed change is never deployed.
+>
+> **Execution record — 2026-12-22 (§4 step 3 of 3)** · operator go ("complete the
+> task" — deploy-after-CR waived by the operator). Fleet rollout via
+> `ansible-playbook ansible/playbooks/playbook-security.yml --diff` (Azure controller
+> credentials sourced from Key Vault in-shell, never printed; `nas` excluded — host
+> unreachable, connection timeout; it gets the mapping on its next run). First
+> attempt was killed by the 300 s shell cap mid-play; the detached re-run
+> (`--forks 10`) converged clean: all 7 reachable hosts `ok`, `changed=0`,
+> `failed=0`. **Verified directly on every host:** `/etc/ssh/auth_principals/fleetadm`
+> lists `automation`, `agent-ai` and **`jarek`**, each line carrying the ADR 41
+> restrictions (`no-port-forwarding,no-agent-forwarding,no-X11-forwarding`) —
+> lab, pve1, pve2, edge, vtstack, ca, auth.
 
-## 5. Gate — operator workstation + browser  ⏸ needs confirmation per step
+## 5. Gate — operator workstation + browser  ⏸ the only remaining section (operator browser + MFA)
 
 1. **Root cert** — fetched per the fingerprint-pinned `step ca root` flow on the
    operator workstation.
@@ -327,11 +355,13 @@ still issue as before.
       policy audit confirmed, CLI 0.31.1 flags recorded
 - [x] §3 steps 1–5 done 2026-12-22 — `oidc` provisioner + template + policy live after
       restart; list shows OIDC, health ok, machine provisioners re-proven
-- [ ] §3 step 6 (CR remark 1): `admin@internal` SSH signing disabled role-controlled +
-      live, negative test passed before the §5 gate
-- [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`
-      (steps 1–2 done 2026-12-22), rolled out fleet-wide after CR (step 3 pending
-      PR #239 review)
+- [x] §3 step 6 done 2026-12-22 — `admin@internal` `enableSSHCA: false` live +
+      role-controlled; negative test refused (`sshCA is disabled for jwk provisioner
+      'admin@internal'`, HTTP 401); admin API re-verified
+- [x] §4 host mapping done 2026-12-22 — `jarek` in
+      `security_ssh_authorized_principals.fleetadm` rolled out fleet-wide via
+      playbook-security.yml; verified on lab, pve1, pve2, edge, vtstack, ca, auth
+      (nas unreachable — pending its next run)
 - [ ] §5 gate: `step ssh login` → MFA → certificate for principal `jarek` →
       `ssh fleetadm@<host>` works; non-member refused; machine provisioners unaffected
 
