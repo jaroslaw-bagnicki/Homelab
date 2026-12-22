@@ -151,6 +151,16 @@ break-glass — outside daily use — and use Authentik as the human identity so
 - **The implementation belongs in the existing recipes** — the `step_ca` role for `ca.json` and key
   custody, `ca_trust` for distribution, `security` for `sshd`. No new workload is created.
 
+> **Amendment 2026-12-22 (milestone 4 delivered — #166, PR #239):** the transition state above is over —
+> humans authenticate through Authentik OIDC in production (runbook 57 §1–§5 executed; gate passed:
+> login as `jarek` → certificate principal `jarek` → `ssh fleetadm@<host>`; non-member refused;
+> `admin@internal` SSH signing disabled and negative-tested). The fleet key remains break-glass only.
+> Operational refinement to the consequences: the full `step ssh config` managed mode (Match exec +
+> ProxyCommand) was evaluated on the operator machine and **rejected** — it puts the CA on the critical
+> path for *every* ssh connection, contradicting "CA down means no new certificates, not no SSH".
+> Client host trust uses the static `@cert-authority` known_hosts line instead (verified with a
+> CA-only known_hosts file under strict checking).
+
 ### Alternatives Considered
 
 - **Keep the static fleet key as the steady state** ([ADR 28](28-fleet-admin-account-and-key.md)) —
