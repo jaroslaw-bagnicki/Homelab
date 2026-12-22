@@ -37,7 +37,7 @@ Lab, Edge and `pve2` stream to the Parent on the `pve1` node; the NAS joins when
 
 > **Execution note.** Run this runbook **from a LAN workstation** (`192.168.2.0/24`) with an identity
 > in `ssh-agent` — the `automation` certificate or the break-glass fleet key (see the
-> [`fleet-connect` skill](../../.github/skills/fleet-connect/SKILL.md)) —
+> [`fleet-connect` skill](../../.agents/skills/fleet-connect/SKILL.md)) —
 > `lab`, `edge`, `pve1` and `pve2` are LAN-only. The Parent also reads the stream key from Azure Key Vault,
 > so the controller needs `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` / `AZURE_TENANT_ID` set.
 
