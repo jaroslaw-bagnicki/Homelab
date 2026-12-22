@@ -3,17 +3,17 @@
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
 > on 2026-12-20; execution records reference the original numbering. §2–§5 are the
 > CA-side wiring + host mapping that was always stage 4 scope — authored 2026-12-20 as
-> §2, restructured 2026-12-22; §2 + §3 + §4 steps 1–2 executed 2026-12-22, the rest
-> **NOT executed**, every step ⏸ operator confirmation, all flags ⚠ verify against the
-> live CLI/CA at execution.
+> §2, restructured 2026-12-22; §2 + §3 steps 1–5 + §4 steps 1–2 executed 2026-12-22,
+> the rest **NOT executed**, every step ⏸ operator confirmation, all flags ⚠ verify
+> against the live CLI/CA at execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
-> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 + §3 done and
-> §4 steps 1–2 done 2026-12-22 (§4 rollout awaits PR #239 review); §5 pending**
-> (restructured 2026-12-22 into detection / CA side / host mapping / gate, mirroring
-> runbooks 55–56).
+> ⚠ **Status: §1 done 2026-12-20; §2 + §3 steps 1–5 + §4 steps 1–2 done 2026-12-22;
+> pending: §3 step 6 (admin SSH disable, CR remark 1), §4 step 3 rollout (awaits PR
+> #239 review), §5 gate** (restructured 2026-12-22 into detection / CA side / host
+> mapping / gate, mirroring runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
 > SSO) executed 2026-12-22 (PR #238); this runbook's remaining steps stay ⏸ operator
 > confirmation.
@@ -148,7 +148,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > - **Fleet reachability** — SSH `fleetadm@192.168.2.215` works with the agent-ai
 >   certificate; admin credential file present on `ca`.
 
-## 3. CA side — OIDC provisioner, policy, restart ✅ done 2026-12-22
+## 3. CA side — OIDC provisioner, policy, restart ⏸ steps 1–5 done 2026-12-22; step 6 (admin SSH disable, CR remark 1) pending confirmation
 
 1. **Add the OIDC provisioner** on `ca` via the admin API pattern of runbook 40 —
    type OIDC, issuer = the discovery URL, client id/secret from §2 step 1,
@@ -166,6 +166,14 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
    restart.
 5. **Verify the CA side** — `step ca provisioner list` shows the new OIDC
    provisioner; `step ca health` → ok.
+6. **Disable SSH signing on `admin@internal`** (added 2026-12-22, CR remark 1 on
+   PR #239 — plan 01 stage 4 already pins `enableSSHCA: false`): the human-held admin
+   JWK must not be an alternate path to mint SSH user certificates. Role-controlled
+   (`ssh_ca.yml` admin claims now `enableSSHCA: false`) + live
+   `step ca provisioner update admin@internal --ssh=false`; admin-API auth is
+   token-based and independent of `enableSSHCA`, but re-verify admin calls after.
+   **Negative test before the §5 gate:** an SSH user-cert signing attempt via
+   `admin@internal` is refused; break-glass SSH remains the fleet key (ADR 28).
 
 > **Execution record — 2026-12-22 (§3 step 1 of 5)** · operator-confirmed go. First
 > attempt failed at the CA's validation fetch of the discovery URL — `ca` lacked the
@@ -272,8 +280,10 @@ still issue as before.
       `preferred_username: jarek` + `homelab-ssh` group claim (executed as runbook 54 §8)
 - [x] §2 detection 2026-12-22: KV values present; live provisioner list (no OIDC yet),
       policy audit confirmed, CLI 0.31.1 flags recorded
-- [x] §3 done 2026-12-22 — `oidc` provisioner + template + policy live after restart;
-      list shows OIDC, health ok, machine provisioners re-proven
+- [x] §3 steps 1–5 done 2026-12-22 — `oidc` provisioner + template + policy live after
+      restart; list shows OIDC, health ok, machine provisioners re-proven
+- [ ] §3 step 6 (CR remark 1): `admin@internal` SSH signing disabled role-controlled +
+      live, negative test passed before the §5 gate
 - [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`
       (steps 1–2 done 2026-12-22), rolled out fleet-wide after CR (step 3 pending
       PR #239 review)
