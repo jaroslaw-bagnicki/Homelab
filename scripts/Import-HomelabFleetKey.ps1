@@ -12,6 +12,10 @@ if (-not (Get-AzContext)) { Connect-AzAccount -UseDeviceAuthentication -Tenant c
 $key = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv -Name 'fleetadm-key-priv' -AsPlainText -ErrorAction Stop
 if (-not $key) { throw "Secret 'fleetadm-key-priv' is empty or missing." }
 
+# The stored secret may lack the trailing newline (New-HomelabFleetSshKey.ps1 used .Trim() when
+# storing); OpenSSH rejects key files without a terminating newline ("error in libcrypto") — normalize.
+$key = $key.TrimEnd() + "`n"
+
 $null = $key | ssh-add -t 1h -
 if ($LASTEXITCODE -ne 0) { throw "ssh-add failed with exit code $LASTEXITCODE" }
 

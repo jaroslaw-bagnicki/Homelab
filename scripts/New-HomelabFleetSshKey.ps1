@@ -25,8 +25,10 @@ try {
   ssh-keygen -q -t ed25519 -C "fleetadm@homelab" -N '' -f $TempPriv
   if ($LASTEXITCODE -ne 0) { throw "ssh-keygen failed (exit code $LASTEXITCODE)" }
 
+  # Store the key file verbatim — .Trim() would strip the trailing newline after the END line,
+  # and OpenSSH rejects key files without it ("error in libcrypto" on load).
   Set-AzKeyVaultSecret -VaultName $KeyVaultName -Name $SecretName `
-    -SecretValue (ConvertTo-SecureString (Get-Content $TempPriv -Raw).Trim() -AsPlainText -Force) | Out-Null
+    -SecretValue (ConvertTo-SecureString (Get-Content $TempPriv -Raw) -AsPlainText -Force) | Out-Null
 
   New-Item -ItemType Directory -Force -Path (Split-Path $PubDest -Parent) | Out-Null
   Copy-Item $TempPub -Destination $PubDest -Force
