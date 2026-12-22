@@ -28,7 +28,7 @@
 >
 > ⚠ **Execution note.** Author on `docs/private-ca-runbooks`; **run only after CR**. §1–§2 are
 > manual/console on the `pve1` host, reached as `ssh fleetadm@192.168.2.201`; the Ansible steps (§4–§7)
-> run with the fleet key loaded ([`fleet-connect` skill](../../.opencode/skills/fleet-connect/SKILL.md)).
+> run with the fleet key loaded ([`fleet-connect` skill](../../.agents/skills/fleet-connect/SKILL.md)).
 
 ## Why
 

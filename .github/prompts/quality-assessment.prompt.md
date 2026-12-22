@@ -30,7 +30,7 @@ With no argument, run the full assessment.
    `#NNN` issue / PR number. For stated *rules*, quote the line verbatim (short).
 3. **Separate rule from practice.** Label each finding as:
    - **Rule** — stated in an instruction file or skill (`.github/copilot-instructions.md`,
-     `AGENTS.md`, `.github/skills/**/SKILL.md`).
+     `AGENTS.md`, `.agents/skills/**/SKILL.md`, `.github/skills/**/SKILL.md`).
    - **Practice** — visible in the artefacts or in git/GitHub history.
    - **Drift** — a rule and the practice disagree, or two artefacts contradict each
      other. **Drift findings are the highest-value output of this assessment.**
@@ -83,7 +83,7 @@ guess at the missing data.
 
 **Agent customization**
 
-- `.github/skills/**/SKILL.md`, `docs/opencode-customization/**`
+- `.agents/skills/**/SKILL.md`, `.github/skills/**/SKILL.md` (Copilot-harness-specific skills), `docs/opencode-customization/**`
 
 **Infrastructure and code**
 
