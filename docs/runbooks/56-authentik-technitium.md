@@ -38,11 +38,21 @@
    and hand straight to the operator for the console paste (§3) — **not in Git,
    not in AKV** (mirrors the Proxmox decision 2026-12-22; operator confirms at
    execution). Never print it; redact whole lines, never pattern-match values.
-4. ⚠ **Scope note (verified live 2026-12-22):** Authentik has **no dedicated
-   `groups` scope mapping** — the `groups` claim rides the **profile** scope
-   mapping. Set the Technitium scope field to `openid profile email`; if the
-   console insists on the literal `groups` scope, add it and confirm at the §4
-   gate that Authentik tolerates the unknown scope (drop it if the flow errors).
+4. ⚠ **Claim design (verified live 2026-12-22):** Technitium's consumed
+   group-claim name is **not documented** and community reports conflict
+   (Pocket-ID guide: `groups`; Kanidm + Authentik integrations: `roles`).
+   Authentik emits both — the **profile** mapping carries `groups`, the managed
+   **Application Entitlements** mapping carries `entitlements` + `roles` — and
+   the blueprint attaches both, so the Group Map remote name matches either
+   claim. Set the Technitium scope field to `openid profile email entitlements`
+   (the `entitlements` scope activates the roles mapping); if the console
+   rejects an unknown scope, drop it and confirm at the §4 gate which claim
+   Technitium actually consumed.
+5. **Create the application entitlement** via the API (⚠ exact payload against
+   the live schema at `/api/v3/core/application_entitlements/` — attrs unverified
+   at authoring time): name `technitium-admins`, application = the `technitium`
+   app, bound to the `technitium-admins` group. Until the attrs are verified,
+   this stays an execution-time API step; the blueprint declaration follows.
 
 ## 3. Technitium console side (operator browser) ⏸
 
@@ -53,9 +63,11 @@
    - **Metadata Address**: `https://auth.internal/application/o/technitium/.well-known/openid-configuration`
    - **Client ID**: `technitium`
    - **Client Secret**: paste from §2
-   - **Scopes**: `openid profile email` (see §2 step 4)
+   - **Scopes**: `openid profile email entitlements` (see §2 step 4)
    - **Allow Signup**: enabled · **Allow Signup Only for Mapped Users**: enabled
-3. **Group Map**: remote `technitium-admins` → local `Administrators`.
+3. **Group Map**: remote `technitium-admins` → local `Administrators` — the
+   remote name matches either claim (`groups` via profile, `roles`/`entitlements`
+   via the entitlements mapping; see §2 step 4).
 4. **Save** — Technitium restarts its web service to apply the OIDC middleware.
    ⚠ Verify whether the restart also bounces port 53 (`edge` is the sole fleet
    resolver): watch `dig @127.0.0.1 edge.internal` during the save and plan the
@@ -71,6 +83,11 @@
 3. **Non-member path**: `akadmin` (not in `technitium-admins`) is refused — at
    the IdP by the named binding, and at Technitium by the group map.
 4. **Break-glass**: local admin login still works with SSO enabled.
+5. ⚠ **Verify which claim Technitium consumed** (its claim name is undocumented):
+   inspect the token claims at the authorize/token step — if the member lands as
+   Administrators, the matching claim is proven; if login is rejected with
+   mapped-user-only signup, a claim mismatch is the first suspect (adjust the
+   Group Map remote name or the scope field accordingly).
 
 ## Verification Checklist
 
