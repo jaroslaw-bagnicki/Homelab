@@ -1,7 +1,7 @@
 # Authentik + Technitium DNS — SSO for the admin console (dns.internal)
 
-> ⚠ **Status: §1 done; §2 steps 1–4 done 2026-12-22 (step 5 pending operator
-> decision); §3–§4 NOT executed** — every step ⏸ operator
+> ⚠ **Status: §1–§3 done 2026-12-22 (§2 step 5 entitlement deferred per operator
+> decision); §4 NOT executed** — every step ⏸ operator
 > confirmation, all flags ⚠ verify against the live console/API at execution.
 > Scope: the Technitium **admin console** only (`https://dns.internal` on `edge`,
 > runbook 37) — the DNS service itself (port 53) is not behind SSO. Local admin
@@ -42,7 +42,7 @@
 > - Secret hygiene: admin password staged to tmpfs (mode 600) and shredded after
 >   use; only non-secret fields were selected from API responses.
 
-## 2. Authentik side — blueprint `03-technitium-oidc.yml` ⏸ steps 1–4 done 2026-12-22, step 5 pending
+## 2. Authentik side — blueprint `03-technitium-oidc.yml` ✅ steps 1–4 done 2026-12-22; step 5 deferred
 
 1. **Validate + import** the blueprint via the bootstrap-token API (multipart
    `-F file=@...`, the runbook 55 §1 pattern): provider `technitium`
@@ -71,6 +71,9 @@
    at authoring time): name `technitium-admins`, application = the `technitium`
    app, bound to the `technitium-admins` group. Until the attrs are verified,
    this stays an execution-time API step; the blueprint declaration follows.
+   → **Deferred 2026-12-22 (operator decision, option a)**: the §4 gate test decides
+   whether the `roles` claim is needed; if required, build via custom scope mapping
+   or entitlement research (live schema finding: no user/group binding fields).
 
 > **Execution record — 2026-12-22 (§2 steps 1–4)** · operator-confirmed go:
 >
@@ -98,8 +101,10 @@
 >   `roles` claim is needed at all (the `groups` claim via the profile mapping is
 >   already emitted; the attached entitlements mapping currently emits
 >   `roles: []`, harmless).
+> - **Step 5 disposition**: deferred per operator decision 2026-12-22 (option a) —
+>   the §4 gate test decides whether the `roles` claim is needed.
 
-## 3. Technitium side — API-driven ⏸
+## 3. Technitium side — API-driven ✅ done 2026-12-22
 
 Amended 2026-12-22 during execution (operator decision): the SSO config is
 fully API-settable — `GET /api/admin/sso/get` verified live on 15.6.1 returning
@@ -116,21 +121,42 @@ break-glass rehearsal.
    mode 600, shredded after; session token never printed.
 3. **Read the client secret once from Authentik** (provider `technitium`) and
    **POST it straight into Technitium** in the same session —
-   `POST /api/admin/sso/set` ⚠ exact payload confirmed against the live
-   `GET /api/admin/sso/get` schema:
-   - `ssoEnabled=true` · `ssoAuthority=https://auth.internal`
+   `POST /api/admin/sso/set` (form-encoded; format verified against the Technitium
+   source: WebServiceAuthApi.cs + auth.js + common.js `serializeTableData`):
+   - `ssoEnabled=true` · `ssoAuthority=https://auth.internal/application/o/technitium/` (the issuer, from the discovery doc — the base URL would fail issuer validation)
    - `ssoMetadataAddress=https://auth.internal/application/o/technitium/.well-known/openid-configuration`
    - `ssoClientId=technitium` · `ssoClientSecret=<read from Authentik, never printed>`
-   - `ssoScopes=openid profile email entitlements` (see §2 step 4)
+   - `ssoScopes=openid|profile|email|entitlements` (pipe-separated table format, like the group map)
    - `ssoAllowSignup=true` · `ssoAllowSignupOnlyForMappedUsers=true`
-   - `ssoGroupMap=` ⚠ encoding confirmed at execution via set-then-get
-     round-trip: remote `technitium-admins` → local `Administrators`
+   - `ssoGroupMap=technitium-admins|Administrators` (pipe-separated; verified via round-trip)
 4. **Verify the round-trip** — `GET /api/admin/sso/get` echoes the config
    (⚠ never print `ssoClientSecret`); `/api/status` → `"ssoEnabled":true`.
 5. **Restart watch** — the set restarts the web service to apply the OIDC
    middleware. ⚠ Verify whether port 53 also bounces (`edge` is the sole
    fleet resolver): watch `dig @192.168.2.240 edge.internal` from any fleet
    node during the set.
+
+> **Execution record — 2026-12-22 (§3, API-driven)** · operator-confirmed go:
+>
+> - **Payload format verified against the Technitium source** (WebServiceAuthApi.cs,
+>   auth.js, common.js `serializeTableData`): POST form-encoded to
+>   `/api/admin/sso/set`; `ssoScopes` and `ssoGroupMap` are pipe-separated table
+>   data; the GET masks `ssoClientSecret` as `************`.
+> - **Issuer correction applied**: `ssoAuthority` = the full issuer
+>   `https://auth.internal/application/o/technitium/` (from the discovery doc) —
+>   the drafted base URL would have failed issuer validation.
+> - **Set executed**: secret read once from Authentik provider pk 14 (len 128,
+>   never printed) and POSTed in the same session; response `status: ok` echoing
+>   the full config — `ssoEnabled:true`, scopes `[openid, profile, email,
+>   entitlements]`, group map `technitium-admins → Administrators`.
+> - **Round-trip verified**: `GET /api/admin/sso/get` echoes the config;
+>   `/api/status` → `"ssoEnabled":true`; the login page now renders the
+>   Single Sign-On option.
+> - **DNS watch**: 45 × 1 s queries to `192.168.2.240:53` spanning the set and
+>   restart — **0 failures**; the web-service restart did not bounce port 53.
+> - Secret hygiene: admin password, admin session token, bootstrap token and the
+>   watch log all shredded after; the client secret existed only in shell
+>   variables within the single session.
 
 ## 4. Gate ⏸
 
@@ -151,8 +177,8 @@ break-glass rehearsal.
 ## Verification Checklist
 
 - [x] §1 detection done 2026-12-22 — version 15.6.1 ≥ 15.2, console reachable, break-glass proven (API level; browser rehearsal at §3 step 1)
-- [ ] §2 blueprint imported, `jarek` in `technitium-admins`, secret handed over on-the-fly
-- [ ] §3 SSO configured, group map applied, web-service restart survived
+- [x] §2 blueprint imported 2026-12-22, `jarek` in `technitium-admins`, secret hand-off executed on-the-fly at §3 (step 5 entitlement deferred per operator decision)
+- [x] §3 SSO configured via API 2026-12-22, group map applied, restart survived (DNS watch: 0 failures)
 - [ ] §4 member login lands as Administrator, non-member refused, local admin break-glass works
 
 ## Follow-ups
