@@ -1,6 +1,6 @@
 # Authentik + Technitium DNS — SSO for the admin console (dns.internal)
 
-> ⚠ **Status: authored 2026-12-22, NOT executed** — every step ⏸ operator
+> ⚠ **Status: §1 done 2026-12-22; §2–§4 NOT executed** — every step ⏸ operator
 > confirmation, all flags ⚠ verify against the live console/API at execution.
 > Scope: the Technitium **admin console** only (`https://dns.internal` on `edge`,
 > runbook 37) — the DNS service itself (port 53) is not behind SSO. Local admin
@@ -10,7 +10,7 @@
 > [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (milestone
 > placement is the operator's call).
 
-## 1. Detection (read-only) ⏸
+## 1. Detection (read-only) ✅ done 2026-12-22
 
 1. **Version** — Technitium SSO requires **15.2 or later** (vendor docs ⚠ confirm
    against technitium.com at execution). Check the console (Settings) or the API;
@@ -24,6 +24,22 @@
    `https://dns.internal`.
 4. **Authentik bootstrap token** available (runbook 54 §4 pattern; stage to a
    tmpfs file, mode 600, shred after use).
+
+> **Execution record — 2026-12-22 (§1 detection, read-only)** · all four checks
+> passed, no changes made:
+>
+> - **Version 15.6.1** (≥ 15.2 required — no upgrade needed), read from the admin
+>   login response (`info.version`) via `https://dns.internal/api/user/login`.
+> - **Console reachable**: login page HTTP 200 through the `edge` Caddy;
+>   `/api/status` → `{"ssoEnabled":false,"server":"edge.internal","status":"ok"}`.
+> - **Break-glass proven at API level**: local admin login with the AKV
+>   `technitium-admin-password` succeeded (`isSsoUser:false`, token issued but never
+>   printed); the browser rehearsal happens at §3 step 1 (operator logs in as
+>   local admin before SSO is enabled).
+> - **Bootstrap token**: `authentik-bootstrap-token` present + Enabled in
+>   `homelab-bysxdb-kv` (metadata only, value never read).
+> - Secret hygiene: admin password staged to tmpfs (mode 600) and shredded after
+>   use; only non-secret fields were selected from API responses.
 
 ## 2. Authentik side — blueprint `03-technitium-oidc.yml` ⏸
 
@@ -91,7 +107,7 @@
 
 ## Verification Checklist
 
-- [ ] §1 detection done — version ≥ 15.2, console reachable, break-glass rehearsed
+- [x] §1 detection done 2026-12-22 — version 15.6.1 ≥ 15.2, console reachable, break-glass proven (API level; browser rehearsal at §3 step 1)
 - [ ] §2 blueprint imported, `jarek` in `technitium-admins`, secret handed over on-the-fly
 - [ ] §3 SSO configured, group map applied, web-service restart survived
 - [ ] §4 member login lands as Administrator, non-member refused, local admin break-glass works
