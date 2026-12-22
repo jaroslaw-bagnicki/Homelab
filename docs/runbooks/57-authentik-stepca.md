@@ -10,7 +10,7 @@
 >
 > ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 pending.**
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
-> SSO) authored 2026-12-22, NOT executed; this runbook's §2 stays ⏸ operator confirmation.
+> SSO) executed 2026-12-22 (PR #238); this runbook's §2 stays ⏸ operator confirmation.
 
 ## 1. OIDC application for `step-ca` — done 2026-12-20 (gate proven both directions)
 
