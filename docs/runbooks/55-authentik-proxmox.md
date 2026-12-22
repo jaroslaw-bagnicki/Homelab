@@ -8,9 +8,10 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: §1–§3 done 2026-12-22** (execution records below — §3 includes a
-> secret-exposure incident, rotated and verified); §4 awaits operator confirmation,
-> one step at a time (PR #235, branch `docs/runbook-55-execution`).
+> **Status: §1–§3 done 2026-12-22; §4 in progress** (SSO login proven end-to-end —
+> execution record below; break-glass-with-IdP-stopped + negative test pending).
+> The §3 record includes a secret-exposure incident, rotated and verified. One step at
+> a time (PR #235, branch `docs/runbook-55-execution`).
 > Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
 ## Why
@@ -185,6 +186,22 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 3. Optional negative test: `akadmin` (not in `proxmox-admins`) via the OIDC realm →
    Authentik refuses with "Permission denied", no code issued — Proxmox never sees the
    login and no account is provisioned.
+
+> **Execution record — 2026-12-22 (§4, item 1 done)** · operator browser:
+>
+> - **SSO login works end-to-end** (operator screenshot): incognito →
+>   `https://proxmox.internal` → login window pre-selects realm `authentik` (default) →
+>   Authentik + uTrust MFA → back in Proxmox VE 9.3.1 as **`jarek@authentik`**
+>   (top-right) with the Datacenter inventory visible = Administrator rights.
+> - **Agent-side verification (read-only):** Authentik events show `login` →
+>   `authorize_application` for jarek (12:38:42, 12:40:11); pve1 `pvedaemon` log shows
+>   `successful openid auth for user 'jarek@authentik'` (12:38:44, 12:40:12) — the
+>   server-side code exchange succeeded, proving the rotated client secret matches on
+>   both sides. pve2 shows no login (expected — Caddy `lb_policy first` sends proxied
+>   logins to pve1; the cluster-shared `authkey.key` keeps the session valid
+>   cluster-wide).
+> - **Pending:** item 2 (`root@pam` with Authentik stopped, direct on both nodes) and
+>   item 3 (optional `akadmin` negative test).
 
 ## Verification Checklist
 
