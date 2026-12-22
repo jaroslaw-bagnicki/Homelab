@@ -52,10 +52,10 @@ local leg waits for the TrueNAS cutover (#187). **OMV is treated as dead** (oper
 
 | # | Milestone | Owner | Depends on | Exit gate |
 |---|---|---|---|---|
-| **M0** | Decisions | — | — | ADR 49 + ADR 50 **Accepted** ✅; the TrueNAS ADR is written when #187 starts |
-| **M1** | **Off-site foundation (B2)** — account, bucket, keys, Key Vault secrets; Azure Blob POC retired | [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) | — | restic repo on B2 initialized; backup + restore proven from a LAN workstation |
+| **M0** | Decisions | — | — | ADR 49 + ADR 50 **Accepted** ✅; the TrueNAS ADR **Accepted** (not merely written) before M3's pool destruction |
+| **M1** | **Off-site foundation (B2)** — account, bucket, keys, Key Vault secrets; Azure Blob POC retired | [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) | — | restic repo initialized at the stream path runbook 59 uses (`s3:.../homelab-restic/authentik`); backup + restore proven from a LAN workstation |
 | **M2** | **First protected workload — the Authentik pair** — PostgreSQL dump + `AUTHENTIK_SECRET_KEY` | [runbook 59](../runbooks/59-authentik-backup.md) (#226 M7) | M1 | restore rehearsal + rebuild gate proven; RTO recorded |
-| **M3** | **TrueNAS cutover** — #187 rescoped (identity leg, OMV-dead, RAM) | [#187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) | M1–M2 | ZFS mirror on the Beetle serving NFS/SMB; consumers re-pointed |
+| **M3** | **TrueNAS cutover** — #187 rescoped (identity leg, OMV-dead, RAM) | [#187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) | M1–M2 + Accepted TrueNAS ADR + resolved rollback/identity decisions | ZFS mirror on the Beetle serving NFS/SMB over the secure identity path (ADR 56) or an explicit ADR 34 exception row; consumers re-pointed |
 | **M4** | **Local copy leg (copy 2) on TrueNAS** — restic local repo + `vzdump` datastore | owner issue TBD | M3 | a `vzdump` of a pve guest lands on `nas`; file-level restic restore from the NAS proven |
 | **M5** | **Fleet backup jobs** — per-node configs, guests, workloads | per-workload issues | M4 | every node + workload in [workloads.md](../workloads.md) has a scheduled job with a proven restore |
 | **M6** | **Automation** — #13 rescoped to NAS + B2 | [#13](https://github.com/jaroslaw-bagnicki/Homelab/issues/13) | M5 | a newly enrolled node gets backup coverage from the playbook alone |
@@ -67,8 +67,9 @@ local leg waits for the TrueNAS cutover (#187). **OMV is treated as dead** (oper
 [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (B2 off-site) are **Accepted** — the
 direction is settled; what was missing is execution tracking, now
 [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241). The TrueNAS ADR (superseding ADR
-29's OS choice) is written when #187 starts, per the research-settles/ADR-owns pattern. The open
-decisions below are **parked** — the operator takes them when able; each names the milestone it
+29's OS choice) is written when #187 starts, per the research-settles/ADR-owns pattern, and must be
+**Accepted** — with the rollback and identity decisions resolved — before M3's pool destruction. The
+open decisions below are **parked** — the operator takes them when able; each names the milestone it
 blocks.
 
 ## M1 — Off-site foundation (B2) (#241)
@@ -81,11 +82,13 @@ blocks.
   guard).
 - Secrets in Azure Key Vault `homelab-bysxdb-kv`: the B2 S3 credentials + the restic repo key —
   looked up at execution, never printed.
-- **Retire the Azure Blob POC**: storage account `homelabcloud5` + container `backups` + the Arc
-  managed-identity RBAC assignment. It holds only two Opencode snapshots — nothing worth
-  `restic copy`-ing; the operator confirms they are disposable (destructive, confirm at execution).
+- **Retire the Azure Blob POC restic resources**: container `backups` + the Arc managed-identity
+  RBAC assignment — the operator confirmed 2026-12-22 the restic content is disposable (destructive,
+  confirm at execution). The account `homelabcloud5` also serves the documented `opencode-backups`
+  OpenCode session-data path (runbook 15 / ADR 17) — its disposition is a deferred decision (below);
+  the account itself is retired only after that decision lands.
 - Exit gate: `restic init` + a backup + a restore proven from a LAN workstation against the B2
-  repo (`s3:s3.eu-central-003.backblazeb2.com/homelab-restic`).
+  stream repo runbook 59 uses (`s3:s3.eu-central-003.backblazeb2.com/homelab-restic/authentik`).
 
 ## M2 — First protected workload — the Authentik pair (runbook 59, #226 M7)
 
@@ -108,11 +111,13 @@ blocks.
   OMV; the `md0` working-set disposition (stage as rollback per #187 step 1, or abandon) is a
   deferred decision.
 - RAM 8 → 16 GB precedes the cutover (TrueNAS documented floor).
-- The mdadm → ZFS re-pool is **destructive**. With no OMV interim leg, the safety net is the **B2
-  copies from M1/M2** — they must be restore-proven before the pool is destroyed (idea 20: the
-  off-site copy is the safety net during the cutover).
-- Exit gate: ZFS mirror on the Beetle serving the NFS/SMB shares; `nas.internal` via the `edge`
-  Caddy; consumers re-pointed (same-ID NFS storage on pve1/pve2 per #187).
+- The mdadm → ZFS re-pool is **destructive**. The B2 copies from M1/M2 protect the **backup
+  streams only** — they do not cover the Beetle's `md0` working set. The `md0` disposition
+  (deferred decision, below) must be resolved — a separately staged and verified copy, or an
+  explicit declaration that the working set is disposable — **before** the pool is destroyed.
+- Exit gate: ZFS mirror on the Beetle serving the NFS/SMB shares over the secure identity path
+  (ADR 56 `krb5p` / Kerberos SMB) or an explicit ADR 34 exception row; `nas.internal` via the
+  `edge` Caddy; consumers re-pointed (same-ID NFS storage on pve1/pve2 per #187).
 
 ## M4 — Local copy leg (copy 2) on TrueNAS
 
@@ -154,9 +159,10 @@ blocks.
 
 ## Ordering rationale
 
-**Why off-site first.** No hardware dependency, the cheapest milestone, and — with OMV treated as
-dead — the B2 copies from M1/M2 are the *only* safety net during M3's destructive re-pool. They
-must exist and be restore-proven before the TrueNAS cutover starts.
+**Why off-site first.** No hardware dependency, the cheapest milestone, and the earliest proof
+that restic → B2 works end-to-end — the backup streams must be restore-proven before the TrueNAS
+cutover starts (the `md0` working set itself is covered by its own deferred disposition decision,
+not by these copies).
 
 **Why TrueNAS before the local leg.** Copy 2 is built once, on the final appliance (operator
 decision 2026-12-22: OMV is dead). Building it on OMV first would be work thrown away at the
@@ -181,6 +187,7 @@ Parked 2026-12-22 — the operator takes them when able; each names the mileston
 | step-ca backup shape (TPM-bound intermediate) | M5 | needs an ADR 38/41 amendment or explicit acceptance |
 | PBS vs `vzdump` + restic for Proxmox guests | M5, M7 | research 41 stays as analysis |
 | Two Opencode POC snapshots disposable | M1 | the Blob retirement is destructive; operator confirms at execution |
+| OpenCode session-data backup path (`opencode-backups` container, runbook 15 / ADR 17) — migrate to B2, re-point, or retire with runbook 15/ADR 17 amendments | M1 (account retirement) | the account `homelabcloud5` is retired only after this decision lands |
 
 ## Documentation rules for every milestone
 

@@ -180,8 +180,8 @@ where they are proven together.
 
 | Slice | Attaches to | Delivers |
 |---|---|---|
-| Authentik-local `svc-<workload>` service accounts | milestone 3 (#165) | the HTTP identity — no directory object (ADR 45 amendment) |
-| Authentik client-credentials provider | milestone 3 (#165) | the HTTP identity, secret in Key Vault |
+| Authentik-local `svc-<workload>` service accounts | milestone 3 (#226) | the HTTP identity — no directory object (ADR 45 amendment) |
+| Authentik client-credentials provider | milestone 3 (#226) | the HTTP identity, secret in Key Vault |
 | `agent-ai` certificate (opencode, Copilot, Hermes) | milestone 1 (#161 M5) | the shared SSH identity; per-agent key ID for audit |
 | Dev-container credential flow | milestones 1, 3, 4 | fleet root trusted in-container, device flow for the operator, `client_credentials` when unattended |
 | Keytab — **resolved 2026-12-20** by [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md) (Proposed): bare MIT KDC, realm `INTERNAL`; built in milestone 6 | milestone 6 | passwordless SMB for machines and workloads; the TrueNAS POC is the gate |
@@ -271,7 +271,7 @@ adopted; ADR 55 accepts per-service local login.)*
 | ~~Guest backup destination — where VM 250's artefact lives before the NAS exists~~ **Ended 2026-12-19** — the domain is withdrawn (ADR 55); the job and archives are deleted by [runbook 52](../runbooks/52-retire-freeipa-domain.md) §3 | — | — |
 | ~~Principal naming contract — IPA username as the principal~~ **Resolved 2026-11-28** — IPA username (`jarek`); the account is local with password + TOTP (rescoped 2026-11-30); **superseded 2026-12-19** — principals now come from Authentik-local usernames (ADR 44 amendment) | before milestone 4 | — |
 | ~~Operator login — passwordless via FreeIPA external IdP (Entra ID token exchange)~~ **Resolved 2026-11-30** — local user `jarek@bagnicki.net`: one-time initial password set by hand (`ipa passwd jarek`, stored nowhere), first login forces a newly generated password, then TOTP on the uTrust FIDO2 NFC+ token enrolled by hand (`ipa otptoken-add` with no `--key` — seed shown once, never stored; `kinit` = password + OTP, SSH via keyboard-interactive). The Entra external-IdP leg is **withdrawn**; the whole FreeIPA login path is withdrawn with milestone 2 (ADR 55, 2026-12-19) | — | — |
-| Entra ID B2B guest as an Authentik OAuth source | milestone 3 (#165) | **Not adopted** — ADR 44 item 10 stands; research 59 §7 Q1 (VPN?) first; if adopted: ADR 44 amendment, guests group, lands on the existing Authentik-local user, never management planes / SSH certs |
+| Entra ID B2B guest as an Authentik OAuth source | milestone 3 (#226) | **Not adopted** — ADR 44 item 10 stands; research 59 §7 Q1 (VPN?) first; if adopted: ADR 44 amendment, guests group, lands on the existing Authentik-local user, never management planes / SSH certs |
 | Authentik outpost placement and the cross-LAN hop | milestone 3 | embedded outpost over TLS, else an ADR 34 exception row |
 | ~~Which hosts enrol as FreeIPA clients~~ **Withdrawn 2026-12-19** — no clients will enrol (ADR 55) | — | — |
 | ~~HBAC + central `sudo` (refusal proven) — deferred beyond milestone 3~~ **Not adopted 2026-12-19** — ADR 55 accepts per-service local login; revisit on a second human user | — | — |
