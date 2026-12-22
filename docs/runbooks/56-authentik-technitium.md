@@ -175,6 +175,10 @@ break-glass rehearsal.
 > - **Loose end**: a shared `homelab-admins-members` policy from an earlier
 >   blueprint-00 draft exists live but is unreferenced — deletion pending operator
 >   confirm at close-out, together with the legacy groups/policies.
+> - **Proxmox SSO re-verified post-consolidation** (operator browser, 2026-12-22):
+>   logout → SSO login still works with the re-pointed `proxmox-admins-members`
+>   expression. The non-member refusal on Proxmox was not re-tested after the
+>   consolidation (proven pre-consolidation; optional re-check).
 
 ## 4. Gate ✅ done 2026-12-22 (operator browser)
 
