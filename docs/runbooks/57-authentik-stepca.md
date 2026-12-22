@@ -365,9 +365,14 @@ Without this section, §3 issues a certificate **no host accepts**.
 ## 5. Gate — operator workstation + browser  ✅ done 2026-12-22 (PASSED)
 
 1. **Root cert + CA defaults (one-time)** — `step ca bootstrap --ca-url https://ca.internal:9000
-   --fingerprint <lowercase-hex-without-colons>` on the operator machine: downloads the
-   root fingerprint-pinned, stores it in `~/.step/certs/root_ca.crt` and writes
-   `~/.step/config/defaults.json`, so no `--ca-url`/`--root` flags are ever needed again.
+   --fingerprint 0283b26bc20ce76423fe23775e4d61989f1d51f0415c6d751d12c233b6742ce0`
+   on the operator machine: downloads the root fingerprint-pinned, stores it in
+   `~/.step/certs/root_ca.crt` and writes `~/.step/config/defaults.json`, so no
+   `--ca-url`/`--root` flags are ever needed again. The fingerprint is hardcoded
+   deliberately — the fleet root is long-lived (valid 2026-10-11 → 2036-10-08, ~10 y),
+   so the value is stable; it is the same root pinned as `ca_trust_root_sha256` in
+   `ansible/roles/ca_trust/defaults/main.yml` (openssl colon format there — the CLI
+   wants lowercase hex without colons).
 2. **Member path** —
    `step ssh login --provisioner authentik`
    → browser opens `auth.internal` → log in as `jarek` + MFA → code returns to the
