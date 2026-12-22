@@ -30,10 +30,13 @@ step_ca_ssh_user_key_name: homelab-ssh-user-ca
 # the guest address, so loopback would fail validation.
 step_ca_ssh_ca_url: https://ca.internal:9000
 
-step_ca_ssh_user_default_duration: 8h
-step_ca_ssh_user_max_duration: 24h
-step_ca_ssh_host_default_duration: 168h
-step_ca_ssh_host_max_duration: 168h
+# Durations use the Go-normalized form (8h0m0s, not 8h): step-ca persists
+# claims normalized, so raw values would make the ca.json merge rewrite the
+# file and restart the CA on every run.
+step_ca_ssh_user_default_duration: 8h0m0s
+step_ca_ssh_user_max_duration: 24h0m0s
+step_ca_ssh_host_default_duration: 168h0m0s
+step_ca_ssh_host_max_duration: 168h0m0s
 
 # Principal allow-list — every inventory host is admitted; an off-LAN exception must be
 # excluded explicitly here (the retired cloudlab VPS was the only one).

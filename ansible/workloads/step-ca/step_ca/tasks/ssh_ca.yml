@@ -129,10 +129,10 @@
 - name: Build the SSH duration claims
   ansible.builtin.set_fact:
     step_ca_ssh_durations:
-      minUserSSHCertDuration: 5m
+      minUserSSHCertDuration: 5m0s
       defaultUserSSHCertDuration: "{{ step_ca_ssh_user_default_duration }}"
       maxUserSSHCertDuration: "{{ step_ca_ssh_user_max_duration }}"
-      minHostSSHCertDuration: 5m
+      minHostSSHCertDuration: 5m0s
       defaultHostSSHCertDuration: "{{ step_ca_ssh_host_default_duration }}"
       maxHostSSHCertDuration: "{{ step_ca_ssh_host_max_duration }}"
 
@@ -279,7 +279,27 @@
           }, recursive=True)
       }}
 
+# Semantic comparison, not bytes: step-ca re-persists ca.json in its own
+# format (and may reorder the provisioners list) after admin-API calls, so a
+# byte comparison would rewrite the file and restart the CA on every run.
+# Canonical form = key-sorted JSON with the provisioners sorted by name.
+- name: Canonicalize the live and merged configurations
+  ansible.builtin.set_fact:
+    step_ca_live_canonical: >-
+      {{ step_ca_live_config
+         | combine({'authority': step_ca_live_config.authority
+                    | combine({'provisioners': step_ca_live_config.authority.provisioners | default([]) | sort(attribute='name')})},
+                   recursive=True)
+         | to_nice_json }}
+    step_ca_merged_canonical: >-
+      {{ step_ca_ssh_merged_config
+         | combine({'authority': step_ca_ssh_merged_config.authority
+                    | combine({'provisioners': step_ca_ssh_merged_config.authority.provisioners | default([]) | sort(attribute='name')})},
+                   recursive=True)
+         | to_nice_json }}
+
 - name: Write the SSH CA configuration
+  when: step_ca_live_canonical != step_ca_merged_canonical
   ansible.builtin.copy:
     content: "{{ step_ca_ssh_merged_config | to_nice_json }}"
     dest: /etc/step-ca/config/ca.json
