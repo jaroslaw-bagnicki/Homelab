@@ -91,6 +91,21 @@
 >   staged on tmpfs, shredded after; values never printed). Slug `step-ca`, issuer URL
 >   and client ID unchanged — no client impact; blueprint `01-stepca-oidc.yml` updated
 >   to match.
+> - **2026-12-22 — §5 gate fixes (token claims, live + blueprint, no drift left):**
+>   the first real `step ssh login` was refused by the CA twice, both diagnosed from
+>   the CA log: (1) `email is not verified` — Authentik's **stock scope-email mapping
+>   hardcodes `email_verified: False`** (confirmed in the image's own
+>   `/blueprints/system/providers-oauth2.yaml`) and step-ca requires a verified email;
+>   (2) `oidc token missing preferred_username claim` — the step CLI requests only
+>   `openid email` scopes, so the stock *profile* mapping (which carries
+>   `preferred_username`) is never triggered. Fixed via API: custom scope mapping
+>   **`stepca-verified-email`** (scope `email`) returning `email`,
+>   `email_verified: True` and `preferred_username` (from `request.user.username`),
+>   swapped into the provider's `property_mappings` in place of the stock email
+>   mapping (client ID/secret/redirect untouched). Blueprint `01-stepca-oidc.yml`
+>   updated in the same change — the repo matches live. Note: `email_verified: True`
+>   is an administrative assertion — valid here because accounts are admin-created
+>   (no self-service signup, no email verification flow exists in this stack).
 
 > **Design basis — settled with the operator 2026-12-22.** The certificate principal
 > stays the Authentik identity (`jarek`, claim `preferred_username`); **no `jarek` Unix
