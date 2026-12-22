@@ -4,7 +4,7 @@
 > 2026-12-20. **Authored, NOT executed** — every step ⏸ operator confirmation.
 > Decision: [ADR 44](../decisions/44-authentik-identity-provider.md).
 > Execution order: runbook 55 (SSO) first per operator direction 2026-12-20;
-> this runbook vs runbook 56 — operator decides.
+> this runbook vs runbook 57 — operator decides.
 
 ## 1. Netdata behind `forward_auth`  ⏸ needs confirmation
 

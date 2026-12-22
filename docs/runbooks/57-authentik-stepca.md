@@ -10,7 +10,7 @@
 >
 > ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 pending.**
 > Execution order: runbook 55 (SSO) goes first per operator direction 2026-12-20;
-> this runbook vs runbook 57 — operator decides.
+> this runbook vs runbook 58 — operator decides.
 
 ## 1. OIDC application for `step-ca` — done 2026-12-20 (gate proven both directions)
 
