@@ -30,10 +30,13 @@ step_ca_ssh_user_key_name: homelab-ssh-user-ca
 # the guest address, so loopback would fail validation.
 step_ca_ssh_ca_url: https://ca.internal:9000
 
-step_ca_ssh_user_default_duration: 8h
-step_ca_ssh_user_max_duration: 24h
-step_ca_ssh_host_default_duration: 168h
-step_ca_ssh_host_max_duration: 168h
+# Durations use the Go-normalized form (8h0m0s, not 8h): step-ca persists
+# claims normalized, so raw values would make the ca.json merge rewrite the
+# file and restart the CA on every run.
+step_ca_ssh_user_default_duration: 8h0m0s
+step_ca_ssh_user_max_duration: 24h0m0s
+step_ca_ssh_host_default_duration: 168h0m0s
+step_ca_ssh_host_max_duration: 168h0m0s
 
 # Principal allow-list — every inventory host is admitted; an off-LAN exception must be
 # excluded explicitly here (the retired cloudlab VPS was the only one).
@@ -50,22 +53,23 @@ step_ca_ssh_email_domains:
 
 # One JWK per identity class/role. Passwords live in Key Vault; the role only
 # uses them to create the provisioner and never leaves them on the host.
+# Names match the certificate principals (suffix-free).
 step_ca_ssh_provisioners:
-  - name: hosts@internal
+  - name: hosts
     secret: step-ca-ssh-hosts-password
     template: hosts.tpl
     user_default: 5m
     user_max: 5m
     host_default: 168h
     host_max: 168h
-  - name: automation@internal
+  - name: automation
     secret: step-ca-ssh-automation-password
     template: automation.tpl
     user_default: 8h
     user_max: 8h
     host_default: 168h
     host_max: 168h
-  - name: agent-ai@internal
+  - name: agent-ai
     secret: step-ca-ssh-agent-ai-password
     template: agent-ai.tpl
     user_default: 8h
@@ -75,3 +79,23 @@ step_ca_ssh_provisioners:
 
 # Override to skip the Key Vault lookups (tests); normally left empty.
 step_ca_ssh_provisioner_passwords: {}
+
+# Human operator OIDC provisioner (Authentik, runbook 57 §3) — constructed in the
+# ca.json merge like the admin/sshpop entries (ssh_ca.yml), so a fresh CA rebuild
+# recreates the human login path from Git + Key Vault alone and the client secret
+# never appears in a process argv. The client id/secret/discovery URL are
+# published by the runbook 57 §1 blueprint import; a missing secret fails the run
+# loudly (a silent skip would drop the human path unnoticed). Set enabled to
+# false to run the CA without the human login path (an existing entry is then
+# left untouched).
+step_ca_oidc_provisioner:
+  enabled: true
+  name: authentik
+  template: oidc.tpl
+  listen_address: 127.0.0.1:10000
+  client_id_secret: authentik-stepca-client-id
+  client_secret_secret: authentik-stepca-client-secret
+  discovery_url_secret: authentik-stepca-discovery-url
+
+# Override to skip the Key Vault lookups (tests); normally left empty.
+step_ca_oidc_provisioner_secrets: {}

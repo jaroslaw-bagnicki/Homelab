@@ -1,5 +1,5 @@
 {
-{{ if ne .Type "user" }}{{ fail "automation@internal signs user certificates only" }}{{ end }}
+{{ if ne .Type "user" }}{{ fail "automation signs user certificates only" }}{{ end }}
   "type": {{ toJson .Type }},
   "keyId": {{ toJson .KeyID }},
   "principals": ["automation"],

@@ -183,16 +183,25 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
    step ca provisioner add authentik --type OIDC --ssh --listen-address 127.0.0.1:10000 \
      --client-id "$CLIENT_ID" --client-secret "$CLIENT_SECRET" \
      --configuration-endpoint "$DISCOVERY_URL" \
-     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
+   **Role-managed since 2026-12-22** — the `step_ca` role constructs this provisioner
+   directly in the ca.json merge (`ssh_ca.yml`, like the `admin`/`sshpop` entries;
+   `step_ca_oidc_provisioner` in `defaults/main.yml`): KV lookups for the three secrets,
+   template data inlined from `files/ssh/oidc.tpl`, listenAddress — so
+   `step-ca-playbook.yml` alone recreates the human path on a fresh CA, drift in any
+   field corrects on the next run via the existing config-changed restart, and the
+   client secret never appears in a process argv. A missing secret fails the run
+   loudly. The command above remains the manual fallback (names post-§6) and mirrors
+   the live-proven flag set.
 2. **SSH certificate template** — maps `preferred_username` → principal `jarek`
    (claim agreed in §1; flags verified against the live CLI 2026-12-22). Source of
    truth in Git: `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`; applied live
    on `ca` as root:
    ```sh
    step ca provisioner update authentik --ssh-template /path/to/oidc.tpl \
-     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
 3. **Extend the authority policy additively** — allow the human principal `jarek`;
@@ -420,6 +429,57 @@ still issue as before.
 > fail-message strings still say `oidc` (cosmetic, left for CR-thread stability).
 > Daily command is now `step ssh login --provisioner authentik`.
 
+## 6. Provisioner rename — drop the `@internal` suffix ✅ done 2026-12-22
+
+Operator request 2026-12-22: the suffix never had a naming job — certificate principals were
+always suffix-free, and the `@internal` **email allow-list** in the authority policy is a separate
+rule (unchanged). Rename map: `admin@internal`→`admin`, `hosts@internal`→`hosts`,
+`automation@internal`→`automation`, `agent-ai@internal`→`agent-ai`. `acme`, `sshpop` and `authentik`
+are already suffix-free.
+
+**Mechanism (corrected by execution):** `step ca provisioner update <old> --name <new>` works for
+OIDC (proven post-§5: `oidc`→`authentik`) but **fails for JWK provisioners** on CLI 0.31.1 — they
+are keyed `name:fingerprint` in the authority cache, so the rename errors with
+`provisioner <new>:<kid> not found` and persists nothing. The fleet rename therefore edited the
+`name` field directly in `ca.json` with the CA **stopped** (text-level substitution, everything
+else byte-identical), then restarted. Key material, claims, options and templates are untouched,
+so client private keys keep working; only the `--provisioner` name string changes. Existing
+certificates are unaffected (they carry principals, not provisioner names).
+
+1. **Back up and preflight** — on `ca` as root (`STEPPATH=/etc/step-ca`): copy `ca.json` to a
+   root-only backup; `step ca health` → ok.
+2. **Rename with the CA stopped** — `systemctl stop step-ca`, then edit `ca.json`: change each
+   provisioner's `name` field (all four pairs above), validate the JSON, and verify the key
+   material is identical to the backup (everything except the name fields).
+3. **Start and verify** — `systemctl start step-ca`, `step ca health` → ok, names suffix-free;
+   admin-API auth now uses `--admin-provisioner admin`.
+4. **Run the playbooks** — `step-ca-playbook.yml` (first pass applies the template fail-string
+   updates + OIDC entry re-serialization; re-run must be a no-op) and `playbook-security.yml`
+   (host-cert path now uses `hosts`).
+5. **Verify both paths** — machine: `scripts/Get-HomelabSshAgentCert.ps1` issues and
+   `ssh fleetadm@<host>` works; human: `step ssh login --provisioner authentik` still issues for
+   `jarek`. Shred the `ca.json` backup once the gate passes.
+
+**Ordering note:** the rename ran before the PR merge (operator directive) — until the merge,
+`main`'s playbook must not run against the renamed CA (its old names would read as missing).
+Post-merge the repo and the CA agree.
+
+> **Execution record — 2026-12-22 (§6 applied)** · operator-directed ("apply changes"):
+> backup `ca.json.bak-20261222-rename` (0600 root) taken; the first `--name` attempt on
+> `hosts@internal` failed cleanly (authority-cache error, nothing persisted — ca.json verified
+> unchanged afterwards); the ca.json edit renamed all four provisioners with key material
+> verified byte-identical to the backup; restart → health ok, names `acme`, `admin`, `hosts`,
+> `sshpop`, `agent-ai`, `authentik`, `automation`. Admin-API auth with the new `admin` name
+> proven (idempotent update rc=0). Branch playbook: first pass changed=5 (template fail-strings
+> + OIDC re-serialization + restarts), which exposed a **rewrite-restart loop** — the merge wrote
+> raw durations (`5m`) while step-ca persists normalized (`5m0s`), and the write compared bytes
+> while the CA re-persists in its own format. Fixed in the same branch (normalized duration
+> strings + order-insensitive canonical write guard); subsequent runs changed=1 then
+> **changed=0**. Machine path proven: fresh certificate issued through the renamed `agent-ai`
+> (key ID `agent-rename-test`, 8 h validity). Human path: `authentik` OIDC entry verified intact
+> (clientID, discovery endpoint, listenAddress, updated template data) — the browser login test
+> remains with the operator; the backup is shredded after that confirms.
+
 ## Verification Checklist
 
 - [x] §1 gate proven 2026-12-20 — akadmin (non-member) denied, no code issued; jarek
@@ -441,14 +501,13 @@ still issue as before.
       `jarek` (CA log 16:52:17Z) → `ssh fleetadm@lab` + `ssh fleetadm@pve1` verified
       rc=0 with the agent holding only that cert; non-member refusal proven in §1;
       machine provisioners unaffected
+- [x] §6 rename executed 2026-12-22 — suffix-free names live (ca.json edit with CA stopped,
+      key material verified identical to backup); admin auth + machine issuance through the
+      renamed `agent-ai` proven; playbook no-op (changed=0) after the rewrite-loop fix;
+      human browser login + backup shred pending operator
 
 ## Follow-ups
 
-- **Role-managed OIDC provisioner** — follow-up from PR #239 CR round 2: wire `oidc`
-  creation (KV client-id/secret lookups, create-if-missing, template install from
-  `files/ssh/oidc.tpl`, listenAddress) into the `step_ca` role so
-  `step-ca-playbook.yml` recreates the human path on a fresh CA without runbook
-  steps. Until then §3 steps 1–2 above are the reproducible definition.
 - **MFA enforcement** — see [runbook 54](54-deploy-authentik.md) Follow-ups: deferred
   until this runbook's §5 gate passes; must never block `akadmin`.
 - **PR close-out** — §5 gate passed 2026-12-22; record the execution in #166 and

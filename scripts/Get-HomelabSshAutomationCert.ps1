@@ -38,7 +38,7 @@ try {
 
     step ssh certificate `
         --sign `
-        --provisioner 'automation@internal' `
+        --provisioner 'automation' `
         --provisioner-password-file $passwordFile `
         --ca-url 'https://ca.internal:9000' `
         --root $rootFile `

@@ -205,7 +205,7 @@ certificate — one shared principal, a per-agent key ID:
 - LAN-only nodes require the agent to run on a machine on `192.168.2.0/24` (runbooks
   24/25/28/32).
 - The principal is shared by design: a host can deny the AI class, not one agent. Deleting
-  `agent-ai@internal` at the CA revokes the whole class.
+  `agent-ai` at the CA revokes the whole class.
 
 ## Known Pitfalls
 
@@ -293,8 +293,8 @@ read `ansible.cfg` from world-writable directories as a security measure.
 |---|---|
 | SSH user | `fleetadm` (all nodes) |
 | SSH CA | step-ca on `ca`, `https://ca.internal:9000` |
-| AI-agent credential | provisioner `agent-ai@internal`, principal `agent-ai`, ≤ 8 h |
-| Automation credential | provisioner `automation@internal`, principal `automation`, ≤ 8 h |
+| AI-agent credential | provisioner `agent-ai`, principal `agent-ai`, ≤ 8 h |
+| Automation credential | provisioner `automation`, principal `automation`, ≤ 8 h |
 | Principal mapping | `/etc/ssh/auth_principals/<user>` on each host |
 | Client trust | `@cert-authority *.internal,192.168.2.*` in `~/.ssh/known_hosts` |
 | Break-glass key | `homelab-bysxdb-kv/fleetadm-key-priv` (comment `fleetadm@homelab`), 1 h lifetime |

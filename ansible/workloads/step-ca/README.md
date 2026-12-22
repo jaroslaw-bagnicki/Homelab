@@ -39,15 +39,17 @@ sealed key or clobber a CSR awaiting signing.
 - **Native systemd service** — enabled, `restart=on-failure`; no Docker.
 - **ACME provisioner** — added to `ca.json` so the reverse proxy ([#142](https://github.com/jaroslaw-bagnicki/Homelab/issues/142))
   and LAN services renew short-lived leaves automatically.
-- **SSH CA** — host and user signing keys in the TPM, `sshpop` for host renewal, `hosts@internal` for
-  initial host issuance, `automation@internal` for non-agent playbooks and `agent-ai@internal` for the
-  AI-agent class. The SSH templates fix each principal and preserve the requested key ID; the authority
-  policy allows only the fleet names and addresses.
+- **SSH CA** — host and user signing keys in the TPM, `sshpop` for host renewal, `hosts` for
+  initial host issuance, `automation` for non-agent playbooks, `agent-ai` for the
+  AI-agent class and `authentik` (OIDC) for the human operator. The SSH templates fix each principal
+  and preserve the requested key ID; the authority policy allows only the fleet names and addresses.
 - **SSH provisioners via the admin API** — step CLI 0.31 dropped the offline `--ca-config` write, so the
   service is restarted with the merged configuration (tracked in `.active-ca-config.sha256`) before
-  `hosts@internal`, `automation@internal` and `agent-ai@internal` are created against `ca.internal:9000`
+  `hosts`, `automation` and `agent-ai` are created against `ca.internal:9000`
   with the admin password. A failed run therefore leaves `ca.json` ahead of the running service, and the
-  next run restarts it once.
+  next run restarts it once. The `authentik` OIDC provisioner needs no key minting, so it is constructed
+  directly in the ca.json merge (`ssh_ca.yml`) like `admin`/`sshpop` — its client secret never appears
+  in a process argv, and drift in any field corrects on the next run.
 - **Checksum-verified tooling** — the current upstream release, verified against the release
   `checksums.txt` (gate #141: a truncated download produced a false "step-ca is broken" result).
 - **Provisioner password from AKV** — written to a root-only `file://` path, never in the unit's
@@ -97,6 +99,8 @@ name and the ACME provisioner name are **hardcoded in the tasks/templates**. Onl
 | `step_ca_ssh_key_custody` | `tpm` | `tpm` for both SSH CA keys; `file` is the documented fallback and requires an ADR 41 amendment |
 | `step_ca_ssh_hosts` | `groups['all']` — every inventory host | Hosts allowed to receive host certificates |
 | `step_ca_ssh_provisioner_passwords` | `{}` | Override the Key Vault lookups (tests) |
+| `step_ca_oidc_provisioner` | `enabled: true`, name `authentik` | Human operator OIDC provisioner (Authentik, runbook 57 §3); `enabled: false` runs the CA without the human login path |
+| `step_ca_oidc_provisioner_secrets` | `{}` | Override the OIDC Key Vault lookups (tests) |
 
 The repos to install are in `vars/main.yml` (`step_ca_releases`); the exact archive + checksums are
 resolved from the GitHub release API at run time (the `step-kms-plugin` asset is versioned), so the
@@ -114,6 +118,10 @@ current release is installed without pinning. Upgrades follow normal package pra
   The role uses them only to create the provisioners; per-identity passwords are not left on the guest.
 - `ssh-host-ca-pub`, `ssh-user-ca-pub` — the SSH CA public keys, published by
   [`scripts/Set-HomelabSshCaKeys.ps1`](../../../scripts/Set-HomelabSshCaKeys.ps1) after the CA starts.
+- `authentik-stepca-client-id`, `authentik-stepca-client-secret`, `authentik-stepca-discovery-url` —
+  the OIDC client credentials for the `authentik` provisioner, published by the runbook 57 §1
+  blueprint import. The role writes them into ca.json (0600 root) when constructing the provisioner
+  entry; a missing secret fails the run loudly rather than silently dropping the human login path.
 
 ## Deploy
 
