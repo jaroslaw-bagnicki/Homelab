@@ -251,7 +251,7 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > accepted it. §3 complete — the OIDC provisioner, username-only template, and
 > `jarek` policy extension are all live.
 >
-> **Execution record — 2026-12-22 (outbound trust rework, CR remark 3 — in progress)** ·
+> **Execution record — 2026-12-22 (outbound trust rework, CR remark 3 — resolved)** ·
 > the first `oidc` add attempt exposed that `ca` could not validate `auth.internal`'s
 > TLS chain. Root cause: `playbook-ca.yml` omitted `ca_trust`, so the fleet root was
 > never in `ca`'s system store — but `host_vars/ca.yml`, `playbook-ca-trust.yml` and
@@ -264,11 +264,14 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 > process (`/proc/<pid>/environ`) yet the OIDC validation fetch still failed — the
 > step CLI honors `SSL_CERT_FILE` (additive, verified with clean-store tests), the
 > step-ca **server does not**. Unit reverted (backup: `/root/step-ca.service.bak-20261222`;
-> the running process keeps the inert env var until its next restart). **Current
-> state: system store clean (invariant restored), CA healthy, `oidc` provisioner
-> present — but OIDC validation fetches fail, so the human login flow cannot complete
-> until outbound trust is restored. Pending operator decision on amending the
-> documented invariants together with a role-controlled local-root install.**
+> the running process keeps the inert env var until its next restart). **Resolved same
+> day (operator decision):** the documented invariants were amended together
+> (`host_vars/ca.yml`, `playbook-ca-trust.yml`, `playbook-security.yml`, ca_trust README)
+> and the `step_ca` role gained a local-copy task that installs the byte-identical local
+> root into ca's system store (no KV lookup, no drift; `ca` still never receives
+> `ca_trust`). Live: root installed, step-ca restarted, discovery fetch verified OK
+> (system-default HTTP 200 + admin-API update rc=0), health ok, list shows `oidc`.
+> The human login path is unblocked; the §5 gate can run once §4 rolls out.
 
 ## 4. Host mapping — principal `jarek` → `fleetadm`  ⏸ steps 1–2 done 2026-12-22; step 3 (rollout) awaits PR review
 
