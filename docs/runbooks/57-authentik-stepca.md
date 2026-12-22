@@ -9,8 +9,8 @@
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
 > ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 pending.**
-> Execution order: runbook 55 (SSO) goes first per operator direction 2026-12-20;
-> this runbook vs runbook 58 — operator decides.
+> Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
+> SSO) authored 2026-12-22, NOT executed; this runbook's §2 stays ⏸ operator confirmation.
 
 ## 1. OIDC application for `step-ca` — done 2026-12-20 (gate proven both directions)
 
