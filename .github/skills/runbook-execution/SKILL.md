@@ -4,8 +4,8 @@ description: >-
   Executing any docs/runbooks/NN-*.md runbook in the Homelab repo under the
   operator's step-by-step supervision. Defines the binding execution process:
   one step at a time with a stop-and-prompt after each, detection before
-  destruction, inline execution records committed and pushed after every
-  step, and GitHub writes only on explicit operator request.
+  destruction, execution records in the runbook's specified location committed
+  and pushed after every step, and GitHub writes only on explicit operator request.
   USE FOR: executing a runbook, continuing a paused runbook execution,
   operator confirms the next runbook step, recording execution evidence,
   closing runbook trackers.
@@ -33,12 +33,13 @@ skill must never contradict it; where they overlap, AGENTS.md wins.
    detection checks before any change. Every destructive step (delete,
    destroy, purge) requires the operator's explicit confirmation immediately
    before execution, with each artifact confirmed to exist first.
-4. **Document each step inline, immediately after execution.** Add an
-   execution record to the runbook itself — a `> **Execution record —
-   <date>**` blockquote under that step's section — recording what was done,
-   deviations from the runbook's expectations, and evidence. Commit and push
-   after each step so the record is visible; a missing documentation update
-   is a failure, not an oversight.
+4. **Document each step, immediately after execution.** Record what was done,
+   deviations from the runbook's expectations, and evidence in the location and
+   format the runbook itself specifies (e.g. runbook 48's consolidated
+   `## Execution record` at the bottom). When the runbook specifies no
+   location, default to a `> **Execution record — <date>**` blockquote under
+   that step's section. Commit and push after each step so the record is
+   visible; a missing documentation update is a failure, not an oversight.
 5. **Work on a feature branch, visibly checked out.** Never on `main` — per
    the AGENTS.md worktree workflow, or in the primary checkout when the
    operator explicitly demands it. The operator must see the branch checked
