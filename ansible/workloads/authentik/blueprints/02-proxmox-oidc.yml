@@ -1,25 +1,20 @@
 # Proxmox VE UI OIDC application (ADR 44, #226 M4; runbook 55 §1).
 # Authorization lives in Proxmox ACLs, not here: the realm is added with autocreate off
-# and only jarek@authentik pre-created + ACL'd (simplest pattern, operator decision
-# 2026-12-22 — one-operator fleet). Any other Authentik user who completes the flow is
-# refused by Proxmox ("user does not exist"), so no IdP-side policy binding is needed.
+# and only jarek@authentik pre-created + ACL'd, so any other Authentik user who
+# completes the flow is refused by Proxmox ("user does not exist") — no IdP-side
+# policy binding is needed.
 #
 # Redirect URI: PVE 9.3.1 builds redirect_uri from location.origin (verified in
 # /usr/share/pve-manager/js/pvemanagerlib.js: "const redirectURL = location.origin") —
 # the canonical UI URL https://proxmox.internal (edge Caddy → pve1:8006, pve2 fallback,
 # runbook 37) is the single strict entry; node-IP origins are deliberately NOT registered.
 #
-# client_secret is deliberately NOT in Git: authentik auto-generates one at import;
-# it is read once via the API, stored in Key Vault (authentik-proxmox-client-secret /
-# authentik-proxmox-client-id) and never printed. Operator decisions 2026-12-22:
-# - root@pam stays the break-glass account (rehearsed before gating, ADR 44 item 6);
-# - the Authentik user gets full permission (Proxmox Administrator role);
-# - the Proxmox username is jarek@authentik: the OIDC realm is named authentik
-#   (operator choice 2026-12-22 — short IdP label, not an email-shaped realm) and the
-#   realm flag --username-claim preferred_username (claim value jarek) gives the
-#   Proxmox user jarek@authentik; a future AI-agent account follows the same shape
-#   (agent@authentik, scoped role) — follow-up, not built now.
-#   Issuer URL for the realm: https://auth.internal/application/o/proxmox/.
+# client_secret is NOT in Git and NOT in AKV: authentik auto-generates it at import;
+# it is read once via the API at execution and passed straight to `pveum realm add`
+# in the same session — never printed, never persisted anywhere else. Recovery:
+# read-back from the Authentik API, or the M7 PostgreSQL-dump restore. client_id is
+# the literal "proxmox". Issuer URL for the realm:
+# https://auth.internal/application/o/proxmox/.
 version: 1
 metadata:
   name: homelab-proxmox-oidc

@@ -25,15 +25,17 @@ provider + application `proxmox` — confidential client, `authorization_code`, 
 strict redirect URI `https://proxmox.internal` (PVE builds `redirect_uri` from
 `location.origin`, so the canonical UI URL is the only entry needed), openid/profile/email
 claims in the id_token. No policy binding: with `autocreate` off (§3) Proxmox itself
-refuses any user that does not exist. The client secret is not in Git — authentik
-auto-generates it at import.
+refuses any user that does not exist. The client secret is not in Git and not in AKV —
+authentik auto-generates it at import; it is read once and passed straight to §3.
 
 Execution (runbook 54 §7/§8 pattern — bootstrap token from KV staged briefly, shredded
-after; values never printed):
+after; values never printed). **Run §1 and §3 in one session**: the client secret
+exists only in memory between them — never printed, never persisted (recovery is
+read-back from the Authentik API or the M7 PostgreSQL-dump restore):
 
 1. Validate + import via the API (`POST /api/v3/managed/blueprints/validate/`, then `/import/`).
-2. Read the auto-generated client secret once via the API; store
-   `authentik-proxmox-client-id` + `authentik-proxmox-client-secret` in `homelab-bysxdb-kv`.
+2. Read the auto-generated client secret once via the API and hold it for §3 — never
+   printed, never written anywhere. The client_id is the literal `proxmox`.
 3. Verify discovery: `https://auth.internal/application/o/proxmox/.well-known/openid-configuration` → 200.
 
 ## 2. Break-glass FIRST + config snapshot ⏸ (operator browser)
@@ -52,11 +54,12 @@ after; values never printed):
 ## 3. Proxmox side — realm + user + ACL ⏸ (run on `pve1`; cluster-wide `/etc/pve`)
 
 ```bash
-# realm (client credentials from KV: authentik-proxmox-client-id / -secret)
+# realm (client_id is the literal `proxmox`; client-key = the secret read in §1,
+# passed in the same session — never printed, never persisted)
 sudo pveum realm add authentik --type openid \
   --issuer-url https://auth.internal/application/o/proxmox/ \
-  --client-id <authentik-proxmox-client-id> \
-  --client-key <authentik-proxmox-client-secret> \
+  --client-id proxmox \
+  --client-key <secret from §1> \
   --username-claim preferred_username \
   --scopes "openid email profile"
 
@@ -86,7 +89,7 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 
 ## Verification Checklist
 
-- [ ] §1 blueprint imported; client credentials in KV; discovery 200
+- [ ] §1 blueprint imported; client secret read once and handed to §3 (nothing persisted); discovery 200
 - [ ] §2 `root@pam` rehearsed on both nodes BEFORE gating; config snapshot taken
 - [ ] §3 realm `authentik` live cluster-wide; `jarek@authentik` exists with the Administrator ACL
 - [ ] §4 jarek + MFA lands in the UI with Administrator; `root@pam` works with Authentik stopped
