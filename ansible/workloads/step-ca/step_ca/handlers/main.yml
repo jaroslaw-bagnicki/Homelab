@@ -9,3 +9,8 @@
     state: restarted
     daemon_reload: true
   when: step_ca_cert is defined and step_ca_cert.stat.exists
+
+- name: Rebuild the system CA certificate store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true
+  when: ansible_facts['os_family'] == 'Debian'

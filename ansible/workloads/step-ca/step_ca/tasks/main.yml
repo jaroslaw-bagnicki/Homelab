@@ -324,6 +324,24 @@
         != step_ca_cert.stat.checksum
       }}
 
+# OIDC outbound trust (runbook 57, PR #239 CR remark 3): the step-ca server must trust
+# the fleet root for discovery/JWKS fetches to the IdP (auth.internal). Install the
+# LOCAL root — a byte-identical copy of the authoritative file, no KV lookup, no
+# drift — into the system store. `ca` stays excluded from the ca_trust role; this
+# task is the single documented exception (host_vars/ca.yml, amended 2026-12-22).
+- name: Install the local fleet root into the system trust store (OIDC outbound trust)
+  when:
+    - step_ca_root.stat.exists
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.copy:
+    src: /etc/step-ca/certs/root_ca.crt
+    remote_src: true
+    dest: /usr/local/share/ca-certificates/homelab-root-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Rebuild the system CA certificate store
+
 - name: Enable step-ca
   when: step_ca_cert.stat.exists and step_ca_root.stat.exists
   ansible.builtin.systemd:
