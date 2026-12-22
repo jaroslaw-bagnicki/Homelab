@@ -37,7 +37,7 @@ The refresh re-aligns the box with ADR 05 and unblocks that track.
   - An SSH identity in `ssh-agent` for Ansible — the `automation` certificate
     (`./scripts/Get-HomelabSshAutomationCert.ps1`) or the break-glass fleet key
     (`./scripts/Import-HomelabFleetKey.ps1`); see the
-    [`fleet-connect` skill](../../.github/skills/fleet-connect/SKILL.md). The **public** fleet key
+    [`fleet-connect` skill](../../.agents/skills/fleet-connect/SKILL.md). The **public** fleet key
     (committed `ansible/roles/common/files/ssh/fleetadm.pub`) is installed by the
     bootstrap script
 - **Bootable USB** with Ubuntu Server 24.04 LTS ISO and a **SystemRescue** ISO.

@@ -22,7 +22,7 @@ Base host identity and services applied to every managed host: sets the hostname
 | `common_ssh_fleet_key_options` | `no-port-forwarding,no-agent-forwarding,no-X11-forwarding` | `authorized_keys` restrictions for the fleet key. |
 | `common_patch_enabled` | `true` | Master switch for the patching block (ADR 57). `false` on `nas` (until #187). |
 | `common_patch_class` | `standard` | `standard` · `proxmox` · `edge` — selects the preset in `common_patch_class_presets`; set per host in `host_vars`. |
-| `common_patch_allowed_origins` | preset | Effective UU `Allowed-Origins`; overridable per host. |
+| `common_patch_origin_patterns` | preset | Effective UU `Origins-Pattern` — globs on the archive field (`archive=*-security` / `*-updates`); both distros carry the pocket suffix there (Debian `a=stable-security`, Ubuntu `a=noble-security`), which the previous literal archive names missed on Debian (ADR 57 amendment 2026-12-22); overridable per host. |
 | `common_patch_package_blacklist` | preset | Effective UU `Package-Blacklist` (Proxmox stack on the `proxmox` class). |
 | `common_patch_auto_reboot` | preset `true` | `Unattended-Upgrade::Automatic-Reboot`. |
 | `common_patch_reboot_time` | preset | `Automatic-Reboot-Time` window — staggered on `pve1`/`pve2` so the cluster never reboots together. |

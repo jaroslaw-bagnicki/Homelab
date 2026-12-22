@@ -14,7 +14,7 @@
 >
 > ⚠ **Execution note.** Author on the `feat/fluentbit-role` branch; **run only after CR**. The LAN
 > nodes are reached from a workstation on `192.168.2.0/24` with the fleet key loaded
-> ([`fleet-connect` skill](../../.opencode/skills/fleet-connect/SKILL.md)). Roll out
+> ([`fleet-connect` skill](../../.agents/skills/fleet-connect/SKILL.md)). Roll out
 > **`pve1` → `pve2` → `edge` → `lab` → `nas` → `vtstack`**, validating each before the next.
 
 ## Why

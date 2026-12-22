@@ -22,7 +22,7 @@
 ## Prerequisites
 
 - [ ] Replacement disk: **1 TB+ SATA 2.5"** (≥ the array's used device size).
-- [ ] An SSH identity in `ssh-agent` ([fleet-connect skill](../../.opencode/skills/fleet-connect/SKILL.md)).
+- [ ] An SSH identity in `ssh-agent` ([fleet-connect skill](../../.agents/skills/fleet-connect/SKILL.md)).
 - [ ] Confirmation that the replacement holds nothing needed — **§3 erases it completely**.
 
 ## 1. Identify the failed member — by serial
@@ -177,4 +177,4 @@ The array went `[2/1] [U_]` → `[2/2] [UU]` with no intervention.
 
 - [Runbook 32 — Beetle M-III NAS setup](32-beetle-m3-omv-setup.md) — array creation, `/dev/sdX` rotation, OMV gotchas
 - [ADR 29 — NAS backup target on the Beetle M-III](../decisions/29-nas-backup-target-beetle-m3-omv.md)
-- [Fleet connect skill](../../.opencode/skills/fleet-connect/SKILL.md) — SSH/Ansible access to `nas`
+- [Fleet connect skill](../../.agents/skills/fleet-connect/SKILL.md) — SSH/Ansible access to `nas`

@@ -543,7 +543,7 @@ The node joins the fleet through the shared base playbooks. Two files land in th
   `netdata` as a **child** of `pve1`; `nut_client` rides the **secondary** defaults.
 
 Run from a **LAN workstation** with the fleet key loaded
-([fleet-connect skill](../../.opencode/skills/fleet-connect/SKILL.md)), and export the Key Vault
+([fleet-connect skill](../../.agents/skills/fleet-connect/SKILL.md)), and export the Key Vault
 credentials **in the same shell** (both `netdata` and `nut_client` fetch secrets from AKV):
 
 ```powershell
