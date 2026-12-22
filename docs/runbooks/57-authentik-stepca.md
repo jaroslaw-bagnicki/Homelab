@@ -3,17 +3,18 @@
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
 > on 2026-12-20; execution records reference the original numbering. §2–§5 are the
 > CA-side wiring + host mapping that was always stage 4 scope — authored 2026-12-20 as
-> §2, restructured 2026-12-22, **NOT executed**, every step ⏸ operator confirmation,
-> all flags ⚠ verify against the live CLI/CA at execution.
+> §2, restructured 2026-12-22; §2 detection executed 2026-12-22, §3–§5 **NOT executed**,
+> every step ⏸ operator confirmation, all flags ⚠ verify against the live CLI/CA at
+> execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
-> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2–§5 pending**
-> (restructured 2026-12-22 into detection / CA side / host mapping / gate, mirroring
-> runbooks 55–56).
+> ⚠ **Status: §1 done 2026-12-20 (gate proven both directions); §2 detection done
+> 2026-12-22; §3–§5 pending** (restructured 2026-12-22 into detection / CA side / host
+> mapping / gate, mirroring runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
-> SSO) executed 2026-12-22 (PR #238); this runbook's §2–§5 stay ⏸ operator confirmation.
+> SSO) executed 2026-12-22 (PR #238); this runbook's §3–§5 stay ⏸ operator confirmation.
 
 ## 1. OIDC application for `step-ca` — done 2026-12-20 (gate proven both directions)
 
@@ -99,7 +100,7 @@
 > amendment. §4 (host mapping) was added the same day — without it, §3 issues a
 > certificate no host accepts.
 
-## 2. Detection (read-only)  ⏸ needs confirmation per step
+## 2. Detection (read-only) ✅ done 2026-12-22
 
 The Authentik side (§1) is done; step-ca itself still has **no OIDC provisioner** —
 `step ca provisioner list` on 2026-12-20 showed only `acme`, `admin@internal`,
@@ -121,6 +122,29 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
 5. **Fleet reachability** — SSH to `ca` works with the fleet certificate
    (fleet-connect preflight); the runbook 40 admin-API pattern needs the admin
    credential staged, never printed.
+
+> **Execution record — 2026-12-22 (§2 detection, read-only)** · operator go ("resume
+> runbook 57 execution"); run from the dev container with the `agent-ai` certificate
+> (key ID `agent-vibe`, pinned socket `/tmp/agent-ai.sock`) — all five checks passed,
+> no changes made:
+>
+> - **KV values present** — `authentik-stepca-client-id` (7 chars), `-client-secret`
+>   (128), `-discovery-url` (76), all `Enabled` in `homelab-bysxdb-kv`; values never
+>   printed (lengths match the §1 record).
+> - **Live provisioner list** — `acme`, `admin@internal`, `hosts@internal`, `sshpop`,
+>   `agent-ai@internal`, `automation@internal`; **no OIDC provisioner** (unchanged
+>   since the 2026-12-20 audit); `step ca health` → ok.
+> - **Live authority policy** — `authority.policy.ssh.user.allow`: emails
+>   `["@internal"]`, principals `["automation", "agent-ai"]` — the pre-§1 audit still
+>   holds; §3 step 3 must additively allow principal `jarek` (email-domain question
+>   resolved there against the template). Host allow-lists unchanged.
+> - **Live CLI flags** — Smallstep CLI/0.31.1 on `ca`; OIDC add flags confirmed:
+>   `--type OIDC --client-id --client-secret --configuration-endpoint
+>   --listen-address --ssh --ssh-template/--ssh-template-data`; admin auth via
+>   `--admin-provisioner admin@internal --admin-password-file`
+>   (`/etc/step-ca/secrets/password`, present).
+> - **Fleet reachability** — SSH `fleetadm@192.168.2.215` works with the agent-ai
+>   certificate; admin credential file present on `ca`.
 
 ## 3. CA side — OIDC provisioner, policy, restart  ⏸ needs confirmation per step
 
@@ -179,8 +203,8 @@ still issue as before.
 - [x] §1 gate proven 2026-12-20 — akadmin (non-member) denied, no code issued; jarek
       (member) received a code, exchanged server-side for an id_token with
       `preferred_username: jarek` + `homelab-ssh` group claim (executed as runbook 54 §8)
-- [ ] §2 detection: KV values present; live provisioner list, policy audit and CLI
-      flags recorded
+- [x] §2 detection 2026-12-22: KV values present; live provisioner list (no OIDC yet),
+      policy audit confirmed, CLI 0.31.1 flags recorded
 - [ ] §3 OIDC provisioner present on `ca`; authority policy extended; restart done;
       health ok
 - [ ] §4 host mapping: `jarek` in `security_ssh_authorized_principals.fleetadm`,
