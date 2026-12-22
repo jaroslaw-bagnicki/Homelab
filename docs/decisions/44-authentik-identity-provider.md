@@ -8,7 +8,7 @@ exemption is replaced by a break-glass condition. No separate ADR: the decision 
 this, so the log corrects it rather than layering a successor over a false original.
 **Amended:** 2026-12-19 — the user source becomes **Authentik-local users**: FreeIPA is withdrawn as the
 lab's domain ([ADR 55](55-withdraw-freeipa-domain.md)). See the amendment note below.
-**Amended:** 2026-12-20 — stage 3 implementation artifacts authored ([runbook 54](../runbooks/54-deploy-authentik.md),
+**Amended:** 2026-12-20 — milestone 3 implementation artifacts authored ([runbook 54](../runbooks/54-deploy-authentik.md),
 [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)): the guest takes the freed LXC 250 / `.250`
 slot on `pve2`, and the backup pair's target is **interim restic → Backblaze B2** (ADR 49/50) until the
 TrueNAS target exists. See the amendment note below.
@@ -180,10 +180,10 @@ only user source. What changes:
 What does not change: `auth.internal` over a `step-ca` leaf, the two integration patterns, management
 planes behind a rehearsed break-glass path, the backup pair, LAN-only scope.
 
-### Amendment — 2026-12-20 — stage 3 implementation shape
+### Amendment — 2026-12-20 — milestone 3 implementation shape
 
 [Runbook 54](../runbooks/54-deploy-authentik.md) and [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)
-implement stage 3 with this ADR's decisions unchanged (LXC on `pve2`, `auth.internal`, embedded outpost,
+implement milestone 3 with this ADR's decisions unchanged (LXC on `pve2`, `auth.internal`, embedded outpost,
 local users per the 2026-12-19 amendment, management planes behind a rehearsed break-glass path). Two
 parameters are pinned now:
 

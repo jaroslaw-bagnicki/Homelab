@@ -2,8 +2,8 @@
 
 [← Back to docs](../README.md)
 
-Multi-stage rollout plans — the **order** in which workstreams are built, and the exit gate of each
-stage. A plan is sequencing only: design authority stays with the [ADRs](../decisions/README.md), and
+Multi-milestone rollout plans — the **order** in which workstreams are built, and the exit gate of each
+milestone. A plan is sequencing only: design authority stays with the [ADRs](../decisions/README.md), and
 where a plan and an ADR disagree the ADR wins.
 
 | Plan | Scope | Status |

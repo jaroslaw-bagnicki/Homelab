@@ -10,7 +10,7 @@
 **Amended:** 2026-11-22 — the guest is **3 GB**, not 2 GB: at 2048 MB the install timed out at step
 22/32 and sshd could no longer accept connections. See the fourth amendment note below.
 **Amended:** 2026-11-28 — the rollout order is rescoped and `allow_all` HBAC becomes the documented
-posture until stage 3; LDAPS for Authentik moves to #165. See the fifth amendment note below.
+posture until milestone 3; LDAPS for Authentik moves to #165. See the fifth amendment note below.
 **Amended:** 2026-11-30 — the cloud-IdP authentication leg planned on 2026-11-28 is **withdrawn**: the
 operator is a **local user** (`jarek@bagnicki.net`) with a password plus a **TOTP token on the uTrust
 FIDO2 NFC+**; no Entra app registration, no external-domain binding. See the fifth amendment note
@@ -83,7 +83,7 @@ DNS.**
    alone.
 9. **Rollout order** (rescoped 2026-11-28 — see the fifth amendment note): server → backup and a
    rehearsed restore → one disposable pilot client + the operator account (local user, password +
-   TOTP) → fleet enrolment. HBAC rules and central `sudo` are deferred beyond stage 3 with
+   TOTP) → fleet enrolment. HBAC rules and central `sudo` are deferred beyond milestone 3 with
    `allow_all` documented; the LDAPS endpoint moved to #165.
 10. **Non-person workload identities live in this directory too.** A workload that needs a lab-service
     identity is a `svc-<workload>` user — `/sbin/nologin`, no usable password, no MFA enrolment, member of
@@ -280,13 +280,13 @@ order.
 
 **The rollout order is rescoped. The cloud-IdP leg planned on 2026-11-28 is withdrawn on 2026-11-30
 (owner decision): the operator is a local directory user with password + TOTP, not an Entra-federated
-account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
+account.** Agreed with the operator while rescoping #164/#165 (plan 01 milestone 2):
 
 - **Rollout order (item 9).** M1 server and M2 backup/restore are done (runbooks
   [41](../runbooks/41-deploy-freeipa-server.md), [48](../runbooks/48-freeipa-backup-restore.md)). M3 is the **pilot client +
   the operator account**; M4 is fleet enrolment (former M6). The HBAC + central `sudo` milestone
-  (former M4) is **deferred beyond stage 3**, and the LDAPS endpoint + `svc-authentik` bind account
-  (former M5) moved to #165 / stage 3. Runbooks: [51](../runbooks/51-freeipa-operator-account.md) (operator account —
+  (former M4) is **deferred beyond milestone 3**, and the LDAPS endpoint + `svc-authentik` bind account
+  (former M5) moved to #165 / milestone 3. Runbooks: [51](../runbooks/51-freeipa-operator-account.md) (operator account —
   run first) and [49](../runbooks/49-freeipa-pilot-client.md) (disposable pilot client).
 - **`allow_all` HBAC posture.** The server was installed with `--no-hbac-allow`; M3 deliberately adds
   the `allow_all` rule and documents it. This is safe while the operator is the
@@ -316,7 +316,7 @@ account.** Agreed with the operator while rescoping #164/#165 (plan 01 stage 2):
   **No external IdP is involved** — the 2026-11-28 plan (Entra external IdP via
   `ipa idp-add --provider microsoft`, app registration in the tenant, `bagnicki.net` address binding)
   is withdrawn; [research 59](../research/59-entra-id-freeipa-authentik-federation.md) remains as
-  analysis for the separate, optional stage-3 Authentik B2B source.
+  analysis for the separate, optional milestone-3 Authentik B2B source.
 - **Consequences.** Interactive logins depend only on the **IPA guest** being up — password and TOTP
   are both local to the domain; break-glass (ADR 28 fleet key + local admins) is unchanged. The M3
   gate is `kinit jarek` returning a TGT; the SSH outcome is recorded at the pilot.
