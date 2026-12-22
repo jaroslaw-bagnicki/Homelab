@@ -8,10 +8,10 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: §1 executed 2026-12-22** (Authentik side — execution record below);
-> §2–§4 await operator confirmation, one step at a time (PR #235, branch
-> `docs/runbook-55-execution`). Proxmox values verified against the live PVE 9.3.1
-> on 2026-12-22.
+> **Status: §1 done 2026-12-22; §2 in progress** (snapshot + break-glass alignment
+> done, browser verification pending — execution record below); §3–§4 await operator
+> confirmation, one step at a time (PR #235, branch `docs/runbook-55-execution`).
+> Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
 ## Why
 
@@ -91,6 +91,26 @@ read-back from the Authentik API or the M7 PostgreSQL-dump restore):
    ```
 
    ⚠ `/etc/pve` contains secrets (`priv/authkey.key`, CA keys) — root-only, never commit.
+
+Break-glass credential custody: the shared root password for **both** nodes lives in
+KV as **`proxmox-root-password`** (aligned on both nodes 2026-12-22 — execution record
+below). pve1's previous root password is invalid since then.
+
+> **Execution record — 2026-12-22 (§2, in progress)** · operator-confirmed:
+>
+> - **Config snapshot:** `/etc/pve` copied to `/root/pve-config-backup-2026-12-22` on
+>   pve1; dir tightened to 0700 root, `priv/authkey.key` kept 0600 inside.
+> - **Break-glass finding:** browser rehearsal passed on pve1 but **failed on pve2** —
+>   root passwords differ per node (set at each install: pve1 2026-09-06, pve2
+>   2026-11-07; pve2 auth log confirmed the failed attempt at 12:29). No root
+>   password existed in KV.
+> - **Resolution (operator choice):** new shared break-glass password generated on the
+>   controller (CSPRNG, never printed), stored in KV as **`proxmox-root-password`**,
+>   set on **both** nodes via `chpasswd` over stdin — verified `passwd -S root` →
+>   `P 2026-12-22` on both. tmpfs staging files shredded. **pve1's old root password
+>   is invalid since then** — the KV value is the only working credential on both nodes.
+> - **Pending:** operator browser verification of `root@pam` on both nodes with the
+>   new KV password → then §2 is done and §3 may proceed.
 
 ## 3. Proxmox side — realm + user + ACL ⏸ (run on `pve1`; cluster-wide `/etc/pve`)
 
