@@ -6,9 +6,9 @@
 > **`ipapilot.lab.internal`**) via a one-time password against realm `LAB.INTERNAL`, and prove SSSD
 > logins on it. Decision: [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten
 > 2026-11-30); tracker: [issue #164](https://github.com/jaroslaw-bagnicki/Homelab/issues/164) M3; plan:
-> [plan 01](../plans/01-identity-and-access-stack.md) stage 2.
+> [plan 01](../plans/01-identity-and-access-stack.md) milestone 2.
 >
-> ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond stage 3** — the `allow_all`
+> ⚠ **M3 only.** HBAC rules and central `sudo` are **deferred beyond milestone 3** — the `allow_all`
 > posture is applied server-side by the `freeipa_server` role and recorded in ADR 43. M2 (backup + rehearsed restore,
 > [runbook 48](48-freeipa-backup-restore.md)) is a **hard gate and is done** (2026-11-28).
 >
@@ -329,6 +329,6 @@ the `ipa_client` role, and (server-side) the `freeipa_server` role in `freeipa-s
 ## References
 
 - [ADR 43](../decisions/43-freeipa-domain-realm.md) (amended 2026-11-28, rewritten 2026-11-30) · [ADR 42](../decisions/42-pki-topology-sibling-cas.md) · [ADR 34](../decisions/34-lan-tls-only.md) · [ADR 31](../decisions/31-static-address-scheme.md)
-- [Plan 01](../plans/01-identity-and-access-stack.md) stage 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; stage-3 B2B analysis)
+- [Plan 01](../plans/01-identity-and-access-stack.md) milestone 2 · [research 54 — uTrust FIDO2 NFC+ PIV root diagnostic](../research/54-utrust-fido2-nfc-piv-root-diagnostic.md) (NFC+ vs plain 905601) · [research 59](../research/59-entra-id-freeipa-authentik-federation.md) (withdrawn M3 leg; milestone-3 B2B analysis)
 - [Runbook 41](41-deploy-freeipa-server.md) (M1, §9 owns the test-user lifecycle) · [runbook 48](48-freeipa-backup-restore.md) (M2) · [runbook 33](33-deploy-victorialogs.md) (LXC pattern)
 - [FreeIPA OTP tokens](https://freeipa.readthedocs.io/en/latest/plugins/otp.html)

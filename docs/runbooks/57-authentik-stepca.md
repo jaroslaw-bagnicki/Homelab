@@ -1,8 +1,8 @@
-# Authentik + step-ca — OIDC application and CA-side wiring (stage 4, #166)
+# Authentik + step-ca — OIDC application and CA-side wiring (milestone 4, #166)
 
 > ⚠ **Provenance.** §1 moved verbatim from runbook 54 §8 (via the short-lived runbook 55)
 > on 2026-12-20; execution records reference the original numbering. §2 is the CA-side
-> wiring that was always stage 4 scope — authored 2026-12-20, **NOT executed**, every
+> wiring that was always milestone 4 scope — authored 2026-12-20, **NOT executed**, every
 > step ⏸ operator confirmation, all flags ⚠ verify against the live CLI/CA at execution.
 > Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md) ·
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
@@ -33,7 +33,7 @@
 > **Execution note — 2026-12-20 (pre-§1 policy audit, read-only):** the live CA authority
 > policy allows user principals **only** `automation` + `agent-ai` and user emails **only**
 > `@internal` — but the operator's address is `@bagnicki.net`. An OIDC-issued human
-> certificate would be **silently denied** unless stage 4 additively extends the policy
+> certificate would be **silently denied** unless milestone 4 additively extends the policy
 > (human principal + email domain) or maps the SSH principal to `preferred_username` and
 > keeps email out of the certificate principals. Machine accounts (`automation`,
 > `agent-ai`) are unaffected either way — their JWK provisioner path never touches
@@ -59,7 +59,7 @@
 >   relation, per the image's default profile scope mapping; no group-policy model exists
 >   after the RBAC rewrite), OAuth2 provider `step-ca` (confidential, `authorization_code`
 >   only, **strict redirect `http://127.0.0.1:10000`** — fixed loopback URI because the
->   step CLI binds a random port by default; stage 4 sets the provisioner
+>   step CLI binds a random port by default; milestone 4 sets the provisioner
 >   `listenAddress` to match, openid/profile/email scope mappings, claims in id_token),
 >   application `step-ca` (slug `step-ca`), policy binding order 0 `failure_result: false`.
 > - **Client secret auto-generated at import** (128 chars), read once via the API and
@@ -78,11 +78,11 @@
 >   `email: jarek@bagnicki.net`, `groups: ['authentik Admins', 'homelab-ssh']`,
 >   `aud: step-ca`. (The browser reused the existing session, so `last_login` did not
 >   change — the signed claims, not the login timestamp, prove the member path.) The
->   agreed SSH-principal claim `preferred_username` is present and correct for stage 4.
-> - **Stage 3 exit gate PASSED both directions:** non-member refused (no code), member
+>   agreed SSH-principal claim `preferred_username` is present and correct for milestone 4.
+> - **Milestone 3 exit gate PASSED both directions:** non-member refused (no code), member
 >   completes (code → token → claims).
 
-## 2. Wire the CA side (stage 4 remainder)  ⏸ needs confirmation per step
+## 2. Wire the CA side (milestone 4 remainder)  ⏸ needs confirmation per step
 
 The Authentik side (§1) is done; step-ca itself still has **no OIDC provisioner** —
 `step ca provisioner list` on 2026-12-20 showed only `acme`, `admin@internal`,
@@ -138,5 +138,5 @@ refused; machine provisioners (`automation`, `agent-ai`) still issue as before.
 ## References
 
 - [Runbook 54](54-deploy-authentik.md) — the Authentik init (§1–§7) · [runbook 40](40-deploy-ssh-certificates.md) — provisioner/admin-API pattern
-- [ADR 44](../decisions/44-authentik-identity-provider.md) · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) · [Plan 01](../plans/01-identity-and-access-stack.md) stage 4
+- [ADR 44](../decisions/44-authentik-identity-provider.md) · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) · [Plan 01](../plans/01-identity-and-access-stack.md) milestone 4
 - [Issue #166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166) · [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226)

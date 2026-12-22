@@ -58,7 +58,7 @@ people/HTTP authority and `step-ca` the SSH/TLS authority; the KDC owns only the
    Samba AD DC (Alternatives) — never a revival of FreeIPA.
 6. **Revocation covers both authorities.** Disabling a KDC principal stops ticket issuance immediately;
    deactivating the Authentik `svc-` account stops OIDC — a workload is fully revoked only when both are done
-   (plan 01 stage-5 gate). Names align (`svc-<workload>` in both) for audit correlation; the two identities
+   (plan 01 milestone-5 gate). Names align (`svc-<workload>` in both) for audit correlation; the two identities
    stay cryptographically independent.
 7. **No Authentik integration.** No SPNEGO source, no LDAP sync —
    [ADR 44](44-authentik-identity-provider.md)'s local-users rule stands. Revisit trigger: authentik#5990
