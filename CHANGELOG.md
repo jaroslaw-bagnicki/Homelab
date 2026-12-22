@@ -13,7 +13,6 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
-- **(fix)** Break-glass fleet key import — the KV secret lost its trailing newline (`.Trim()` at storage), breaking OpenSSH key parsing; loaders normalize it now — [Import-HomelabFleetKey.ps1](scripts/Import-HomelabFleetKey.ps1)
 - **(feat)** Human SSH certificates via Authentik SSO (M5) — `jarek` certs mapped to `fleetadm` fleet-wide; admin JWK barred from SSH signing — [runbook 57](docs/runbooks/57-authentik-stepca.md)
 - **(docs)** Plan 02 sequences the 3-2-1 backup rollout — off-site B2 first, the TrueNAS local leg after cutover, automation last — [plan 02](docs/plans/02-backup-3-2-1-rollout.md)
 - **(feat)** Runbook 56 executed — Technitium console SSO live via Authentik OIDC, gate proven both directions; admin planes under one `homelab-admins` group — [runbook 56](docs/runbooks/56-authentik-technitium.md)
