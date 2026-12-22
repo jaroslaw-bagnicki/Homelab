@@ -4,9 +4,11 @@
 **Date**: 2026-12-22
 
 **Workstreams**: [B2 adoption #241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) ·
-[TrueNAS cutover #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) · Authentik backup
+[TrueNAS cutover #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) ·
+[local copy leg #243](https://github.com/jaroslaw-bagnicki/Homelab/issues/243) · Authentik backup
 pair — [runbook 59](../runbooks/59-authentik-backup.md) under
 [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) (M7) ·
+[fleet backup jobs #244](https://github.com/jaroslaw-bagnicki/Homelab/issues/244) ·
 [restic Ansible redo #13](https://github.com/jaroslaw-bagnicki/Homelab/issues/13) ·
 [k3s/Longhorn #199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199) ·
 [Longhorn NFS target #62](https://github.com/jaroslaw-bagnicki/Homelab/issues/62)
@@ -56,8 +58,8 @@ local leg waits for the TrueNAS cutover (#187). **OMV is treated as dead** (oper
 | **M1** | **Off-site foundation (B2)** — account, bucket, keys, Key Vault secrets; Azure Blob POC retired | [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) | — | restic repo initialized at the stream path runbook 59 uses (`s3:.../homelab-restic/authentik`); backup + restore proven from a LAN workstation |
 | **M2** | **First protected workload — the Authentik pair** — PostgreSQL dump + `AUTHENTIK_SECRET_KEY` | [runbook 59](../runbooks/59-authentik-backup.md) (#226 M7) | M1 | restore rehearsal + rebuild gate proven; RTO recorded |
 | **M3** | **TrueNAS cutover** — #187 rescoped (identity leg, OMV-dead, RAM) | [#187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) | M1–M2 + Accepted TrueNAS ADR + resolved rollback/identity decisions | ZFS mirror on the Beetle serving NFS/SMB over the secure identity path (ADR 56) or an explicit ADR 34 exception row; consumers re-pointed |
-| **M4** | **Local copy leg (copy 2) on TrueNAS** — restic local repo + `vzdump` datastore | owner issue TBD | M3 | a `vzdump` of a pve guest lands on `nas`; file-level restic restore from the NAS proven |
-| **M5** | **Fleet backup jobs** — per-node configs, guests, workloads | per-workload issues | M4 | every node + workload in [workloads.md](../workloads.md) has a scheduled job with a proven restore |
+| **M4** | **Local copy leg (copy 2) on TrueNAS** — restic local repo + `vzdump` datastore | [#243](https://github.com/jaroslaw-bagnicki/Homelab/issues/243) | M3 | a `vzdump` of a pve guest lands on `nas`; file-level restic restore from the NAS proven |
+| **M5** | **Fleet backup jobs** — per-node configs, guests, workloads | [#244](https://github.com/jaroslaw-bagnicki/Homelab/issues/244) (umbrella; per-workload issues split off as jobs start) | M4 | every node + workload in [workloads.md](../workloads.md) has a scheduled job with a proven restore |
 | **M6** | **Automation** — #13 rescoped to NAS + B2 | [#13](https://github.com/jaroslaw-bagnicki/Homelab/issues/13) | M5 | a newly enrolled node gets backup coverage from the playbook alone |
 | **M7** | **Deferred consumers** — Longhorn, PBS evaluation | [#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199) · [#62](https://github.com/jaroslaw-bagnicki/Homelab/issues/62) | k3s unhelds | Longhorn backup target on the NAS → B2 |
 
@@ -129,7 +131,7 @@ blocks.
   pve1/pve2 pointing at the NAS NFS export.
 - Backup jobs then write to **both** targets per the repo-topology decision (deferred); runbook
   59's re-point follow-up lands here.
-- Owner issue: created when the milestone starts (currently a gap).
+- Owner issue: [#243](https://github.com/jaroslaw-bagnicki/Homelab/issues/243).
 - Exit gate: a `vzdump` of a pve guest lands on `nas`; a file-level restic restore from the NAS is
   proven.
 
@@ -141,7 +143,7 @@ blocks.
 - **step-ca is flagged**: the intermediate key is TPM-bound — its backup/restore shape is a
   deferred decision (ADR 38/41 amendment or explicit acceptance).
 - **VictoriaLogs is deliberately out of scope** (#123 — 30-day retention; logs are not backed up).
-- Owner issues: per workload, created as each job starts.
+- Owner issue: [#244](https://github.com/jaroslaw-bagnicki/Homelab/issues/244) (umbrella); per-workload issues split off as each job starts.
 - Exit gate: every node + workload in [workloads.md](../workloads.md) has a scheduled job with a
   proven restore.
 
