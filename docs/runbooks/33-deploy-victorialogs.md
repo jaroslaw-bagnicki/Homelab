@@ -15,7 +15,7 @@
 > ⚠ **Execution note.** Author on the `feat/victorialogs-log-store` branch; **run only after CR**.
 > LXC creation (§1–§2) is a manual/console procedure on the `pve1` host, reached as
 > `ssh fleetadm@192.168.2.201`; the Ansible steps (§3–§6) run with the fleet key loaded
-> ([`fleet-connect` skill](../../.opencode/skills/fleet-connect/SKILL.md)). The dev container
+> ([`fleet-connect` skill](../../.agents/skills/fleet-connect/SKILL.md)). The dev container
 > **can** drive the whole run — the Docker host routes it to the LAN — but that traffic arrives
 > **NAT'd to the host's LAN address** (`192.168.2.227`, observed 2026-09-27), so it is **not** a
 > valid off-LAN source for the §6 acceptance check; use a host on another subnet.
