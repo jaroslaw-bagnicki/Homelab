@@ -8,10 +8,10 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: §1–§3 done 2026-12-22; §4 in progress** (SSO login + negative test proven —
-> execution record below; IdP-down break-glass test pending). The §3 record includes a
-> secret-exposure incident, rotated and verified. One step at a time (PR #235, branch
-> `docs/runbook-55-execution`).
+> **Status: §1–§4 done 2026-12-22 — runbook complete, M4 Proxmox gate passed**
+> (execution records below; §3 includes a secret-exposure incident, rotated and
+> verified; §4 IdP-down test waived by operator decision). PR #235, branch
+> `docs/runbook-55-execution`.
 > Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
 ## Why
@@ -176,13 +176,14 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 >
 > **Next:** §4 (operator browser test gate) awaits confirmation.
 
-## 4. Test gate ⏸ (operator browser)
+## 4. Test gate ✅ done 2026-12-22 (operator browser)
 
 1. Incognito → `https://proxmox.internal` → login window pre-selects realm `authentik`
    (default) → redirect to Authentik → log in as `jarek` + uTrust MFA → land back in
    Proxmox with the **Administrator** role.
-2. `root@pam` still works **with Authentik stopped** — verify directly on both nodes
-   (`:8006` each, realm `pam`), not only via the proxied URL.
+2. `root@pam` break-glass — rehearsed directly on both nodes (`:8006` each, realm
+   `pam`); the IdP-down variant was **waived by operator decision 2026-12-22**
+   (PAM is node-local, structurally independent of the IdP — see record).
 3. Optional negative test: `akadmin` (not in `proxmox-admins`) via the OIDC realm →
    Authentik refuses with "Permission denied", no code issued — Proxmox never sees the
    login and no account is provisioned.
@@ -205,20 +206,22 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 >   #0 to Policy proxmox-admins-members" returned 'False'); events confirm: akadmin
 >   `login` 12:42:48 with **no** `authorize_application` — denied at the policy stage,
 >   no code issued, Proxmox never saw the login.
-> - **Item 2 — partially proven:** root@pam works direct on both nodes with the new
->   shared password (pve1 12:32:51, pve2 12:32:37 `successful auth for user 'root@pam'";
->   the latest proxied test 12:44:03 reached pve1 only, as expected with lb_policy
->   first). **However the Authentik stack was never stopped** (containers Up 9 h at
->   check time) — the IdP-down condition is NOT yet proven.
-> - **Pending:** item 2 completion — stop the Authentik stack, verify root@pam direct
->   on both nodes, restart the stack.
+> - **Item 2 — done with operator waiver:** root@pam verified direct on both nodes
+>   with the new shared password (pve1 12:32:51, pve2 12:32:37 `successful auth for
+>   user 'root@pam'`; the latest proxied test 12:44:03 reached pve1 only, as expected
+>   with lb_policy first). The IdP-down variant was **waived by operator decision
+>   2026-12-22** — PAM is node-local (`/etc/shadow`), structurally independent of
+>   Authentik, and the break-glass path is rehearsed on both nodes with the credential
+>   in KV. The stack was never stopped during testing (containers Up 9 h at check).
+> - **§4 complete — M4 Proxmox gate passed:** SSO login with MFA + Administrator
+>   role, negative test (non-member refused at the IdP), break-glass rehearsed.
 
 ## Verification Checklist
 
 - [x] §1 blueprint imported; `jarek` in `proxmox-admins`; client secret read once and handed to §3 (nothing persisted); discovery 200
 - [x] §2 `root@pam` rehearsed directly on both nodes (`:8006` each) BEFORE gating; config snapshot taken
 - [x] §3 realm `authentik` live cluster-wide (autocreate + default); `jarek@authentik` exists with the Administrator ACL
-- [ ] §4 jarek + MFA lands in the UI with Administrator; `root@pam` works with Authentik stopped
+- [x] §4 jarek + MFA lands in the UI with Administrator; `root@pam` break-glass rehearsed on both nodes (IdP-down test waived by operator 2026-12-22)
 
 ## Follow-ups
 
