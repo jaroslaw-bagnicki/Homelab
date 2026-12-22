@@ -19,7 +19,7 @@ Proxmox still authenticates locally (PAM realms) and nobody can answer *"who log
 from where"* across the fleet. SSO through Authentik adds MFA (the uTrust FIDO2 token)
 and a central audit trail. The Proxmox UI goes first — it is the plane that matters most.
 
-## 1. Authentik side — blueprint `02-proxmox-oidc.yml` ⏸
+## 1. Authentik side — blueprint `02-proxmox-oidc.yml` ✅ done 2026-12-22
 
 Declared in `ansible/workloads/authentik/blueprints/02-proxmox-oidc.yml`: OAuth2
 provider + application `proxmox` — confidential client, `authorization_code`, single
