@@ -41,6 +41,10 @@ step_ca_ssh_hosts: "{{ groups['all'] }}"
 step_ca_ssh_user_principals:
   - automation
   - agent-ai
+  # Human operator via Authentik OIDC (runbook 57 §3): certificate principal jarek
+  # (preferred_username claim). Email domains stay @internal-only — the agreed
+  # template keeps email out of certificate principals (PR #239 CR remark 2).
+  - jarek
 step_ca_ssh_email_domains:
   - "@internal"
 
