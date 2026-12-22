@@ -364,10 +364,12 @@ Without this section, §3 issues a certificate **no host accepts**.
 
 ## 5. Gate — operator workstation + browser  ✅ done 2026-12-22 (PASSED)
 
-1. **Root cert** — fetched per the fingerprint-pinned `step ca root` flow on the
-   operator workstation.
+1. **Root cert + CA defaults (one-time)** — `step ca bootstrap --ca-url https://ca.internal:9000
+   --fingerprint <lowercase-hex-without-colons>` on the operator machine: downloads the
+   root fingerprint-pinned, stores it in `~/.step/certs/root_ca.crt` and writes
+   `~/.step/config/defaults.json`, so no `--ca-url`/`--root` flags are ever needed again.
 2. **Member path** —
-   `step ssh login --provisioner authentik --ca-url https://ca.internal:9000 --root ./root_ca.crt`
+   `step ssh login --provisioner authentik`
    → browser opens `auth.internal` → log in as `jarek` + MFA → code returns to the
    CLI → token presented to step-ca → short-lived SSH certificate for principal
    `jarek` lands in the ssh-agent.
