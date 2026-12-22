@@ -10,9 +10,10 @@
 > [ADR 41](../decisions/41-ssh-certificates-step-ca.md). Tracked in
 > [#166](https://github.com/jaroslaw-bagnicki/Homelab/issues/166).
 >
-> ⚠ **Status: §1 done 2026-12-20; §2, §3 (all 6 steps) and §4 (all 3 steps) done
-> 2026-12-22; pending: §5 gate only** (operator browser + MFA) (restructured 2026-12-22
-> into detection / CA side / host mapping / gate, mirroring runbooks 55–56).
+> ⚠ **Status: §1 done 2026-12-20; §2–§5 all done 2026-12-22 — §5 gate PASSED**
+> (OIDC login as `jarek` → certificate principal `jarek` → `ssh fleetadm@<host>`
+> verified on lab + pve1) (restructured 2026-12-22 into detection / CA side / host
+> mapping / gate, mirroring runbooks 55–56).
 > Execution order: runbook 55 (Proxmox SSO) done 2026-12-22; runbook 56 (Technitium
 > SSO) executed 2026-12-22 (PR #238); this runbook's remaining steps stay ⏸ operator
 > confirmation.
@@ -341,7 +342,7 @@ Without this section, §3 issues a certificate **no host accepts**.
 > restrictions (`no-port-forwarding,no-agent-forwarding,no-X11-forwarding`) —
 > lab, pve1, pve2, edge, vtstack, ca, auth.
 
-## 5. Gate — operator workstation + browser  ⏸ the only remaining section (operator browser + MFA)
+## 5. Gate — operator workstation + browser  ✅ done 2026-12-22 (PASSED)
 
 1. **Root cert** — fetched per the fingerprint-pinned `step ca root` flow on the
    operator workstation.
@@ -361,6 +362,28 @@ Without this section, §3 issues a certificate **no host accepts**.
 `fleetadm`; non-member is refused; machine provisioners (`automation`, `agent-ai`)
 still issue as before.
 
+> **Execution record — 2026-12-22 (§5 gate PASSED)** · operator browser login as
+> `jarek` via the CLI-printed authorize URL (dev container: no browser inside, URL
+> handed over; loopback callback `127.0.0.1:10000` reached the CLI through VS Code
+> port forwarding). Two token-claim refusals were diagnosed from the CA log and fixed
+> live + in the blueprint same-day (see §1 record: `email_verified` custom scope
+> mapping, `preferred_username` on the email scope). CA issued the SSH certificate
+> at 16:52:17Z — log shows the cert blob with key ID and principal `jarek`.
+> **Login verified from the container** using the agent socket holding *only* that
+> certificate: `ssh fleetadm@192.168.2.200` → `lab`/`fleetadm` (rc=0) and
+> `ssh fleetadm@192.168.2.201` → `pve1`/`fleetadm` (rc=0). Non-member refusal proven
+> in §1 (akadmin denied at the authorize endpoint, no code issued). Machine
+> provisioners unaffected — the `agent-ai` JWK path was in continuous use all day
+> (every admin/ansible operation above ran over it). Caveat, honestly recorded: the
+> browser reused the existing Authentik session, so an MFA prompt was not separately
+> proven in this run — MFA enforcement remains the deferred follow-up below.
+> Housekeeping done post-gate: `ca.json.bak-20261222-step3` shredded and
+> `/root/step-ca.service.bak-20261222` removed on `ca`.
+> Environment notes for repro: the step CLI *requires* `--root` (no system-store
+> fallback) — solved on the operator machine with `step ca bootstrap` (defaults in
+> `~/.step/config/defaults.json`, so plain `step ssh login --provisioner oidc`
+> works); the root fingerprint must be passed lowercase without colons.
+
 ## Verification Checklist
 
 - [x] §1 gate proven 2026-12-20 — akadmin (non-member) denied, no code issued; jarek
@@ -377,8 +400,10 @@ still issue as before.
       `security_ssh_authorized_principals.fleetadm` rolled out fleet-wide via
       playbook-security.yml; verified on lab, pve1, pve2, edge, vtstack, ca, auth
       (nas unreachable — pending its next run)
-- [ ] §5 gate: `step ssh login` → MFA → certificate for principal `jarek` →
-      `ssh fleetadm@<host>` works; non-member refused; machine provisioners unaffected
+- [x] §5 gate PASSED 2026-12-22 — OIDC login as `jarek` → certificate principal
+      `jarek` (CA log 16:52:17Z) → `ssh fleetadm@lab` + `ssh fleetadm@pve1` verified
+      rc=0 with the agent holding only that cert; non-member refusal proven in §1;
+      machine provisioners unaffected
 
 ## Follow-ups
 
@@ -389,7 +414,11 @@ still issue as before.
   steps. Until then §3 steps 1–2 above are the reproducible definition.
 - **MFA enforcement** — see [runbook 54](54-deploy-authentik.md) Follow-ups: deferred
   until this runbook's §5 gate passes; must never block `akadmin`.
-- **PR close-out** — record the execution in #166 and close it when the §5 gate passes.
+- **PR close-out** — §5 gate passed 2026-12-22; record the execution in #166 and
+  close it (operator action, with the PR #239 merge).
+- **Provisioner rename `oidc` → `authentik`** — operator asked 2026-12-22, deferred
+  until after the gate; on operator go: admin-API rename on `ca` + runbook/role
+  reference updates (command becomes `--provisioner authentik`).
 
 ## References
 
