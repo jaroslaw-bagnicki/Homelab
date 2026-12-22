@@ -8,9 +8,10 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: execution in progress 2026-12-22** (PR #235, branch
-> `docs/runbook-55-execution`). Every step ⏸ operator confirmation. Proxmox values
-> verified against the live PVE 9.3.1 on 2026-12-22.
+> **Status: authored 2026-12-22, NOT executed** (PR #235, branch
+> `docs/runbook-55-execution`) — live steps begin after review, step-with-confirmation.
+> Every step ⏸ operator confirmation. Read-only detection done 2026-12-22; Proxmox
+> values verified against the live PVE 9.3.1.
 
 ## Why
 
@@ -30,7 +31,7 @@ blueprint, same pattern as the step-ca app). Roles still come from Proxmox ACLs 
 The client secret is not in Git and not in AKV — authentik auto-generates it at
 import; it is read once and passed straight to §3.
 
-Execution (runbook 54 §7/§8 pattern — bootstrap token from KV staged briefly, shredded
+Execution (runbook 54 §7 pattern — bootstrap token from KV staged briefly, shredded
 after; values never printed). **Run §1 and §3 in one session**: the client secret
 exists only in memory between them — never printed, never persisted (recovery is
 read-back from the Authentik API or the M7 PostgreSQL-dump restore):
@@ -44,8 +45,12 @@ read-back from the Authentik API or the M7 PostgreSQL-dump restore):
 
 ## 2. Break-glass FIRST + config snapshot ⏸ (operator browser)
 
-1. Rehearse `root@pam` on **both** nodes (`https://proxmox.internal`, realm `pam`) and
-   document it *before* anything is gated — ADR 44 item 6.
+1. Rehearse `root@pam` on **both** nodes *directly* — `https://192.168.2.201:8006` (pve1)
+   and `https://192.168.2.202:8006` (pve2), realm `pam` — and document it *before*
+   anything is gated — ADR 44 item 6. Do **not** rehearse via `https://proxmox.internal`:
+   the edge Caddy uses `lb_policy first` (runbook 37), so proxied attempts normally
+   reach only pve1 and would not prove pve2's node-local PAM path. (PAM is local auth,
+   so the node IPs are fine here and do not affect the OIDC redirect URI.)
 2. Config snapshot on `pve1` (rollback point; the §3 changes are additive and reversible
    with the `pveum … delete` commands below):
 
@@ -95,7 +100,8 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 1. Incognito → `https://proxmox.internal` → login window pre-selects realm `authentik`
    (default) → redirect to Authentik → log in as `jarek` + uTrust MFA → land back in
    Proxmox with the **Administrator** role.
-2. `root@pam` still works **with Authentik stopped** (pick realm `pam` in the dropdown).
+2. `root@pam` still works **with Authentik stopped** — verify directly on both nodes
+   (`:8006` each, realm `pam`), not only via the proxied URL.
 3. Optional negative test: `akadmin` (not in `proxmox-admins`) via the OIDC realm →
    Authentik refuses with "Permission denied", no code issued — Proxmox never sees the
    login and no account is provisioned.
@@ -103,7 +109,7 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 ## Verification Checklist
 
 - [ ] §1 blueprint imported; `jarek` in `proxmox-admins`; client secret read once and handed to §3 (nothing persisted); discovery 200
-- [ ] §2 `root@pam` rehearsed on both nodes BEFORE gating; config snapshot taken
+- [ ] §2 `root@pam` rehearsed directly on both nodes (`:8006` each) BEFORE gating; config snapshot taken
 - [ ] §3 realm `authentik` live cluster-wide (autocreate + default); `jarek@authentik` exists with the Administrator ACL
 - [ ] §4 jarek + MFA lands in the UI with Administrator; `root@pam` works with Authentik stopped
 
