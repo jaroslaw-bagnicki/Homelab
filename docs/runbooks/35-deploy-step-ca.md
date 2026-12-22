@@ -474,7 +474,7 @@ step certificate inspect /etc/step-ca/certs/intermediate_ca.crt --format json \
 # script, and it also asks for a private-key passphrase — hence the empty --password-file. This is NOT an
 # ACME check: real ACME enrolment is exercised by the Caddy stack in [runbook 37](37-deploy-internal-access-stack.md).
 step ca certificate test.internal test.crt test.key --ca-url "$CA" --root "$ROOT" \
-  --provisioner admin@internal \
+  --provisioner admin \
   --provisioner-password-file /etc/step-ca/secrets/password \
   --password-file /tmp/empty
 step certificate verify test.crt --roots "$ROOT"
@@ -526,12 +526,12 @@ must report no changes.
   is by short lifetime (ADR 38's accepted residual).
 - **Annual intermediate re-sign** — [runbook 36 §3](36-private-ca-init.md): re-run §6's CSR task for a
   fresh CSR from the same TPM key, sign offline, then re-run §7. No new key, no new client trust.
-- **JWK provisioner password** — the value in Key Vault is the one the `admin@internal` provisioner was
+- **JWK provisioner password** — the value in Key Vault is the one the `admin` provisioner was
   encrypted with at init, so it cannot be rotated by writing a new secret (§5). To rotate: re-issue the
-  provisioner on the guest as root — `step ca provisioner remove admin@internal` then
-  `step ca provisioner add admin@internal --type JWK --create --password-file <new>` (both with
+  provisioner on the guest as root — `step ca provisioner remove admin` then
+  `step ca provisioner add admin --type JWK --create --password-file <new>` (both with
   `--ca-url https://ca.internal:9000`, `--root /etc/step-ca/certs/root_ca.crt`, and
-  `--admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password` for the
+  `--admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password` for the
   still-valid old password) — install the new password as `/etc/step-ca/secrets/password`, restart
   `step-ca`, and write the same value into the Key Vault secret. ACME issuance
   ([#142](https://github.com/jaroslaw-bagnicki/Homelab/issues/142)) is untouched either way.

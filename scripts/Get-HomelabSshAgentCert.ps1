@@ -45,7 +45,7 @@ try {
 
     step ssh certificate `
         --sign `
-        --provisioner 'agent-ai@internal' `
+        --provisioner 'agent-ai' `
         --provisioner-password-file $passwordFile `
         --ca-url 'https://ca.internal:9000' `
         --root $rootFile `

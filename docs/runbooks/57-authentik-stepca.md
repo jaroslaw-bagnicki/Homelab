@@ -183,21 +183,21 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
    step ca provisioner add authentik --type OIDC --ssh --listen-address 127.0.0.1:10000 \
      --client-id "$CLIENT_ID" --client-secret "$CLIENT_SECRET" \
      --configuration-endpoint "$DISCOVERY_URL" \
-     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
    **Role-managed since 2026-12-22** — the `step_ca` role now creates this provisioner
    itself (`step_ca_oidc_provisioner` in `defaults/main.yml`; KV lookups, create-if-missing,
    template install from `files/ssh/oidc.tpl`, listenAddress, restart-on-change), so
    `step-ca-playbook.yml` alone recreates the human path on a fresh CA. The command
-   above remains the manual fallback and the exact live-proven flag set.
+   above remains the manual fallback (names post-§6) and mirrors the live-proven flag set.
 2. **SSH certificate template** — maps `preferred_username` → principal `jarek`
    (claim agreed in §1; flags verified against the live CLI 2026-12-22). Source of
    truth in Git: `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`; applied live
    on `ca` as root:
    ```sh
    step ca provisioner update authentik --ssh-template /path/to/oidc.tpl \
-     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
 3. **Extend the authority policy additively** — allow the human principal `jarek`;
@@ -425,6 +425,49 @@ still issue as before.
 > fail-message strings still say `oidc` (cosmetic, left for CR-thread stability).
 > Daily command is now `step ssh login --provisioner authentik`.
 
+## 6. Provisioner rename — drop the `@internal` suffix ⏸ pending (per-step confirmation)
+
+Operator request 2026-12-22: the suffix never had a naming job — certificate principals were
+always suffix-free, and the `@internal` **email allow-list** in the authority policy is a separate
+rule (unchanged). Rename map: `admin@internal`→`admin`, `hosts@internal`→`hosts`,
+`automation@internal`→`automation`, `agent-ai@internal`→`agent-ai`. `acme`, `sshpop` and `authentik`
+are already suffix-free.
+
+**Mechanism:** `step ca provisioner update <old> --name <new>` via the admin API — proven live for
+`oidc`→`authentik` (post-§5 record). The rename preserves the key, encrypted key, claims, options
+and template, so client private keys keep working; only the `--provisioner` name string changes.
+Existing certificates are unaffected (they carry principals, not provisioner names). ⚠ the `--name`
+flag is proven for OIDC only — verify it is accepted for a JWK provisioner on the first rename, and
+back up `ca.json` before starting.
+
+The repo side already uses the new names, and the `step_ca` role **refuses to run** while legacy
+suffixed names are live (it would otherwise mint fresh keys and break every machine client) — so
+the live rename must happen **before** the first post-merge playbook run.
+
+1. **Back up and preflight** — on `ca` as root (`STEPPATH=/etc/step-ca`): copy `ca.json` to a
+   root-only backup; `step ca health` → ok.
+2. **Rename the machine provisioners** (admin auth still `admin@internal`):
+   ```sh
+   step ca provisioner update hosts@internal --name hosts \
+     --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
+     --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
+   ```
+   then the same for `automation@internal`→`automation` and `agent-ai@internal`→`agent-ai`.
+3. **Rename the admin provisioner last** — `admin@internal`→`admin` (the command itself
+   authenticates as `admin@internal`; every later admin call uses `--admin-provisioner admin`).
+4. **Restart step-ca** — the running authority loaded the old names at start:
+   `systemctl restart step-ca`, then `step ca health` → ok and `step ca provisioner list` shows
+   exactly `acme`, `admin`, `hosts`, `sshpop`, `agent-ai`, `authentik`, `automation`.
+5. **Run the PR-branch playbooks** — `step-ca-playbook.yml --diff` (expect only the template
+   fail-string updates + restart, then a clean no-op re-run) and `playbook-security.yml --diff`
+   (host-cert path now uses `hosts`).
+6. **Verify both paths** — machine: `scripts/Get-HomelabSshAgentCert.ps1` issues and
+   `ssh fleetadm@<host>` works; human: `step ssh login --provisioner authentik` still issues for
+   `jarek`. Shred the `ca.json` backup once the gate passes.
+
+**Verify:** only suffix-free names in the list; machine issuance + ssh work; human OIDC login
+works; a playbook re-run is a no-op.
+
 ## Verification Checklist
 
 - [x] §1 gate proven 2026-12-20 — akadmin (non-member) denied, no code issued; jarek
@@ -446,6 +489,8 @@ still issue as before.
       `jarek` (CA log 16:52:17Z) → `ssh fleetadm@lab` + `ssh fleetadm@pve1` verified
       rc=0 with the agent holding only that cert; non-member refusal proven in §1;
       machine provisioners unaffected
+- [ ] §6 rename executed — suffix-free provisioner names live; machine + human paths
+      re-verified; playbook no-op on re-run
 
 ## Follow-ups
 

@@ -35,7 +35,7 @@ timer, and manages the principal → Unix-account mapping
 | `security_ssh_ca_url` | `https://ca.internal:9000` | CA endpoint used for issuance and renewal. |
 | `security_ssh_ca_root_file` | `/usr/local/share/ca-certificates/homelab-root-ca.crt` | CA root for TLS to the CA. |
 | `security_ssh_ca_root_fallback` | `/etc/step-ca/certs/root_ca.crt` | Root on the `ca` guest. |
-| `security_ssh_host_provisioner` | `hosts@internal` | Provisioner for initial host issuance. |
+| `security_ssh_host_provisioner` | `hosts` | Provisioner for initial host issuance. |
 | `security_ssh_host_provisioner_secret` | `step-ca-ssh-hosts-password` | Key Vault secret for that provisioner. |
 | `security_ssh_renew_before_seconds` | `176400` | Renew when less than 49 h remain. |
 | `security_ssh_host_ca_key` | `/etc/ssh/ssh_host_ca_key.pub` | The host CA whose signature the certificate must carry; a mismatch forces re-issue. |
@@ -46,7 +46,7 @@ timer, and manages the principal → Unix-account mapping
 
 - **Host certificate principals** are generated from inventory: short hostname, `<node>.internal`, and
   `ansible_host`.
-- **Initial issuance** uses the machine-held `hosts@internal` JWK. The controller fetches the password
+- **Initial issuance** uses the machine-held `hosts` JWK. The controller fetches the password
   from Key Vault, reads the host's public key, signs it locally with a temporary `0600` password file,
   and copies only the certificate back. The JWK password never lands on the managed host. **Renewal**
   uses the current certificate through SSHPOP; no JWK password is stored on the host.

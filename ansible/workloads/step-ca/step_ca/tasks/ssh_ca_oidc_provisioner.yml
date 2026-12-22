@@ -94,7 +94,7 @@
           - --root
           - /etc/step-ca/certs/root_ca.crt
           - --admin-provisioner
-          - admin@internal
+          - admin
           - --admin-password-file
           - /etc/step-ca/secrets/password
       register: step_ca_oidc_added
@@ -119,7 +119,7 @@
       - --root
       - /etc/step-ca/certs/root_ca.crt
       - --admin-provisioner
-      - admin@internal
+      - admin
       - --admin-password-file
       - /etc/step-ca/secrets/password
   register: step_ca_oidc_enforced

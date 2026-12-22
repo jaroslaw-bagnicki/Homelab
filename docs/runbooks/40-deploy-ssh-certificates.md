@@ -47,9 +47,9 @@ Creates:
 
 | Secret | Provisioner |
 |---|---|
-| `step-ca-ssh-hosts-password` | `hosts@internal` — initial host issuance |
-| `step-ca-ssh-automation-password` | `automation@internal` — non-agent Ansible |
-| `step-ca-ssh-agent-ai-password` | `agent-ai@internal` — all AI agents |
+| `step-ca-ssh-hosts-password` | `hosts` — initial host issuance |
+| `step-ca-ssh-automation-password` | `automation` — non-agent Ansible |
+| `step-ca-ssh-agent-ai-password` | `agent-ai` — all AI agents |
 
 ## 2. M1 — SSH CA on the `ca` guest
 
@@ -71,8 +71,8 @@ journalctl -u step-ca --no-pager -o cat | grep -E '^SSH (Host|User) CA Key:'
 ls -l /etc/step-ca/certs/ssh_*_key.pub /etc/ssh/ssh_*_key.pub
 ```
 
-Expected: `admin@internal` has `enableSSHCA: true`; `sshpop`, `hosts@internal`, `automation@internal`
-and `agent-ai@internal` are present; both SSH CA keys are printed and the files exist.
+Expected: `admin` has `enableSSHCA: false` (SSH signing disabled in PR #239); `sshpop`, `hosts`,
+`automation` and `agent-ai` are present; both SSH CA keys are printed and the files exist.
 
 **TPM gate.** If `step-ca` cannot start with the `tpmkms:` SSH signers, stop here. Switch
 `step_ca_ssh_key_custody: file`, amend ADR 41, and re-run. Do not put host certificates on the fleet
@@ -154,9 +154,9 @@ ssh-keygen -R pve1.internal; ssh-keygen -R 192.168.2.201
 The `security` role now:
 
 - installs the `step` CLI on non-CA nodes;
-- issues the initial host certificate through `hosts@internal` **on the controller** — the password is
+- issues the initial host certificate through `hosts` **on the controller** — the password is
   fetched from Key Vault there, the host's public key is signed, and only the certificate is copied back;
-- on every run checks the remaining lifetime and reissues through `hosts@internal` when the certificate
+- on every run checks the remaining lifetime and reissues through `hosts` when the certificate
   is missing or within 49 h of expiry, so an expired certificate is not stuck;
 - deploys an SSHPOP renewal timer (`homelab-ssh-host-cert-renew.timer`) that renews when less than 49 h
   remain and reloads `sshd`;
@@ -337,7 +337,7 @@ sudo journalctl -u homelab-ssh-host-cert-renew -n 20
 
 ## 5. M4 — `automation` principal
 
-`automation@internal` is the non-agent control path. It is **not** the identity for agent-run playbooks;
+`automation` is the non-agent control path. It is **not** the identity for agent-run playbooks;
 an agent session uses its own `agent-ai` certificate.
 
 ```powershell
@@ -382,7 +382,7 @@ Record the drill. The fleet key is the only path that survives a CA outage.
 
 ## 6. M5 — Shared `agent-ai` identity
 
-All AI agents use one principal `agent-ai` and one JWK `agent-ai@internal`; the SSH template fixes the
+All AI agents use one principal `agent-ai` and one JWK `agent-ai`; the SSH template fixes the
 principal and preserves the requested **key ID**. The shared credential is a deliberate tradeoff:
 per-agent audit by key ID, class-level revocation.
 
@@ -418,7 +418,7 @@ revocation and should be the only holder of `step-ca-ssh-agent-ai-password`.
 > down — reach for it when a credential must be revoked, rotated, or the CA rebuilt, not when rolling the
 > change out.
 
-- **Revoke the AI class:** remove `agent-ai@internal`; existing certificates remain valid until they
+- **Revoke the AI class:** remove `agent-ai`; existing certificates remain valid until they
   expire (≤ 8 h). Re-add it with a new password and update Key Vault. The `step_ca` role recreates any
   missing provisioner from its Key Vault password, so a removal that is meant to stick must also delete
   `step-ca-ssh-agent-ai-password` — otherwise the next playbook run re-adds it.
@@ -458,13 +458,13 @@ message lists both. On `ca` the fleet root does not exist by design (`ca_trust` 
 `host_vars/ca.yml` points `security_ssh_ca_root_file` at `/etc/step-ca/certs/root_ca.crt`.
 
 An **expired** certificate cannot be renewed — `step ssh renew` needs a valid one. Re-issue it with the
-`hosts@internal` provisioner password from Key Vault, then restart `sshd`. Substitute the node's
+`hosts` provisioner password from Key Vault, then restart `sshd`. Substitute the node's
 inventory name, FQDN and inventory address for the three placeholders — they become the principals:
 
 ```sh
 sudo step ssh certificate <node> /etc/ssh/ssh_host_ed25519_key.pub --host --sign \
   --principal <node> --principal <node>.internal --principal <inventory_address> \
-  --provisioner hosts@internal --provisioner-password-file /tmp/hosts.pw \
+  --provisioner hosts --provisioner-password-file /tmp/hosts.pw \
   --not-after 168h --ca-url https://ca.internal:9000 \
   --root <ca_root> --force
 sudo systemctl restart ssh
@@ -480,7 +480,7 @@ address — because `@cert-authority` matching fails with `name is not a listed 
 ## Verification checklist
 
 - [x] SSH CA keys created in the TPM; `step-ca` serves both; public keys published to Key Vault
-- [x] `sshpop`, `hosts@internal`, `automation@internal` and `agent-ai@internal` present
+- [x] `sshpop`, `hosts`, `automation` and `agent-ai` present
 - [x] `ca_trust` installs the SSH CA keys on the LAN nodes; `cloudlab` untouched
 - [x] A client accepts a host certificate via `@cert-authority` without per-host `known_hosts`
 - [x] Host certificates carry short name, `.internal` and inventory IP on every LAN node
@@ -489,7 +489,7 @@ address — because `@cert-authority` matching fails with `name is not a listed 
 - [x] `automation` certificate runs a playbook with the fleet key removed from the agent
 - [x] Break-glass drill: CA stopped, fleet key still logs in
 - [x] `agent-ai` certificate carries principal `agent-ai` and key ID `agent-<name>`
-- [ ] Deleting `agent-ai@internal` stops new AI-agent issuance; existing certs expire
+- [ ] Deleting `agent-ai` stops new AI-agent issuance; existing certs expire
 
 ## References
 

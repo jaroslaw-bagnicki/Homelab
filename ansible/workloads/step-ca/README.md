@@ -39,13 +39,13 @@ sealed key or clobber a CSR awaiting signing.
 - **Native systemd service** — enabled, `restart=on-failure`; no Docker.
 - **ACME provisioner** — added to `ca.json` so the reverse proxy ([#142](https://github.com/jaroslaw-bagnicki/Homelab/issues/142))
   and LAN services renew short-lived leaves automatically.
-- **SSH CA** — host and user signing keys in the TPM, `sshpop` for host renewal, `hosts@internal` for
-  initial host issuance, `automation@internal` for non-agent playbooks, `agent-ai@internal` for the
+- **SSH CA** — host and user signing keys in the TPM, `sshpop` for host renewal, `hosts` for
+  initial host issuance, `automation` for non-agent playbooks, `agent-ai` for the
   AI-agent class and `authentik` (OIDC) for the human operator. The SSH templates fix each principal
   and preserve the requested key ID; the authority policy allows only the fleet names and addresses.
 - **SSH provisioners via the admin API** — step CLI 0.31 dropped the offline `--ca-config` write, so the
   service is restarted with the merged configuration (tracked in `.active-ca-config.sha256`) before
-  `hosts@internal`, `automation@internal` and `agent-ai@internal` are created against `ca.internal:9000`
+  `hosts`, `automation` and `agent-ai` are created against `ca.internal:9000`
   with the admin password. A failed run therefore leaves `ca.json` ahead of the running service, and the
   next run restarts it once.
 - **Checksum-verified tooling** — the current upstream release, verified against the release

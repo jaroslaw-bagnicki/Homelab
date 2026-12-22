@@ -133,6 +133,15 @@ break-glass — outside daily use — and use Authentik as the human identity so
 - **Principals are a naming contract.** A host certificate without its IP principal breaks every
   Ansible run; a user certificate whose principal no `auth_principals` file accepts is a silent denial.
   Both are generated from the inventory, not typed.
+
+> **Amendment 2026-12-22 (provisioner names pruned of the `@internal` suffix — operator request):**
+> the JWK provisioners are `admin`, `hosts`, `automation`, `agent-ai` (formerly `admin@internal`,
+> `hosts@internal`, …). The suffix never had a naming job — principals were always suffix-free and
+> the policy's `@internal` email allow-list is a separate, unchanged rule. The rename is label-only:
+> `step ca provisioner update <old> --name <new>` preserves key material, claims and templates, so
+> client keys keep working and only the `--provisioner` string changes (proven live for
+> `oidc` → `authentik`). Procedure: runbook 57 §6; the `step_ca` role refuses to run against legacy
+> suffixed names rather than mint fresh keys.
 - **Identity is not privilege.** Distinct principals separate **identity, audit and revocation**; the
   agents still land on `fleetadm`'s NOPASSWD sudo at first. Because the mapping is per host and per
   account, narrowing agents onto an unprivileged account later needs no re-issuance — that follow-up is

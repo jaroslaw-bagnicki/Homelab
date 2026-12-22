@@ -50,22 +50,24 @@ step_ca_ssh_email_domains:
 
 # One JWK per identity class/role. Passwords live in Key Vault; the role only
 # uses them to create the provisioner and never leaves them on the host.
+# Names are suffix-free like the certificate principals (runbook 57 §6) — the
+# @internal email allow-list above is a separate policy rule, not a name part.
 step_ca_ssh_provisioners:
-  - name: hosts@internal
+  - name: hosts
     secret: step-ca-ssh-hosts-password
     template: hosts.tpl
     user_default: 5m
     user_max: 5m
     host_default: 168h
     host_max: 168h
-  - name: automation@internal
+  - name: automation
     secret: step-ca-ssh-automation-password
     template: automation.tpl
     user_default: 8h
     user_max: 8h
     host_default: 168h
     host_max: 168h
-  - name: agent-ai@internal
+  - name: agent-ai
     secret: step-ca-ssh-agent-ai-password
     template: agent-ai.tpl
     user_default: 8h
