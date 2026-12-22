@@ -1,8 +1,12 @@
 // Managed by Ansible — common role, OS patching policy (ADR 57). Do not edit by hand.
 // Class preset: {{ common_patch_class }} (host_vars override the effective vars).
-Unattended-Upgrade::Allowed-Origins {
-{% for origin in common_patch_allowed_origins %}
-	"{{ origin }}";
+// Origins-Pattern globs the archive field (a=): both fleet distros carry the pocket
+// suffix there under different names (Debian a=stable-security, Ubuntu a=noble-security),
+// so the previous Allowed-Origins literal archive names never matched on Debian and
+// nothing auto-installed there (ADR 57 amendment 2026-12-22, #215 follow-up check).
+Unattended-Upgrade::Origins-Pattern {
+{% for pattern in common_patch_origin_patterns %}
+	"{{ pattern }}";
 {% endfor %}
 };
 
