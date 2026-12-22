@@ -87,6 +87,11 @@
 >   agreed SSH-principal claim `preferred_username` is present and correct for stage 4.
 > - **Stage 3 exit gate PASSED both directions:** non-member refused (no code), member
 >   completes (code → token → claims).
+> - **2026-12-22 — display name simplified (operator request):** application renamed
+>   `step-ca SSH certificates` → **`SSH certificates`** via API PATCH (bootstrap token
+>   staged on tmpfs, shredded after; values never printed). Slug `step-ca`, issuer URL
+>   and client ID unchanged — no client impact; blueprint `01-stepca-oidc.yml` updated
+>   to match.
 
 > **Design basis — settled with the operator 2026-12-22.** The certificate principal
 > stays the Authentik identity (`jarek`, claim `preferred_username`); **no `jarek` Unix

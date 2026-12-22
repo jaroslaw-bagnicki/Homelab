@@ -60,7 +60,7 @@ entries:
     identifiers:
       slug: step-ca
     attrs:
-      name: step-ca SSH certificates
+      name: SSH certificates
       slug: step-ca
       provider: !KeyOf step-ca-provider
 
