@@ -444,9 +444,10 @@ Existing certificates are unaffected (they carry principals, not provisioner nam
 flag is proven for OIDC only — verify it is accepted for a JWK provisioner on the first rename, and
 back up `ca.json` before starting.
 
-The repo side already uses the new names, and the `step_ca` role **refuses to run** while legacy
-suffixed names are live (it would otherwise mint fresh keys and break every machine client) — so
-the live rename must happen **before** the first post-merge playbook run.
+The repo side already uses the new names, and the `step_ca` role asserts its
+admin precondition — a run against pre-rename names stops at that assert
+instead of minting fresh keys and breaking every machine client — so the live
+rename must still happen **before** the first post-merge playbook run.
 
 1. **Back up and preflight** — on `ca` as root (`STEPPATH=/etc/step-ca`): copy `ca.json` to a
    root-only backup; `step ca health` → ok.

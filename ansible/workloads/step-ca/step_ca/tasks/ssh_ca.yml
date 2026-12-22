@@ -102,29 +102,29 @@
     step_ca_live_config: "{{ step_ca_ssh_live_raw.content | b64decode | from_json }}"
     step_ca_existing_provisioners: "{{ (step_ca_ssh_live_raw.content | b64decode | from_json).authority.provisioners | default([]) }}"
 
-- name: Detect legacy @internal-suffixed provisioner names
-  ansible.builtin.set_fact:
-    step_ca_ssh_legacy_names: >-
-      {{ step_ca_existing_provisioners | map(attribute='name') | list
-         | select('search', '@internal$') | list }}
-
-# Renaming must preserve the key material (runbook 57 §6): letting the create
-# path run against legacy names would mint fresh keys and break every machine
-# client, so fail loudly and point at the migration instead.
-- name: Refuse to run against pre-rename provisioner names
-  when: step_ca_ssh_legacy_names | length > 0
-  ansible.builtin.fail:
-    msg: >-
-      Legacy @internal-suffixed provisioners are still live
-      ({{ step_ca_ssh_legacy_names | join(', ') }}). Run the runbook 57 §6 rename
-      migration first — creating the suffix-free names here would mint fresh
-      keys and break every machine client.
-
 - name: Identify the admin and existing provisioners
   ansible.builtin.set_fact:
-    step_ca_admin_provisioner: "{{ step_ca_existing_provisioners | selectattr('name', 'equalto', 'admin') | first }}"
+    step_ca_admin_candidates: "{{ step_ca_existing_provisioners | selectattr('name', 'equalto', 'admin') | list }}"
     step_ca_ssh_existing_names: "{{ step_ca_existing_provisioners | map(attribute='name') | list }}"
     step_ca_ssh_missing: "{{ step_ca_ssh_provisioners | rejectattr('name', 'in', step_ca_existing_provisioners | map(attribute='name') | list) | list }}"
+
+# The merge below rebuilds the admin entry from this object, so the run must
+# stop here when it is absent (uninitialized CA, or mid-rename per runbook 57
+# §6): proceeding would treat the identity provisioners as missing and mint
+# fresh keys, breaking every machine client.
+- name: Assert the admin provisioner exists
+  ansible.builtin.assert:
+    that:
+      - step_ca_admin_candidates | length == 1
+    fail_msg: >-
+      Expected exactly one 'admin' provisioner in ca.json, found
+      {{ step_ca_admin_candidates | length }}. The CA is uninitialized or a
+      provisioner rename is mid-flight — complete runbook 57 §6 before the
+      next playbook run.
+
+- name: Pin the admin provisioner
+  ansible.builtin.set_fact:
+    step_ca_admin_provisioner: "{{ step_ca_admin_candidates | first }}"
 
 - name: Build the SSH duration claims
   ansible.builtin.set_fact:

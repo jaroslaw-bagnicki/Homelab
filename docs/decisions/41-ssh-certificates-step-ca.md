@@ -140,8 +140,8 @@ break-glass — outside daily use — and use Authentik as the human identity so
 > the policy's `@internal` email allow-list is a separate, unchanged rule. The rename is label-only:
 > `step ca provisioner update <old> --name <new>` preserves key material, claims and templates, so
 > client keys keep working and only the `--provisioner` string changes (proven live for
-> `oidc` → `authentik`). Procedure: runbook 57 §6; the `step_ca` role refuses to run against legacy
-> suffixed names rather than mint fresh keys.
+> `oidc` → `authentik`). Procedure: runbook 57 §6; the `step_ca` role asserts its admin
+> precondition, so a run against pre-rename names fails cleanly rather than minting fresh keys.
 - **Identity is not privilege.** Distinct principals separate **identity, audit and revocation**; the
   agents still land on `fleetadm`'s NOPASSWD sudo at first. Because the mapping is per host and per
   account, narrowing agents onto an unprivileged account later needs no re-issuance — that follow-up is
