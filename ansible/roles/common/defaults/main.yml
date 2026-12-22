@@ -23,23 +23,29 @@ common_ssh_fleet_key_options: "no-port-forwarding,no-agent-forwarding,no-X11-for
 # OMV → TrueNAS move #187): a lexically-last override
 # drop-in gates off the unattended run and the posture reporter is removed, without
 # touching files the role does not own. ${distro_id}/${distro_codename}
-# in the origins are expanded by apt itself, not by Ansible.
+# in the patterns are expanded by unattended-upgrades itself, not by Ansible.
+# Patterns glob the archive field (a=): both fleet distros carry the pocket suffix
+# there but under different names — Debian a=stable-security, Ubuntu a=noble-security —
+# so the previous Allowed-Origins literal archive names never matched on
+# Debian and nothing auto-installed there (ADR 57 amendment 2026-12-22,
+# found by the #215 nightly follow-up check; verified against live apt metadata
+# on pve1 and lab with UU's own fnmatch semantics).
 common_patch_enabled: true
 common_patch_class: standard
 common_patch_class_presets:
   standard:
-    allowed_origins:
-      - "${distro_id}:${distro_codename}-security"
-      - "${distro_id}:${distro_codename}-updates"
+    origin_patterns:
+      - "origin=${distro_id},archive=*-security"
+      - "origin=${distro_id},archive=*-updates"
     package_blacklist: []
     auto_reboot: true
     reboot_time: "04:00"
   proxmox:
     # Debian security/updates only — Proxmox-origin packages stay out of the auto set so the
     # two-node cluster never half-upgrades (ADR 47). host_vars stagger the reboot windows.
-    allowed_origins:
-      - "${distro_id}:${distro_codename}-security"
-      - "${distro_id}:${distro_codename}-updates"
+    origin_patterns:
+      - "origin=${distro_id},archive=*-security"
+      - "origin=${distro_id},archive=*-updates"
     package_blacklist:
       - pve-manager
       - proxmox-kernel-helper
@@ -47,14 +53,14 @@ common_patch_class_presets:
     auto_reboot: true
     reboot_time: "03:00"
   edge:
-    allowed_origins:
-      - "${distro_id}:${distro_codename}-security"
-      - "${distro_id}:${distro_codename}-updates"
+    origin_patterns:
+      - "origin=${distro_id},archive=*-security"
+      - "origin=${distro_id},archive=*-updates"
     package_blacklist: []
     auto_reboot: true
     # Deep-night window: the edge reboot blackholes fleet DNS for ~72 s (sole resolver + QDevice).
     reboot_time: "04:30"
-common_patch_allowed_origins: "{{ common_patch_class_presets[common_patch_class]['allowed_origins'] }}"
+common_patch_origin_patterns: "{{ common_patch_class_presets[common_patch_class]['origin_patterns'] }}"
 common_patch_package_blacklist: "{{ common_patch_class_presets[common_patch_class]['package_blacklist'] }}"
 common_patch_auto_reboot: "{{ common_patch_class_presets[common_patch_class]['auto_reboot'] }}"
 common_patch_reboot_time: "{{ common_patch_class_presets[common_patch_class]['reboot_time'] }}"
