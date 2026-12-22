@@ -24,9 +24,11 @@ Declared in `ansible/workloads/authentik/blueprints/02-proxmox-oidc.yml`: OAuth2
 provider + application `proxmox` — confidential client, `authorization_code`, single
 strict redirect URI `https://proxmox.internal` (PVE builds `redirect_uri` from
 `location.origin`, so the canonical UI URL is the only entry needed), openid/profile/email
-claims in the id_token. No policy binding: with `autocreate` off (§3) Proxmox itself
-refuses any user that does not exist. The client secret is not in Git and not in AKV —
-authentik auto-generates it at import; it is read once and passed straight to §3.
+claims in the id_token. Login is gated here: only members of the blueprint-declared
+`proxmox-admins` group may complete the OIDC flow (expression policy + binding in the
+blueprint, same pattern as the step-ca app). Roles still come from Proxmox ACLs (§3).
+The client secret is not in Git and not in AKV — authentik auto-generates it at
+import; it is read once and passed straight to §3.
 
 Execution (runbook 54 §7/§8 pattern — bootstrap token from KV staged briefly, shredded
 after; values never printed). **Run §1 and §3 in one session**: the client secret
@@ -34,9 +36,11 @@ exists only in memory between them — never printed, never persisted (recovery 
 read-back from the Authentik API or the M7 PostgreSQL-dump restore):
 
 1. Validate + import via the API (`POST /api/v3/managed/blueprints/validate/`, then `/import/`).
-2. Read the auto-generated client secret once via the API and hold it for §3 — never
+2. Add `jarek` to the `proxmox-admins` group via API PATCH (membership is execution-time
+   state, like runbook 54 §7).
+3. Read the auto-generated client secret once via the API and hold it for §3 — never
    printed, never written anywhere. The client_id is the literal `proxmox`.
-3. Verify discovery: `https://auth.internal/application/o/proxmox/.well-known/openid-configuration` → 200.
+4. Verify discovery: `https://auth.internal/application/o/proxmox/.well-known/openid-configuration` → 200.
 
 ## 2. Break-glass FIRST + config snapshot ⏸ (operator browser)
 
@@ -61,9 +65,12 @@ sudo pveum realm add authentik --type openid \
   --client-id proxmox \
   --client-key <secret from §1> \
   --username-claim preferred_username \
-  --scopes "openid email profile"
+  --scopes "openid email profile" \
+  --autocreate 1 \
+  --default 1
 
-# user + role (autocreate deliberately NOT set — default 0)
+# user + role (pre-created so the first login lands with rights;
+# autocreate provisions future allowed users automatically)
 sudo pveum user add jarek@authentik --email jarek@bagnicki.net
 sudo pveum acl modify / -user jarek@authentik -role Administrator
 ```
@@ -72,31 +79,38 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
   this flag the Proxmox user would not be `jarek`.
 - `--scopes` explicit: the property default is `email profile`; `openid` is required for
   the id_token.
-- `autocreate` off + only `jarek@authentik` pre-created: any other Authentik user who
-  completes the flow is refused by Proxmox ("user does not exist").
+- `--autocreate 1`: first sign-in auto-provisions the Proxmox account; who may log in at
+  all is gated in Authentik (the `proxmox-admins` group, §1) — the group is NOT synced
+  into Proxmox, it only gates the flow at the IdP.
+- `--default 1`: the login window pre-selects the `authentik` realm; `root@pam` stays
+  reachable via the realm dropdown (break-glass intact).
+- Rights still come from ACLs: pre-created for `jarek@authentik`; a future allowed user
+  gets an account automatically but needs an ACL when they should get rights.
 - Writes land in `/etc/pve/domains.cfg` + `/etc/pve/user.cfg`, synced cluster-wide by pmxcfs.
 - Rollback: `pveum acl delete / -user jarek@authentik`,
   `pveum user delete jarek@authentik`, `pveum realm delete authentik`.
 
 ## 4. Test gate ⏸ (operator browser)
 
-1. Incognito → `https://proxmox.internal` → login window offers realm `authentik` →
-   redirect to Authentik → log in as `jarek` + uTrust MFA → land back in Proxmox with
-   the **Administrator** role.
-2. `root@pam` still works **with Authentik stopped**.
-3. Optional negative test: `akadmin` via the OIDC realm → refused by Proxmox
-   ("user does not exist") — no account is provisioned.
+1. Incognito → `https://proxmox.internal` → login window pre-selects realm `authentik`
+   (default) → redirect to Authentik → log in as `jarek` + uTrust MFA → land back in
+   Proxmox with the **Administrator** role.
+2. `root@pam` still works **with Authentik stopped** (pick realm `pam` in the dropdown).
+3. Optional negative test: `akadmin` (not in `proxmox-admins`) via the OIDC realm →
+   Authentik refuses with "Permission denied", no code issued — Proxmox never sees the
+   login and no account is provisioned.
 
 ## Verification Checklist
 
-- [ ] §1 blueprint imported; client secret read once and handed to §3 (nothing persisted); discovery 200
+- [ ] §1 blueprint imported; `jarek` in `proxmox-admins`; client secret read once and handed to §3 (nothing persisted); discovery 200
 - [ ] §2 `root@pam` rehearsed on both nodes BEFORE gating; config snapshot taken
-- [ ] §3 realm `authentik` live cluster-wide; `jarek@authentik` exists with the Administrator ACL
+- [ ] §3 realm `authentik` live cluster-wide (autocreate + default); `jarek@authentik` exists with the Administrator ACL
 - [ ] §4 jarek + MFA lands in the UI with Administrator; `root@pam` works with Authentik stopped
 
 ## Follow-ups
 
-- Future AI-agent account (`agent@authentik`, scoped role) — design the role when requested.
+- Future AI-agent account (`agent@authentik`, scoped role + its own login gate —
+  `proxmox-admins` implies Administrator) — design when requested.
 - MFA enforcement gap (inherited from runbook 54): `not_configured_action: skip` until a
   scoped policy lands — must never block `akadmin`.
 - WebAuthn trust: the fleet root must be trusted on the operator workstation AND phone
