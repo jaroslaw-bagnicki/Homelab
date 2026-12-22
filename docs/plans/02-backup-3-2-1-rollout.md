@@ -102,7 +102,7 @@ blocks.
 
 - **Rescope 1 — identity leg.** #187's step 5 (join realm `IPA.INTERNAL`) is stale after
   [ADR 55](../decisions/55-withdraw-freeipa-domain.md) withdrew FreeIPA; the leg becomes ADR 56's
-  bare MIT KDC ([plan 01](01-identity-and-access-stack.md) stage 6), or an interim plain share
+  bare MIT KDC ([plan 01](01-identity-and-access-stack.md) milestone 6), or an interim plain share
   needs an [ADR 34](../decisions/34-lan-tls-only.md) exception row. Deferred decision.
 - **Rescope 2 — OMV is dead** (operator decision 2026-12-22): no interim backup leg is built on
   OMV; the `md0` working-set disposition (stage as rollback per #187 step 1, or abandon) is a
@@ -177,7 +177,7 @@ Parked 2026-12-22 — the operator takes them when able; each names the mileston
 |---|---|---|
 | Repo topology — one restic repo with two remotes (NAS + B2) vs two repos | M1–M2 | idea 20 open question; runbook 59 hardcodes the single-repo subpath shape (`homelab-restic/authentik`) |
 | `md0` working set — stage as rollback or abandon | M3 | #187 step 1; OMV treated as dead, data disposition undecided |
-| #187 identity leg after the FreeIPA withdrawal | M3 | ADR 56 MIT KDC (plan 01 stage 6) vs interim plain share needing an ADR 34 exception row |
+| #187 identity leg after the FreeIPA withdrawal | M3 | ADR 56 MIT KDC (plan 01 milestone 6) vs interim plain share needing an ADR 34 exception row |
 | step-ca backup shape (TPM-bound intermediate) | M5 | needs an ADR 38/41 amendment or explicit acceptance |
 | PBS vs `vzdump` + restic for Proxmox guests | M5, M7 | research 41 stays as analysis |
 | Two Opencode POC snapshots disposable | M1 | the Blob retirement is destructive; operator confirms at execution |
