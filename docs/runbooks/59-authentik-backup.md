@@ -22,7 +22,7 @@ environment (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` from Key Vault, never
 ```sh
 export RESTIC_REPOSITORY="s3:s3.eu-central-003.backblazeb2.com/homelab-restic/authentik"
 export RESTIC_PASSWORD=<restic repo key from Key Vault>   # ADR 50
-restic init                                                # first use only
+restic cat config >/dev/null 2>&1 || restic init   # init only if the repo does not exist yet (M1 may have initialized it)
 
 # 1. dump on the guest, streamed to the controller (no intermediate on the guest)
 ssh fleetadm@192.168.2.250 'sudo docker compose -f /opt/authentik/docker-compose.yml exec -T postgresql \

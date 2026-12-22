@@ -57,9 +57,9 @@ local leg waits for the TrueNAS cutover (#187). **OMV is treated as dead** (oper
 | **M0** | Decisions | — | — | ADR 49 + ADR 50 **Accepted** ✅; the TrueNAS ADR **Accepted** (not merely written) before M3's pool destruction |
 | **M1** | **Off-site foundation (B2)** — account, bucket, keys, Key Vault secrets; Azure Blob POC retired | [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) | — | restic repo initialized at the stream path runbook 59 uses (`s3:.../homelab-restic/authentik`); backup + restore proven from a LAN workstation |
 | **M2** | **First protected workload — the Authentik pair** — PostgreSQL dump + `AUTHENTIK_SECRET_KEY` | [runbook 59](../runbooks/59-authentik-backup.md) (#226 M7) | M1 | restore rehearsal + rebuild gate proven; RTO recorded |
-| **M3** | **TrueNAS cutover** — #187 rescoped (identity leg, OMV-dead, RAM) | [#187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) | M1–M2 + Accepted TrueNAS ADR + resolved rollback/identity decisions | ZFS mirror on the Beetle serving NFS/SMB over the secure identity path (ADR 56) or an explicit ADR 34 exception row; consumers re-pointed |
+| **M3** | **TrueNAS cutover** — #187 rescoped (identity leg, OMV-dead, RAM) | [#187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) | M1–M2 + Accepted TrueNAS ADR + resolved rollback/identity decisions | ZFS mirror on the Beetle; consumers re-pointed over Kerberos SMB (ADR 56) or an explicit ADR 34 exception row — NFS `krb5p` needs its own accepted identity decision (ADR 56 leaves NFS withdrawn) |
 | **M4** | **Local copy leg (copy 2) on TrueNAS** — restic local repo + `vzdump` datastore | [#243](https://github.com/jaroslaw-bagnicki/Homelab/issues/243) | M3 | a `vzdump` of a pve guest lands on `nas`; file-level restic restore from the NAS proven |
-| **M5** | **Fleet backup jobs** — per-node configs, guests, workloads | [#244](https://github.com/jaroslaw-bagnicki/Homelab/issues/244) (umbrella; per-workload issues split off as jobs start) | M4 | every node + workload in [workloads.md](../workloads.md) has a scheduled job with a proven restore |
+| **M5** | **Fleet backup jobs** — per-node configs, guests, workloads | [#244](https://github.com/jaroslaw-bagnicki/Homelab/issues/244) (umbrella; per-workload issues split off as jobs start) | M4 | every in-scope node + workload in [workloads.md](../workloads.md) has a scheduled job with a proven restore (VictoriaLogs excluded per #123; 🪦 retired workloads excluded) |
 | **M6** | **Automation** — #13 rescoped to NAS + B2 | [#13](https://github.com/jaroslaw-bagnicki/Homelab/issues/13) | M5 | a newly enrolled node gets backup coverage from the playbook alone |
 | **M7** | **Deferred consumers** — Longhorn, PBS evaluation | [#199](https://github.com/jaroslaw-bagnicki/Homelab/issues/199) · [#62](https://github.com/jaroslaw-bagnicki/Homelab/issues/62) | k3s unhelds | Longhorn backup target on the NAS → B2 |
 
@@ -100,6 +100,8 @@ blocks.
   unreadable without the key (ADR 44 item 7).
 - Interim target restic → B2 (ADR 44 amendment 2026-12-20) until the TrueNAS target exists; the
   re-point lands at M4.
+- Reuses the M1-initialized repository — runbook 59's `restic init` is a no-op after M1 (idempotent
+  guard in the runbook).
 - The gate is the **restore rehearsal + rebuild gate** (ADR 44 item 11): stand a throwaway stack
   from the repo + the restored pair, prove a login works, record the RTO.
 - Why this workload first: runbook 59 is authored, it is #226's M7 consumer, and it proves the M1
@@ -119,9 +121,10 @@ blocks.
   streams only** — they do not cover the Beetle's `md0` working set. The `md0` disposition
   (deferred decision, below) must be resolved — a separately staged and verified copy, or an
   explicit declaration that the working set is disposable — **before** the pool is destroyed.
-- Exit gate: ZFS mirror on the Beetle serving the NFS/SMB shares over the secure identity path
-  (ADR 56 `krb5p` / Kerberos SMB) or an explicit ADR 34 exception row; `nas.internal` via the
-  `edge` Caddy; consumers re-pointed (same-ID NFS storage on pve1/pve2 per #187).
+- Exit gate: ZFS mirror on the Beetle; `nas.internal` via the `edge` Caddy; consumers re-pointed
+  over Kerberos SMB (ADR 56) or an explicit ADR 34 exception row — NFS `krb5p` needs its own
+  accepted identity decision (ADR 56 explicitly leaves NFS withdrawn); same-ID NFS storage on
+  pve1/pve2 per #187.
 
 ## M4 — Local copy leg (copy 2) on TrueNAS
 
@@ -144,8 +147,8 @@ blocks.
   deferred decision (ADR 38/41 amendment or explicit acceptance).
 - **VictoriaLogs is deliberately out of scope** (#123 — 30-day retention; logs are not backed up).
 - Owner issue: [#244](https://github.com/jaroslaw-bagnicki/Homelab/issues/244) (umbrella); per-workload issues split off as each job starts.
-- Exit gate: every node + workload in [workloads.md](../workloads.md) has a scheduled job with a
-  proven restore.
+- Exit gate: every in-scope node + workload in [workloads.md](../workloads.md) has a scheduled job
+  with a proven restore (VictoriaLogs excluded per #123; 🪦 retired workloads excluded).
 
 ## M6 — Automation (#13, rescoped)
 
@@ -185,9 +188,9 @@ Parked 2026-12-22 — the operator takes them when able; each names the mileston
 
 | Decision | Blocks | Note |
 |---|---|---|
-| Repo topology — one restic repo with two remotes (NAS + B2) vs two repos | M1–M2 | idea 20 open question; runbook 59 hardcodes the single-repo subpath shape (`homelab-restic/authentik`) |
+| Repo topology — one restic repo with two remotes (NAS + B2) vs two repos | M1–M2, M4–M5 | idea 20 open question; runbook 59 hardcodes the single-repo subpath shape (`homelab-restic/authentik`); M4 writes to both targets per this decision and M5 depends on M4's jobs |
 | `md0` working set — stage as rollback or abandon | M3 | #187 step 1; OMV treated as dead, data disposition undecided |
-| #187 identity leg after the FreeIPA withdrawal | M3 | ADR 56 MIT KDC (plan 01 milestone 6) vs interim plain share needing an ADR 34 exception row |
+| #187 identity leg after the FreeIPA withdrawal | M3 | SMB: ADR 56 MIT KDC (plan 01 milestone 6) vs interim plain share needing an ADR 34 exception row; NFS `krb5p` stays withdrawn per ADR 56 — needs its own accepted decision |
 | step-ca backup shape (TPM-bound intermediate) | M5 | needs an ADR 38/41 amendment or explicit acceptance |
 | PBS vs `vzdump` + restic for Proxmox guests | M5, M7 | research 41 stays as analysis |
 | Two Opencode POC snapshots disposable | M1 | the Blob retirement is destructive; operator confirms at execution |
