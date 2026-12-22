@@ -133,7 +133,7 @@ Home Assistant guests, which cannot move — the Zigbee coordinator is plugged i
 
 ## Stage 3 — Authentik IdP
 
-> ✅ **§1–§7 executed 2026-12-20** — [runbook 54](../runbooks/54-deploy-authentik.md) complete (LXC 250 `auth`, stack healthy, `auth.internal` live, operator user + WebAuthn MFA + `akadmin` break-glass verified), tracked in [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226). Consumers moved to runbooks 55–58: [55](../runbooks/55-enable-sso.md) SSO (Proxmox UI first — executes first per operator direction), [56](../runbooks/56-authentik-stepca.md) step-ca (= stage 4 #166, wires the CA side), [57](../runbooks/57-netdata-forward-auth.md) Netdata, [58](../runbooks/58-authentik-backup.md) backup.
+> ✅ **§1–§7 executed 2026-12-20** — [runbook 54](../runbooks/54-deploy-authentik.md) complete (LXC 250 `auth`, stack healthy, `auth.internal` live, operator user + WebAuthn MFA + `akadmin` break-glass verified), tracked in [#226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226). Consumers moved to runbooks 55–58: [55](../runbooks/55-authentik-proxmox.md) Proxmox UI SSO (Proxmox-only per operator decision 2026-12-22), [56](../runbooks/56-authentik-stepca.md) step-ca (= stage 4 #166, wires the CA side), [57](../runbooks/57-netdata-forward-auth.md) Netdata, [58](../runbooks/58-authentik-backup.md) backup.
 
 **The LDAPS milestone is withdrawn with stage 2** (ADR 55, 2026-12-19): no LDAPS endpoint, no
 `svc-authentik` bind account, no directory sync. Authentik's user source is its own local user tree

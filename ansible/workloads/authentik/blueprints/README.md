@@ -12,6 +12,10 @@ validate every file then; blueprint schema drifts between releases. Initial cont
 - `00-groups.yml` — the authorization groups. `homelab-ssh` membership gates the
   step-ca OIDC application (M4): the gate lives in Authentik because step-ca has no
   per-provisioner policy. More groups join as services are gated (M5).
+- `01-stepca-oidc.yml` — the step-ca OIDC provider + application (group-gated).
+- `02-proxmox-oidc.yml` — the Proxmox VE UI OIDC provider + application (runbook 55,
+  #226 M4): single strict redirect URI `https://proxmox.internal`, no policy binding —
+  authorization lives in Proxmox ACLs (`jarek@authentik` → Administrator).
 
 Authored 2026-12-20 with the stage-3 artifacts (#226); user/provider/application
 blueprints are authored at M3–M4 execution and validated there.
