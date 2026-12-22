@@ -17,7 +17,7 @@
 > **Amendment — 2026-12-22 (admin-group consolidation)**: the gate group is now the
 > shared **`homelab-admins`** (blueprint 00) instead of the per-app `proxmox-admins` —
 > operator decision: one-operator fleet, per-app groups bought nothing. Live policies
-> re-pointed, old group emptied (deletion pending operator confirm). Execution records
+> re-pointed, old group deleted at close-out 2026-12-22 (runbook 56 Follow-ups). Execution records
 > below remain historical.
 
 ## Why
