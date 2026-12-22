@@ -16,8 +16,8 @@
 > **Execution record** blockquote. **Live execution ran step-by-step with operator
 > confirmation** (the runbook 52 pattern). The consumers of this IdP — the step-ca OIDC
 > application, first protected services, the backup pair — live in
-> runbooks 55–59 (moved from this runbook's former §8–§10): [55](55-authentik-proxmox.md) Proxmox UI SSO ·
-> [57](57-authentik-stepca.md) step-ca · [58](58-netdata-forward-auth.md) Netdata · [59](59-authentik-backup.md) backup.
+> runbooks 55–59 (55, 57–59 moved from this runbook's former §8–§10): [55](55-authentik-proxmox.md) Proxmox UI SSO ·
+> [56](56-authentik-technitium.md) Technitium console SSO (new 2026-12-22) · [57](57-authentik-stepca.md) step-ca · [58](58-netdata-forward-auth.md) Netdata · [59](59-authentik-backup.md) backup.
 
 ## Why
 

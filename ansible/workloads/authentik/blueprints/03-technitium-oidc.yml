@@ -1,0 +1,85 @@
+# Technitium DNS console OIDC application (ADR 40 / ADR 44, #226; runbook 56).
+# Login gate lives here, roles live in Technitium's group map: only members of the
+# technitium-admins group may complete the OIDC flow (expression policy + binding
+# below, same pattern as 02-proxmox-oidc.yml), and the Technitium side maps
+# technitium-admins → local Administrators (console: Administration → SSO Providers).
+#
+# Redirect URI: the console is published at https://dns.internal (edge Caddy →
+# 127.0.0.1:5380, runbook 37); Technitium's SSO callback is /sso/callback, so the
+# single strict entry is https://dns.internal/sso/callback.
+#
+# Scopes: Authentik has NO dedicated "groups" scope mapping (verified live
+# 2026-12-22) — the groups claim rides the profile scope mapping, so openid +
+# profile + email suffice; see runbook 56 §2 for the Technitium scope-field note.
+#
+# client_secret is NOT in Git and NOT in AKV: authentik auto-generates it at import;
+# it is read once via the API at execution and handed to the operator for the
+# console paste (Administration → SSO Providers) — never printed, never persisted.
+# Recovery: read-back from the Authentik API. client_id is the literal "technitium".
+# Issuer URL: https://auth.internal/application/o/technitium/.
+version: 1
+metadata:
+  name: homelab-technitium-oidc
+  labels:
+    homelab: "true"
+entries:
+  - model: authentik_core.group
+    id: technitium-admins
+    identifiers:
+      name: technitium-admins
+    attrs:
+      name: technitium-admins
+      is_superuser: false
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: technitium-admins-members
+    identifiers:
+      name: technitium-admins-members
+    attrs:
+      name: technitium-admins-members
+      expression: |
+        return request.user.groups.filter(name="technitium-admins").exists()
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: technitium-provider
+    identifiers:
+      name: technitium
+    attrs:
+      name: technitium
+      client_type: confidential
+      client_id: technitium
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      grant_types:
+        - authorization_code
+      redirect_uris:
+        - matching_mode: strict
+          url: https://dns.internal/sso/callback
+          redirect_uri_type: authorization
+      include_claims_in_id_token: true
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+
+  - model: authentik_core.application
+    id: technitium-app
+    identifiers:
+      slug: technitium
+    attrs:
+      name: Technitium DNS
+      slug: technitium
+      provider: !KeyOf technitium-provider
+
+  - model: authentik_policies.policybinding
+    id: technitium-app-binding
+    identifiers:
+      policy: !KeyOf technitium-admins-members
+      target: !KeyOf technitium-app
+    attrs:
+      policy: !KeyOf technitium-admins-members
+      target: !KeyOf technitium-app
+      order: 0
+      enabled: true
+      failure_result: false

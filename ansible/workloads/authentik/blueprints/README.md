@@ -19,5 +19,13 @@ validate every file then; blueprint schema drifts between releases. Initial cont
   pattern; the group is not synced into Proxmox) — roles live in Proxmox ACLs
   (`jarek@authentik` → Administrator).
 
+- `03-technitium-oidc.yml` — the Technitium DNS console OIDC provider + application (runbook 56,
+  #226): strict redirect `https://dns.internal/sso/callback`; login gated by the
+  blueprint-declared `technitium-admins` group (expression policy + binding); the
+  `groups` claim rides the profile scope mapping (Authentik has no dedicated groups
+  scope — verified 2026-12-22); the Technitium group map assigns `technitium-admins`
+  → local `Administrators`.
+
 Authored 2026-12-20 with the stage-3 artifacts (#226); user/provider/application
-blueprints are authored at M3, M4 and M5 execution and validated there.
+blueprints are authored at M3, M4 and M5 execution and validated there; 03 authored
+2026-12-22 ahead of its runbook 56 execution.
