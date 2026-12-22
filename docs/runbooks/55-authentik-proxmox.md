@@ -8,10 +8,10 @@
 > [issue #226](https://github.com/jaroslaw-bagnicki/Homelab/issues/226) — this runbook
 > only executes.
 >
-> **Status: §1–§3 done 2026-12-22; §4 in progress** (SSO login proven end-to-end —
-> execution record below; break-glass-with-IdP-stopped + negative test pending).
-> The §3 record includes a secret-exposure incident, rotated and verified. One step at
-> a time (PR #235, branch `docs/runbook-55-execution`).
+> **Status: §1–§3 done 2026-12-22; §4 in progress** (SSO login + negative test proven —
+> execution record below; IdP-down break-glass test pending). The §3 record includes a
+> secret-exposure incident, rotated and verified. One step at a time (PR #235, branch
+> `docs/runbook-55-execution`).
 > Proxmox values verified against the live PVE 9.3.1 on 2026-12-22.
 
 ## Why
@@ -200,8 +200,18 @@ sudo pveum acl modify / -user jarek@authentik -role Administrator
 >   both sides. pve2 shows no login (expected — Caddy `lb_policy first` sends proxied
 >   logins to pve1; the cluster-shared `authkey.key` keeps the session valid
 >   cluster-wide).
-> - **Pending:** item 2 (`root@pam` with Authentik stopped, direct on both nodes) and
->   item 3 (optional `akadmin` negative test).
+> - **Item 3 (negative test) — done:** operator screenshot shows Authentik
+>   "Permission denied" for akadmin, naming the binding ("Binding from Proxmox VE UI
+>   #0 to Policy proxmox-admins-members" returned 'False'); events confirm: akadmin
+>   `login` 12:42:48 with **no** `authorize_application` — denied at the policy stage,
+>   no code issued, Proxmox never saw the login.
+> - **Item 2 — partially proven:** root@pam works direct on both nodes with the new
+>   shared password (pve1 12:32:51, pve2 12:32:37 `successful auth for user 'root@pam'";
+>   the latest proxied test 12:44:03 reached pve1 only, as expected with lb_policy
+>   first). **However the Authentik stack was never stopped** (containers Up 9 h at
+>   check time) — the IdP-down condition is NOT yet proven.
+> - **Pending:** item 2 completion — stop the Authentik stack, verify root@pam direct
+>   on both nodes, restart the stack.
 
 ## Verification Checklist
 
