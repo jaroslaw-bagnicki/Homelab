@@ -153,6 +153,102 @@
           dns: "{{ step_ca_ssh_host_policy_dns }}"
           ip: "{{ step_ca_ssh_host_policy_ip }}"
 
+# Human operator OIDC provisioner (runbook 57 §3) — constructed directly in the
+# ca.json merge like the admin/sshpop entries, so the client secret travels
+# controller → ca.json (0600 root) under no_log and never appears in a process
+# argv (PR #248 CR remark: --client-secret exposed it in the step process command
+# line, and the CLI offers no file-based input). Any drift in the entry changes
+# ca.json, so the existing config_changed restart logic fires.
+
+- name: Default the OIDC merge facts
+  ansible.builtin.set_fact:
+    step_ca_oidc_drop_names: []
+    step_ca_oidc_merge_entries: []
+
+- name: Build the OIDC provisioner entry for the merge
+  when: step_ca_oidc_provisioner.enabled | bool
+  block:
+    - name: Name the OIDC Key Vault secrets
+      ansible.builtin.set_fact:
+        step_ca_oidc_secret_names: >-
+          {{ [step_ca_oidc_provisioner.client_id_secret,
+              step_ca_oidc_provisioner.client_secret_secret,
+              step_ca_oidc_provisioner.discovery_url_secret] }}
+
+    - name: Assert Azure controller credentials are set for the OIDC secrets
+      when: step_ca_oidc_secret_names | difference(step_ca_oidc_provisioner_secrets | list) | length > 0
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.env', 'AZURE_CLIENT_ID', default='') | length > 0
+          - lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET', default='') | length > 0
+          - lookup('ansible.builtin.env', 'AZURE_TENANT_ID', default='') | length > 0
+        fail_msg: >-
+          AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TENANT_ID must be set on the
+          Ansible controller for the OIDC provisioner Key Vault lookups.
+      delegate_to: localhost
+
+    - name: Fetch the missing OIDC client credentials from Key Vault
+      when: item not in step_ca_oidc_provisioner_secrets
+      vars:
+        step_ca_oidc_vault_url: "https://{{ step_ca_keyvault_name }}.vault.azure.net"
+        step_ca_oidc_azure_client_id: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_ID') }}"
+        step_ca_oidc_azure_secret: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET') }}"
+        step_ca_oidc_azure_tenant_id: "{{ lookup('ansible.builtin.env', 'AZURE_TENANT_ID') }}"
+      ansible.builtin.set_fact:
+        step_ca_oidc_provisioner_secrets: >-
+          {{ step_ca_oidc_provisioner_secrets | combine({
+               item: lookup('azure.azcollection.azure_keyvault_secret',
+                 item, vault_url=step_ca_oidc_vault_url,
+                 client_id=step_ca_oidc_azure_client_id,
+                 secret=step_ca_oidc_azure_secret,
+                 tenant=step_ca_oidc_azure_tenant_id)
+             }) }}
+      loop: "{{ step_ca_oidc_secret_names }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      no_log: true
+
+    - name: Assert the OIDC client credentials are available
+      ansible.builtin.assert:
+        that:
+          - step_ca_oidc_provisioner_secrets[item] | default('') | length > 0
+        fail_msg: >-
+          Missing Key Vault secret '{{ item }}'. Import blueprints/01-stepca-oidc.yml
+          into Authentik and publish the values (runbook 57 §1) first.
+      loop: "{{ step_ca_oidc_secret_names }}"
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Read the installed OIDC SSH template
+      ansible.builtin.slurp:
+        src: "/etc/step-ca/config/templates/ssh/{{ step_ca_oidc_provisioner.template }}"
+      register: step_ca_oidc_template_raw
+
+    - name: Construct the OIDC provisioner entry
+      ansible.builtin.set_fact:
+        step_ca_oidc_drop_names: "{{ [step_ca_oidc_provisioner.name] }}"
+        step_ca_oidc_merge_entries: >-
+          {{ [{
+              'type': 'OIDC',
+              'name': step_ca_oidc_provisioner.name,
+              'clientID': step_ca_oidc_provisioner_secrets[step_ca_oidc_provisioner.client_id_secret],
+              'clientSecret': step_ca_oidc_provisioner_secrets[step_ca_oidc_provisioner.client_secret_secret],
+              'configurationEndpoint': step_ca_oidc_provisioner_secrets[step_ca_oidc_provisioner.discovery_url_secret],
+              'listenAddress': step_ca_oidc_provisioner.listen_address,
+              'claims': {
+                'enableSSHCA': true,
+                'disableRenewal': false,
+                'allowRenewalAfterExpiry': false,
+                'disableSmallstepExtensions': false
+              },
+              'options': {
+                'x509': {},
+                'ssh': {'template': step_ca_oidc_template_raw.content | b64decode}
+              }
+            }] }}
+      no_log: true
+
 - name: Build the provisioner list with the SSH CA enabled
   ansible.builtin.set_fact:
     step_ca_ssh_merged_provisioners: >-
@@ -160,10 +256,12 @@
         (step_ca_existing_provisioners
          | rejectattr('name', 'equalto', 'admin')
          | rejectattr('name', 'equalto', 'sshpop')
+         | rejectattr('name', 'in', step_ca_oidc_drop_names)
          | list)
         + [ step_ca_admin_provisioner
             | combine({'claims': (step_ca_admin_provisioner.claims | default({})) | combine(step_ca_ssh_admin_claims)}) ]
         + [{'type': 'SSHPOP', 'name': 'sshpop', 'claims': {'enableSSHCA': true}}]
+        + step_ca_oidc_merge_entries
       }}
 
 - name: Build the SSH CA configuration

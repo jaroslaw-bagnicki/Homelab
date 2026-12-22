@@ -186,11 +186,15 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
      --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
-   **Role-managed since 2026-12-22** — the `step_ca` role now creates this provisioner
-   itself (`step_ca_oidc_provisioner` in `defaults/main.yml`; KV lookups, create-if-missing,
-   template install from `files/ssh/oidc.tpl`, listenAddress, restart-on-change), so
-   `step-ca-playbook.yml` alone recreates the human path on a fresh CA. The command
-   above remains the manual fallback (names post-§6) and mirrors the live-proven flag set.
+   **Role-managed since 2026-12-22** — the `step_ca` role constructs this provisioner
+   directly in the ca.json merge (`ssh_ca.yml`, like the `admin`/`sshpop` entries;
+   `step_ca_oidc_provisioner` in `defaults/main.yml`): KV lookups for the three secrets,
+   template data inlined from `files/ssh/oidc.tpl`, listenAddress — so
+   `step-ca-playbook.yml` alone recreates the human path on a fresh CA, drift in any
+   field corrects on the next run via the existing config-changed restart, and the
+   client secret never appears in a process argv. A missing secret fails the run
+   loudly. The command above remains the manual fallback (names post-§6) and mirrors
+   the live-proven flag set.
 2. **SSH certificate template** — maps `preferred_username` → principal `jarek`
    (claim agreed in §1; flags verified against the live CLI 2026-12-22). Source of
    truth in Git: `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`; applied live
@@ -458,9 +462,9 @@ the live rename must happen **before** the first post-merge playbook run.
 4. **Restart step-ca** — the running authority loaded the old names at start:
    `systemctl restart step-ca`, then `step ca health` → ok and `step ca provisioner list` shows
    exactly `acme`, `admin`, `hosts`, `sshpop`, `agent-ai`, `authentik`, `automation`.
-5. **Run the PR-branch playbooks** — `step-ca-playbook.yml --diff` (expect only the template
-   fail-string updates + restart, then a clean no-op re-run) and `playbook-security.yml --diff`
-   (host-cert path now uses `hosts`).
+5. **Run the PR-branch playbooks** — `step-ca-playbook.yml --diff` (expect the template
+   fail-string updates + the OIDC entry re-serialization + one restart, then a clean
+   no-op re-run) and `playbook-security.yml --diff` (host-cert path now uses `hosts`).
 6. **Verify both paths** — machine: `scripts/Get-HomelabSshAgentCert.ps1` issues and
    `ssh fleetadm@<host>` works; human: `step ssh login --provisioner authentik` still issues for
    `jarek`. Shred the `ca.json` backup once the gate passes.

@@ -47,7 +47,9 @@ sealed key or clobber a CSR awaiting signing.
   service is restarted with the merged configuration (tracked in `.active-ca-config.sha256`) before
   `hosts`, `automation` and `agent-ai` are created against `ca.internal:9000`
   with the admin password. A failed run therefore leaves `ca.json` ahead of the running service, and the
-  next run restarts it once.
+  next run restarts it once. The `authentik` OIDC provisioner needs no key minting, so it is constructed
+  directly in the ca.json merge (`ssh_ca.yml`) like `admin`/`sshpop` — its client secret never appears
+  in a process argv, and drift in any field corrects on the next run.
 - **Checksum-verified tooling** — the current upstream release, verified against the release
   `checksums.txt` (gate #141: a truncated download produced a false "step-ca is broken" result).
 - **Provisioner password from AKV** — written to a root-only `file://` path, never in the unit's
@@ -118,8 +120,8 @@ current release is installed without pinning. Upgrades follow normal package pra
   [`scripts/Set-HomelabSshCaKeys.ps1`](../../../scripts/Set-HomelabSshCaKeys.ps1) after the CA starts.
 - `authentik-stepca-client-id`, `authentik-stepca-client-secret`, `authentik-stepca-discovery-url` —
   the OIDC client credentials for the `authentik` provisioner, published by the runbook 57 §1
-  blueprint import. The role uses them only to create the provisioner; a missing secret fails the
-  run loudly rather than silently dropping the human login path.
+  blueprint import. The role writes them into ca.json (0600 root) when constructing the provisioner
+  entry; a missing secret fails the run loudly rather than silently dropping the human login path.
 
 ## Deploy
 
