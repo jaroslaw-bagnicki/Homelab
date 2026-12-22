@@ -29,6 +29,6 @@ validate every file then; blueprint schema drifts between releases. Initial cont
   required — runbook 56 §2 step 5 was cancelled; the
   Technitium group map assigns `homelab-admins` → local `Administrators`.
 
-Authored 2026-12-20 with the stage-3 artifacts (#226); user/provider/application
+Authored 2026-12-20 with the milestone-3 artifacts (#226); user/provider/application
 blueprints are authored at M3, M4 and M5 execution and validated there; 03 authored
 2026-12-22 ahead of its runbook 56 execution.
