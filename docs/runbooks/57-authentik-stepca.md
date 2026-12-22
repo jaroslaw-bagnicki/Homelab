@@ -186,6 +186,11 @@ CA-side sections run, `step ssh login --provisioner oidc …` fails CLI-side wit
      --admin-provisioner admin@internal --admin-password-file /etc/step-ca/secrets/password \
      --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
    ```
+   **Role-managed since 2026-12-22** — the `step_ca` role now creates this provisioner
+   itself (`step_ca_oidc_provisioner` in `defaults/main.yml`; KV lookups, create-if-missing,
+   template install from `files/ssh/oidc.tpl`, listenAddress, restart-on-change), so
+   `step-ca-playbook.yml` alone recreates the human path on a fresh CA. The command
+   above remains the manual fallback and the exact live-proven flag set.
 2. **SSH certificate template** — maps `preferred_username` → principal `jarek`
    (claim agreed in §1; flags verified against the live CLI 2026-12-22). Source of
    truth in Git: `ansible/workloads/step-ca/step_ca/files/ssh/oidc.tpl`; applied live
@@ -444,11 +449,6 @@ still issue as before.
 
 ## Follow-ups
 
-- **Role-managed OIDC provisioner** — follow-up from PR #239 CR round 2: wire `oidc`
-  creation (KV client-id/secret lookups, create-if-missing, template install from
-  `files/ssh/oidc.tpl`, listenAddress) into the `step_ca` role so
-  `step-ca-playbook.yml` recreates the human path on a fresh CA without runbook
-  steps. Until then §3 steps 1–2 above are the reproducible definition.
 - **MFA enforcement** — see [runbook 54](54-deploy-authentik.md) Follow-ups: deferred
   until this runbook's §5 gate passes; must never block `akadmin`.
 - **PR close-out** — §5 gate passed 2026-12-22; record the execution in #166 and

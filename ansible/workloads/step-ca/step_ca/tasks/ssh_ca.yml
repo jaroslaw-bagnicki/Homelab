@@ -85,7 +85,9 @@
     owner: root
     group: root
     mode: "0600"
-  loop: "{{ step_ca_ssh_provisioners }}"
+  loop: >-
+    {{ step_ca_ssh_provisioners
+       + ([step_ca_oidc_provisioner] if (step_ca_oidc_provisioner.enabled | bool) else []) }}
   loop_control:
     label: "{{ item.name }}"
   register: step_ca_ssh_templates

@@ -75,3 +75,21 @@ step_ca_ssh_provisioners:
 
 # Override to skip the Key Vault lookups (tests); normally left empty.
 step_ca_ssh_provisioner_passwords: {}
+
+# Human operator OIDC provisioner (Authentik, runbook 57 §3) — created through the
+# admin API like the JWK provisioners, so a fresh CA rebuild recreates the human
+# login path from Git + Key Vault alone. The client id/secret/discovery URL are
+# published by the runbook 57 §1 blueprint import; a missing secret fails the run
+# loudly (a silent skip would drop the human path unnoticed). Set enabled to
+# false to run the CA without the human login path.
+step_ca_oidc_provisioner:
+  enabled: true
+  name: authentik
+  template: oidc.tpl
+  listen_address: 127.0.0.1:10000
+  client_id_secret: authentik-stepca-client-id
+  client_secret_secret: authentik-stepca-client-secret
+  discovery_url_secret: authentik-stepca-discovery-url
+
+# Override to skip the Key Vault lookups (tests); normally left empty.
+step_ca_oidc_provisioner_secrets: {}
