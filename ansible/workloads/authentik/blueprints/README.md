@@ -13,7 +13,7 @@ validate every file then; blueprint schema drifts between releases. Initial cont
   step-ca OIDC application (M5): the gate lives in Authentik because step-ca has no
   per-provisioner policy. More groups join as services are gated (M4, M6).
 - `01-stepca-oidc.yml` — the step-ca OIDC provider + application (group-gated, M5).
-- `02-proxmox-oidc.yml` — the Proxmox VE UI OIDC provider + application (runbook 55,
+- `02-proxmox-oidc.yml` — the ProxmoxVE OIDC provider + application (runbook 55,
   #226 M4): single strict redirect URI `https://proxmox.internal`; login gated by the
   blueprint-declared `proxmox-admins` group (expression policy + binding, step-ca
   pattern; the group is not synced into Proxmox) — roles live in Proxmox ACLs

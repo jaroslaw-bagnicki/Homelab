@@ -1,4 +1,4 @@
-# Proxmox VE UI OIDC application (ADR 44, #226 M4; runbook 55 §1).
+# ProxmoxVE OIDC application (ADR 44, #226 M4; runbook 55 §1).
 # Login gate lives here, roles live in Proxmox ACLs: only members of the
 # proxmox-admins group may complete the OIDC flow (expression policy + binding
 # below, same pattern as the step-ca app in 01-stepca-oidc.yml). The realm is
@@ -70,7 +70,7 @@ entries:
     identifiers:
       slug: proxmox
     attrs:
-      name: Proxmox VE UI
+      name: ProxmoxVE
       slug: proxmox
       provider: !KeyOf proxmox-provider
 
