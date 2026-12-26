@@ -101,10 +101,6 @@ pct start 217
 >   only, values never printed); operator confirmed the rotated installation ID/key were
 >   re-stored in AKV; Ansible collections resolve in the devcontainer (ansible-lint clean
 >   on the companion artifacts, PR #260).
->
-> **Next:** §2 (`fleetadm` bootstrap) awaits operator confirmation. §2's SSH verify and
-> §3's first playbook run need the break-glass fleet key (1 h, operator-approved) — the
-> guest has no CA trust until §3.
 
 ## 2. `fleetadm` bootstrap
 
