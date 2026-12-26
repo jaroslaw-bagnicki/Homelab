@@ -3,8 +3,9 @@
 **Date:** 2026-12-26  
 **Status:** Proposed
 
-> Analysis and sources: [research 63](../research/63-email-relay-and-mail-server.md). This ADR
-> records only the decision shape; the provider choice, addresses and secret name remain owner input.
+> Analysis and sources: [research 63](../research/63-email-relay-and-mail-server.md). Operator input
+> of 2026-12-26 is recorded in the Decision below; this ADR stays **Proposed** until the operator
+> accepts it.
 
 ---
 
@@ -28,32 +29,38 @@ the Spamhaus PBL — so direct internet delivery from any self-hosted server is 
 2. **One relay identity serves both consumers** — shared vars (relay host/port, sender, recipient)
    plus one AKV secret feed both `/etc/msmtprc` on the six patched hosts and Bitwarden's
    `settings.env`.
-3. **Provider shortlist (operator picks):** Brevo free tier (300/day, EU data residency) as the
-   research recommendation; Amazon SES (eu-west-1) as the scale-up alternative; a mailbox-provider
-   app password as fallback. Microsoft 365 basic auth is excluded (disabled by default end of
-   Dec 2026); SendGrid/Postmark/Mailchimp have no free tier; Resend/Mailgun free caps are 100/day.
-4. **A whole self-hosted mail server is NOT part of this decision.** It is deferred to a separate
-   future workstream (own issue + ADR), **LAN-only mode** (local delivery + IMAP on `.internal`);
-   internet-facing direct delivery is rejected on the current edge/public-IP situation. If it lands,
-   it smart-hosts outbound through the same external relay — the relay stays in the path either way.
-5. **Disabled by default until the vars exist** — the #218 convergence pattern is preserved.
+3. **Provider: Brevo free tier, selected by the operator for a POC (2026-12-26)**; the owner's
+   Gmail account is excluded. Amazon SES (eu-west-1) remains the documented scale-up alternative.
+   Microsoft 365 basic auth is excluded (disabled by default end of Dec 2026); SendGrid/Postmark/
+   Mailchimp have no free tier; Resend/Mailgun free caps are 100/day.
+4. **Addressing (operator input 2026-12-26, sanitized in this public repo):** From
+   `notification@<owner-domain>` now (real domain held by the operator, not committed per the
+   AGENTS.md sanitization rule) → `notification@homelab.cloud5.ovh` if Track 2 lands; To the owner's
+   internet mailbox now → a local mailbox (`jarek@` / `admin@homelab.cloud5.ovh`) if Track 2 lands.
+   The Brevo POC therefore needs **domain authentication** (DKIM + SPF + Brevo-code DNS records) for
+   the owner's domain — the expected path for a `notification@` address that is not a real mailbox —
+   or single-sender verification if that mailbox exists and is readable.
+5. **A whole self-hosted mail server is NOT part of this decision.** It is deferred to a separate
+   future workstream (own issue + ADR), **LAN-only mode** (local delivery + IMAP); internet-facing
+   direct delivery is rejected on the current edge/public-IP situation. If it lands, it smart-hosts
+   outbound through the same external relay — the relay stays in the path either way.
+6. **Disabled by default until the vars exist** — the #218 convergence pattern is preserved.
 
 ## Consequences
 
-- #218 and Bitwarden M2 are unblocked pending four owner inputs: provider, sender address, recipient
-  address, KV secret name.
-- Mail content (patch lists, hostnames, account addresses) transits a third party; the shortlist
-  favors EU data residency to match the owner's EU position.
+- #218 and Bitwarden M2 are unblocked pending the remaining owner inputs: the KV secret name
+  (proposed default `smtp-relay-password`) and the Brevo account + domain-authentication DNS records.
+- Mail content (patch lists, hostnames, account addresses) transits Brevo (EU data residency, FR/DE).
 - No new always-on infrastructure for Track 1 — msmtp is relay-only, no local queue (edge eMMC stays
   write-light).
 - A future LAN-only mail server adds local mailboxes/IMAP/webmail but does not remove the external
   relay dependency for internet delivery.
-- Free-tier figures change often — re-verify the chosen provider's limits at implementation time.
+- Free-tier figures change often — re-verify Brevo's limits at implementation time.
 
 ### Alternatives Considered
 
-- **Mailbox-provider app password as primary (Gmail)** — rejected as primary: consumer ToS prohibits
-  automated sending; kept as fallback.
+- **Mailbox-provider app password as primary (Gmail)** — rejected by the operator (2026-12-26) and on
+  consumer-ToS grounds: automated sending from a personal mailbox is prohibited.
 - **Microsoft 365 / Outlook SMTP** — rejected: basic auth disabled by default end of Dec 2026;
   OAuth token refresh does not fit the msmtprc-from-vars pattern.
 - **Self-hosted mail server now as the Track-1 answer** — rejected: it cannot deliver to internet

@@ -16,8 +16,9 @@ all addresses here are placeholders.
 > direction (**Status: Proposed** — the operator decides). This document retains the analysis and
 > trade-off detail; it is not the authority for the decision.
 
-**Status**: 📝 Research — direction drafted in **ADR 61 (Proposed)**; provider choice, addresses and
-the KV secret name are open owner input.
+**Status**: 📝 Research — direction drafted in **ADR 61 (Proposed)**. **Operator input 2026-12-26
+recorded below**: Brevo selected for a POC, Gmail excluded, sender/recipient topology set. The ADR
+itself stays Proposed until the operator accepts it.
 
 ---
 
@@ -26,7 +27,7 @@ the KV secret name are open owner input.
 | Question | Research assessment |
 |---|---|
 | Track 1 — solve now? | **Yes.** An external transactional SMTP relay with credentials in AKV unblocks #218 and Bitwarden M2 with zero new always-on infrastructure |
-| Track 1 — recommended option | **Brevo free tier** (300/day, EU data residency, SMTP key on 587) as primary; **Amazon SES (eu-west-1)** as the scale-up alternative; Gmail app password as a ToS-grey fallback; **Microsoft 365 basic auth excluded** (disabled by default end of Dec 2026) |
+| Track 1 — recommended option | **Brevo free tier — selected by the operator for a POC (2026-12-26)**; the owner's Gmail is excluded by the operator. Amazon SES (eu-west-1) remains the documented scale-up alternative; Microsoft 365 basic auth excluded (retiring end of Dec 2026) |
 | Track 2 — viable on this homelab? | **LAN-only: yes** (learning workstream, local delivery + IMAP on `.internal`). **Internet-facing direct delivery: no** — no public IP after the cloudlab retirement, Cloudflare Tunnel cannot carry :25, residential :25 blocked + Spamhaus PBL |
 | Can one server serve both tracks? | **Yes, but only as a smart-host client** of the external relay — it cannot replace the relay for internet delivery on this connection |
 | Sequencing | **Track 1 now** (decision needed now); **Track 2 later** as a separate workstream with its own issue + ADR; the external relay stays in the path either way |
@@ -101,23 +102,35 @@ peaks well under 100/day**.
 | Setup + maintenance effort | **Low** — account + sender verification; DNS optional | **High** — AWS account, domain verify, production-access review | **Lowest** — existing account | Medium | Low–medium |
 | ADR 34 consistency | ✅ submission leg is TLS (587 STARTTLS / 465); the relay itself is off-LAN, outside ADR 34's scope | ✅ | ✅ | ✅ | ✅ |
 
-### Track 1 recommendation
+### Track 1 recommendation — operator decision recorded 2026-12-26
 
-**Primary: Brevo free tier.** 300/day is ~10–100× homelab volume, EU data residency matches the
-owner's EU position, auth is a plain SMTP key (fits msmtp and Bitwarden exactly), single-sender
-verification avoids any DNS work, and cost is €0. **Alternative / scale-up path: Amazon SES in
-eu-west-1** — better deliverability tooling and nearly-free at this volume, but the setup (AWS
-account, domain verification, production-access review) is the heaviest of the viable options.
-**Fallback: a mailbox-provider app password** (Gmail/iCloud) when zero signup matters more than ToS
-cleanliness. **Excluded:** Microsoft 365 basic auth (retiring), SendGrid/Postmark/Mailchimp
-(no free tier), Resend (100/day cap + US-only data), Mailgun (100/day cap).
+**Operator input (2026-12-26):** **Brevo free tier selected for a POC**; the owner's Gmail account is
+**excluded** (no app-password relay through a personal mailbox). Amazon SES (eu-west-1) remains the
+documented scale-up alternative if the POC ever outgrows the free tier.
+
+**Addressing topology (operator input 2026-12-26; sanitized here — the repo is public):**
+
+| | Now (Track 1, via Brevo) | If Track 2 (self-hosted mail server) lands |
+|---|---|---|
+| **From** | `notification@example.com` — placeholder for the operator's real domain (not committed, see note below) | `notification@homelab.cloud5.ovh` |
+| **To** | the owner's internet mailbox (`owner@example.com` placeholder) | a local mailbox on the server: `jarek@homelab.cloud5.ovh` or `admin@homelab.cloud5.ovh` |
+
+**Practical consequence for the Brevo POC:** sending as `notification@<owner-domain>` requires
+either **single-sender verification** (Brevo emails a verification link to that address — it must
+exist as a readable mailbox) or **domain authentication** (DKIM + SPF + Brevo-code DNS records at
+the domain's DNS provider — then any address on the domain works without a mailbox). Since
+`notification@` is unlikely to be a real mailbox, **domain authentication is the expected path** —
+that is the one piece of DNS work the POC needs.
 
 **One relay identity serves both consumers**: shared vars (relay host/port, sender, recipient) +
-one AKV secret (e.g. `smtp-relay-password` in `homelab-bysxdb-kv`) feed both #218's `/etc/msmtprc`
-and Bitwarden's `settings.env` (`globalSettings__mail__smtp__*`; `ssl=false` + `startTls=true` for
-587, `ssl=true` for 465). Sender identity choice — verified single sender vs the owner's own domain
-(with public SPF/DKIM) — is owner input; domain auth improves deliverability and removes provider
-branding/rewriting.
+one AKV secret (proposed name `smtp-relay-password` in `homelab-bysxdb-kv`) feed both #218's
+`/etc/msmtprc` and Bitwarden's `settings.env` (`globalSettings__mail__smtp__*`; `ssl=false` +
+`startTls=true` for 587, `ssl=true` for 465).
+
+**Sanitization note:** per AGENTS.md the repo is public and real personal domains are not committed
+— the real From/To addresses on the owner's domain stay out of git (at implementation they live in
+AKV or a git-ignored vars file). `cloud5.ovh` addresses are already public throughout this repo and
+can be committed.
 
 ---
 
@@ -249,19 +262,26 @@ delivery on this connection, so it does not remove the Track-1 decision; it buil
 
 ---
 
-## Open questions (owner input)
+## Open questions
 
-1. **Relay choice** — Brevo free tier (recommended), Amazon SES eu-west-1, a mailbox-provider app
-   password, or Migadu (if real mailboxes without self-hosting are wanted)?
-2. **Sender identity** — verified single sender (no DNS work) vs the owner's own domain (public
-   SPF/DKIM records, better deliverability, no provider branding/rewriting)?
-3. **Recipient topology** — the owner's real internet mailbox, or a future local mailbox on a
-   Track-2 server?
-4. **KV secret name** in `homelab-bysxdb-kv` (e.g. `smtp-relay-password`) and who creates it.
-5. **Public IP situation** — confirm CGNAT/static-IP status with the ISP; a business static IP with
-   PTR control would reopen the internet-facing question.
-6. **Domain choices** — which domain (if any) carries public MX/SPF/DKIM records.
-7. **Track 2 go/no-go** and suite choice — separate future ADR; not blocked on Track 1.
+**Resolved by operator input 2026-12-26:**
+
+1. **Relay choice** — Brevo free tier, as a POC. The owner's Gmail is excluded.
+2. **Sender identity** — `notification@` on the owner's domain now (Brevo domain authentication
+   expected, see above); `notification@homelab.cloud5.ovh` if Track 2 lands.
+3. **Recipient topology** — the owner's internet mailbox now; a local mailbox (`jarek@` /
+   `admin@homelab.cloud5.ovh`) if Track 2 lands.
+
+**Still open:**
+
+4. **KV secret name** in `homelab-bysxdb-kv` — proposed default `smtp-relay-password`; confirm or
+   rename at implementation.
+5. **Public IP situation** — confirm CGNAT/static-IP status with the ISP; only matters if
+   internet-facing mail is ever revisited (a business static IP + PTR control would reopen it).
+6. **Track 2 go/no-go** and suite choice — separate future ADR, not blocked on Track 1. Note: the
+   operator's Track-2 addressing (`@homelab.cloud5.ovh`) implies DNS for that name — for pure
+   LAN-local delivery Technitium split-horizon can resolve it internally; public MX is only needed
+   if internet delivery is ever wanted.
 
 ---
 
