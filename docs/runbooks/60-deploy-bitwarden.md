@@ -17,15 +17,12 @@
 
 ## What
 
-This runbook deploys official Bitwarden Lite ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md))
+This runbook deploys official Bitwarden Lite password manager ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md))
 as a single container on a new `pve2` guest, using the fleet's standard LXC+Docker pattern. Clients
 reach it on the LAN as `https://bitwarden.internal` via the existing edge reverse proxy; vault data
 stays in local SQLite, and the installation secrets are pulled from Key Vault at deploy time. The
 instance is LAN-only and holds synthetic test data only — hardening, public exposure and backups
-follow in milestones 2 and 3. Bitwarden Lite is a **human password manager** — personal vault
-entries with mobile clients and MFA — not the machine-secret store that
-[idea 14](../ideas/14-self-hosted-secret-store.md) evaluates as the Azure Key Vault replacement;
-the two are separate workstreams and must not be conflated.
+follow in milestones 2 and 3.
 
 ## Prerequisites
 
