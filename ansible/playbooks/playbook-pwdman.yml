@@ -1,0 +1,10 @@
+---
+- name: Configure pwdman (Bitwarden Lite password manager guest on pve2) base
+  hosts: pwdman
+  become: true
+  roles:
+    - common
+    - ca_trust
+    - security
+    - docker_host
+    - fluentbit

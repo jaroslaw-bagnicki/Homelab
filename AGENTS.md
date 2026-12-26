@@ -84,6 +84,27 @@ A new workload is added by:
 
 Workloads do not import each other. Workloads do not declare shared pre_tasks in the base playbook. Idempotent declarations inside a workload's roles are acceptable (e.g. networks — declare in the role and in the base playbook pre_tasks; first writer wins).
 
+### Standard pattern for LXC+Docker workloads on the Proxmox nodes
+
+New containerized workloads on `pve1`/`pve2` follow the pattern established by VictoriaLogs
+(runbook 33) and Authentik (runbook 54) — do not reinvent it per workload:
+
+1. **Unprivileged LXC** on a Proxmox node, `nesting=1` (+ `keyctl=1`, `fuse=1` as the workload
+   needs), static IP from the node's guest block ([ADR 31](docs/decisions/31-static-address-scheme.md))
+   with the guest ID as the address's last octet.
+2. **Base provisioning via a per-host playbook** `ansible/playbooks/playbook-<host>.yml` chaining
+   the shared roles — typically `common` → `ca_trust` → `security` → `docker_host` → `fluentbit`.
+   Docker always comes from the `docker_host` role (official Docker APT repo) — never a manual install.
+3. **The workload as a self-contained recipe** in `ansible/workloads/<name>/` — `<name>-playbook.yml`
+   plus a `<name>_stack` role (defaults/handlers/tasks/templates with `docker-compose.yml.j2` + env
+   template), stack living in `/opt/<name>/` on the guest.
+4. **Deploy via `docker_compose_v2`** (Docker CLI path) — never the `community.docker` Python SDK,
+   broken on Debian 13 (runbook 33 §5).
+5. **Secrets from Key Vault at deploy time** rendered to a root-only (`0600`) env file — never
+   committed. Docker-published ports bypass in-LXC UFW via DNAT (runbook 33 §5): restrict origin
+   ports to the edge in the `DOCKER-USER` chain (runbook 02 §2 single-Caddy strategy; ADR 34
+   exception-table pattern) rather than relying on in-guest UFW.
+
 ## Worktree Workflow
 
 Autonomous sessions always work on a **feature branch inside a git worktree** — `main` stays for merged, reviewed work only, and multiple agents can run in parallel without contention.
@@ -103,7 +124,18 @@ git rev-parse --show-toplevel        # current worktree path
 git rev-parse --abbrev-ref HEAD      # current branch
 ```
 
-- If `HEAD` is `main` AND path matches the primary checkout → not set up:
+- **Mistral Vibe sessions (Desktop/CLI): create the worktree with the native
+  `enter_worktree` tool** (governed by the `vibe:worktree` skill) — never raw
+  `git worktree add`. The native tool registers the worktree with the session
+  (re-entry, holder tracking against background cleanup, file links, relative
+  paths); a CLI-created worktree is invisible to it and cannot be re-entered.
+  To keep the `<type>/<short-kebab-topic>` branch naming (auto-named native
+  branches get a `vibe/` prefix), create the branch first —
+  `git branch <type>/<short-kebab-topic> origin/main` — then call
+  `enter_worktree` with `branch` set to it. Native worktrees live under
+  `$VIBE_HOME/worktrees/`, not next to the primary checkout.
+- Non-Vibe autonomous sessions (plain git tooling): if `HEAD` is `main` AND
+  path matches the primary checkout → not set up:
 
   ```
   git worktree add ../Homelab-<short-topic> -b <type>/<short-kebab-topic>
@@ -162,8 +194,18 @@ When asked to process PR review remarks, follow this human-in-the-loop flow:
 
 ## Azure Tooling
 
-- **Command-line Azure access**: Always use **Azure PowerShell** (`Az` module) — never Azure CLI (`az`)
-- Use `Az` PowerShell cmdlets (e.g., `Get-AzResourceGroup`, `New-AzResourceGroup`) in any generated scripts or commands
+- **Azure CLI (`az`) is explicitly banned for new and generated content.** Never run, suggest,
+  or write `az` commands for resource operations — in terminals, scripts, runbooks, or
+  documentation. All command-line Azure access uses **Azure PowerShell** (`Az` module): use
+  `Az` cmdlets (e.g., `Get-AzResourceGroup`, `New-AzResourceGroup`) in any generated scripts
+  or commands. If a task appears to need `az`, stop and use the equivalent `Az` cmdlet instead.
+- **Grandfathered legacy exceptions** (until a follow-up migration PR): `docs/runbooks/07-restic-backup.md`,
+  `docs/runbooks/12-codespaces-devcontainer.md`, `docs/runbooks/19-azure-sp-for-opencode.md`
+  and `docs/runbooks/25-m910q-os-refresh.md` still instruct `az login` / `az version`
+  (8 auth lines total, no resource operations). Runbook 19's `azure.azcollection` lookups
+  authenticate via the CLI token cache, so its `az login` cannot be mechanically replaced with
+  `Connect-AzAccount` — that migration needs an auth rework, not a find-replace. The
+  devcontainer `azure-cli` feature stays for these legacy flows.
 - **Bicep schema lookups**: use the `azure-mcp_bicepschema` MCP tool (`bicepschema_get` subcommand) — never `az bicep build` for schema checks
 - For resource-type API versions, look up via the Bicep schema before writing any new resource declaration
 

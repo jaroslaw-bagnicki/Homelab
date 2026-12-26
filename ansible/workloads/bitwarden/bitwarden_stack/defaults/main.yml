@@ -1,0 +1,42 @@
+---
+# Bitwarden Lite stack (ADR 58 / #254 M1, implementation decisions in ADR 59) — tunables
+# for the single-container deploy on the `pwdman` guest (LXC 217 on pve2, .217).
+# Image tag pinned here; verify against the current Bitwarden self-host release at
+# execution time (runbook 60 §5).
+
+bitwarden_dir: /opt/bitwarden
+bitwarden_data_dir: "{{ bitwarden_dir }}/data"     # mounted at /etc/bitwarden in the container
+bitwarden_env_file: "{{ bitwarden_dir }}/settings.env"
+
+# Image — pinned; bump deliberately in this file, never `latest`.
+# Tags follow the self-host release version (YYYY.M.P). 2026-12-26: 2026.11.0 pinned per
+# research 61 — VERIFY against the current self-host release notes at execution time.
+bitwarden_image: "ghcr.io/bitwarden/lite"
+bitwarden_tag: "2026.11.0"
+
+# Server identity / database (ADR 59). SQLite keeps backup ownership simplest for a
+# personal-scale vault: the whole state is the data directory.
+bitwarden_domain: "bitwarden.internal"
+bitwarden_db_provider: "sqlite"
+
+# Listeners. HTTPS only (ADR 34) — 8443 is the TLS listener the edge Caddy proxies to;
+# the plaintext 8080 is never published.
+bitwarden_port_https: 8443
+
+# Container resource limit — the guest is sized 1 vCPU / 1 GiB (operator decision 2026-12-26).
+bitwarden_memory: 512m
+
+# Key Vault (ADR 16 pattern) — installation ID/key fetched at deploy time, never committed.
+# Provisioned by scripts/New-HomelabBitwardenInstallationSecrets.ps1 from bitwarden.com/host.
+bitwarden_keyvault_name: homelab-bysxdb-kv
+bitwarden_installation_id_name: bitwarden-installation-id
+bitwarden_installation_key_name: bitwarden-installation-key
+
+# Override vars — empty strings trigger the Key Vault lookup (Authentik role pattern,
+# defaults lines 47-49). Set them only to bypass AKV (tests); never commit real values here.
+bitwarden_installation_id: ""
+bitwarden_installation_key: ""
+
+# Origin network policy (edge-only DOCKER-USER restriction) is host setup, not workload
+# scope (operator decision 2026-12-26) — see host_vars/pwdman.yml and the post_tasks of
+# playbook-pwdman.yml.
