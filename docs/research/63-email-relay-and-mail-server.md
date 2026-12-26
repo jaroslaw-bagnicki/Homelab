@@ -284,8 +284,11 @@ delivery on this connection, so it does not remove the Track-1 decision; it buil
 
 4. **KV secret name** in `homelab-bysxdb-kv` — proposed default `smtp-relay-password`; confirm or
    rename at implementation.
-5. **Public IP situation** — confirm CGNAT/static-IP status with the ISP; only matters if
-   internet-facing mail is ever revisited (a business static IP + PTR control would reopen it).
+5. **Public IP situation** — operator confirmed 2026-12-26: no external/public IP is available and
+   its absence is a serious blocker for internet-facing mail (the operator had asked not to restrict
+   a mail server to internal-only; the network path is what prevents it). Internet-facing mode stays
+   rejected unless a static IP + PTR control (business internet) or a small VPS is acquired — the
+   VPS route remains the open option if real internet mail is ever wanted.
 6. **Track 2 go/no-go** and suite choice — separate future ADR, not blocked on Track 1. Note: the
    operator's Track-2 addressing (`@homelab.cloud5.ovh`) implies DNS for that name — for pure
    LAN-local delivery Technitium split-horizon can resolve it internally; public MX is only needed
