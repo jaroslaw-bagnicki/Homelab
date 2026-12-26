@@ -10,7 +10,7 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress — §1–§4 done 2026-12-26.** Each executed § carries an
+> ⚠ **Status: ▶ execution in progress — §1–§5 done 2026-12-26.** Each executed § carries an
 > **Execution record** blockquote. **Live execution runs step-by-step with operator
 > confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
 > operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
@@ -212,7 +212,7 @@ names (values never displayed); the rendered `settings.env` on the guest is `060
 > `bitwarden-installation-id` and `bitwarden-installation-key` (names only, values never
 > printed). The `settings.env` render check belongs to §5, which performs the render.
 
-## 5. Deploy the stack
+## 5. Deploy the stack ✅ done 2026-12-26
 
 ```powershell
 ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml --diff
@@ -245,6 +245,32 @@ container running; `sudo docker compose logs --tail=50 bitwarden` free of errors
 `curl -k https://192.168.2.217:8443` answers **from the edge only** — from any other LAN host
 the connection is dropped (`sudo iptables -L DOCKER-USER -n` shows the ACCEPT for
 `192.168.2.240` and the source-negated DROP).
+
+> **Execution record — 2026-12-26** · executed from the VS Code devcontainer
+> (`docker exec -u vscode funny_goodall`), `ansible-playbook
+> ansible/workloads/bitwarden/bitwarden-playbook.yml --diff` with the `AZURE_*` controller
+> principal staged from AKV (values never printed, shredded after each run):
+>
+> - **First deploy:** `ok=16 changed=10 failed=0` — container `ghcr.io/bitwarden/lite:2026.11.0`
+>   running, `settings.env` `0600 root:root`, all Bitwarden services RUNNING.
+> - **Finding (post-deploy verification):** the role's `iptables-persistent` install
+>   **removed ufw** (Debian 13 package conflict) — INPUT policy fell to ACCEPT and
+>   `ufw-user-input` was emptied, leaving SSH `:22` briefly reachable from any source. The
+>   `:8443` edge-only restriction held throughout (separate DOCKER-USER chain).
+> - **Operator decision:** network access control is host setup, not workload-recipe scope.
+>   Refactor (commit `a46e366`): DOCKER-USER tasks + `iptables-persistent` removed from
+>   `bitwarden_stack`; `playbook-pwdman.yml` gained `post_tasks` (idempotent rule insert +
+>   `pwdman-docker-user.service` oneshot unit, `After=docker.service`, boot persistence
+>   without the ufw conflict); values in `host_vars/pwdman.yml`; §3/§5 updated.
+> - **Remediation:** re-ran the fixed base playbook (`ok=87 changed=5 failed=0`) — the
+>   security role reinstalled ufw (apt dropped iptables-persistent), INPUT policy back to
+>   DROP, SSH LAN-only again; post_tasks deployed the script + unit (active+enabled). Re-ran
+>   the fixed workload playbook (`ok=9 changed=3 failed=0`) — clean with no network tasks.
+> - **Final verified state:** ufw active (INPUT DROP, `22/tcp` ALLOW from `192.168.2.0/24`,
+>   `80/tcp` DENY); DOCKER-USER ACCEPT from `192.168.2.240` / DROP others for 8443; `:8443`
+>   answers **HTTP 200 from the edge**, blocked from the controller; container Up;
+>   `pwdman-docker-user.service` active+enabled; ansible-lint clean on the changed role
+>   (one pre-existing `docker_host` var-naming violation in an untouched role remains).
 
 ## 6. Name + TLS on `edge`
 
@@ -286,7 +312,7 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 
 - [x] LXC 217 running with the exact flags of §1; `.217` answers SSH
 - [x] `playbook-pwdman.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
-- [ ] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
+- [x] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
 - [ ] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
 - [ ] Synthetic account login + CLI sync round-trip passed
 - [ ] **No public DNS record and no tunnel ingress change** — M1 is LAN-only
