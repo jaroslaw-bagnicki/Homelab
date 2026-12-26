@@ -39,3 +39,15 @@ security_ssh_authorized_principals:
     # Human operator via Authentik OIDC (runbook 57 §3): certificate principal
     # jarek (preferred_username claim), mapped to the fleetadm account per ADR 41.
     - jarek
+
+# Optional DOCKER-USER origin restrictions for hosts that publish container ports.
+# Host state (firewall preparation to accept a workload), not workload scope —
+# ADR 60 §1 (Ansible owns host state incl. UFW) and §3 (per-host playbooks apply
+# generic base roles only); operator decision 2026-12-26. Empty list = no-op.
+# Entry fields: name (artifact basename — unit <name>.service, script
+# /usr/local/sbin/<name>.sh), port, allow_from (empty skips the entry).
+# The DOCKER-USER chain exists only once Docker runs, so rules are applied by the
+# oneshot unit (After=docker.service, WantedBy=docker.service — every docker
+# start/restart re-applies them) and immediately when Docker is already running.
+# iptables-persistent is NOT used (conflicts with ufw on Debian 13).
+security_docker_user_rules: []

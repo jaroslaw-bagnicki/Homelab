@@ -154,8 +154,9 @@ ansible-playbook ansible/playbooks/playbook-pwdman.yml --diff
 - **`security`** — UFW default-deny with SSH `22` from `192.168.2.0/24`; fail2ban + sshd
   hardening; port `80` denied. Note: the Compose `8443` publish **bypasses in-LXC UFW**
   (Docker DNAT, runbook 33 §5 finding) — so the origin is restricted to the edge in the
-  `DOCKER-USER` chain (this playbook's `post_tasks` — host setup, not workload-recipe
-  scope), preserving the single-Caddy entry point (runbook 02 §2);
+  `DOCKER-USER` chain (the `security` role, from `security_docker_user_rules` in
+  `host_vars/pwdman.yml` — host state, not workload-recipe scope), preserving the
+  single-Caddy entry point (runbook 02 §2);
   see `host_vars/pwdman.yml` (the `host_vars/auth.yml` note pattern).
 - **`docker_host`** — Docker Engine from Docker's official repository (distro-aware).
 - **`fluentbit`** — journald + the Bitwarden container's JSON stdout → VictoriaLogs
@@ -233,10 +234,10 @@ ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml --diff
   the `auth.internal` pattern).
 - **Ports** — publish `8443` only. No `8080` publish: plaintext HTTP is prohibited on the
   LAN ([ADR 34](../decisions/34-lan-tls-only.md)). The edge-only origin restriction is
-  **host setup**, not workload scope (operator decision 2026-12-26): `playbook-pwdman.yml`
-  `post_tasks` insert the DOCKER-USER rules (ACCEPT from `192.168.2.240`, source-negated
-  DROP for everything else) and persist them at boot via the `pwdman-docker-user.service`
-  oneshot unit — see §3 and `host_vars/pwdman.yml`.
+  **host state** (firewall preparation to accept the workload), not workload scope
+  (operator decision 2026-12-26, reconciled with ADR 60): the `security` role enforces it
+  from `security_docker_user_rules` in `host_vars/pwdman.yml`, applied by
+  `pwdman-docker-user.service` on every docker start — see §3.
 - **Deploy via `docker_compose_v2`** (the Docker CLI path — never the `community.docker` Python
   SDK, broken on Debian 13, runbook 33 §5 finding).
 

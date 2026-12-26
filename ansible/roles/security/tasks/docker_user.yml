@@ -1,0 +1,81 @@
+---
+# DOCKER-USER origin restrictions — host state (firewall preparation to accept a
+# workload), optional per host via security_docker_user_rules (defaults/main.yml).
+# The chain exists only after Docker runs, so application happens through oneshot
+# units ordered after docker.service (every boot and every docker start/restart)
+# plus an immediate start when Docker is already running.
+
+- name: Check whether the DOCKER-USER chain exists (Docker already running)
+  ansible.builtin.command:
+    argv:
+      - iptables
+      - -L
+      - DOCKER-USER
+      - -n
+  register: security_docker_user_chain
+  failed_when: false
+  changed_when: false
+
+- name: Deploy DOCKER-USER rule scripts
+  ansible.builtin.copy:
+    dest: "/usr/local/sbin/{{ item.name }}.sh"
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      # Re-apply DOCKER-USER origin rules for {{ item.name }} — host state (security
+      # role, security_docker_user_rules). Idempotent: insert only when absent. Run by
+      # {{ item.name }}.service on every docker start (After=/WantedBy=docker.service).
+      IPT=/usr/sbin/iptables
+      PORT={{ item.port }}
+      FROM={{ item.allow_from }}
+      $IPT -C DOCKER-USER -p tcp --dport "$PORT" -s "$FROM" -j ACCEPT 2>/dev/null ||
+        $IPT -I DOCKER-USER 1 -p tcp --dport "$PORT" -s "$FROM" -j ACCEPT
+      $IPT -C DOCKER-USER -p tcp --dport "$PORT" ! -s "$FROM" -j DROP 2>/dev/null ||
+        $IPT -I DOCKER-USER 1 -p tcp --dport "$PORT" ! -s "$FROM" -j DROP
+  loop: "{{ security_docker_user_rules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.allow_from | length > 0
+
+- name: Deploy DOCKER-USER oneshot units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Re-apply DOCKER-USER origin rules ({{ item.name }}) on docker start
+      After=docker.service
+      Requires=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/{{ item.name }}.sh
+
+      [Install]
+      WantedBy=docker.service
+  loop: "{{ security_docker_user_rules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.allow_from | length > 0
+
+- name: Enable DOCKER-USER units (pulled in by every docker start)
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}.service"
+    enabled: true
+    daemon_reload: true
+  loop: "{{ security_docker_user_rules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.allow_from | length > 0
+
+- name: Start DOCKER-USER units now when Docker is already running
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}.service"
+    state: started
+  loop: "{{ security_docker_user_rules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.allow_from | length > 0
+    - security_docker_user_chain.rc == 0
