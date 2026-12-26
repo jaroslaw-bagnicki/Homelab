@@ -205,7 +205,7 @@ The boundary between planning (read-only) and implementation (build) must be cle
 - **Concept elaboration.** Define domain terms on first use (TLS SNI, Origin CA, CF edge, apex, SAN, Strict SSL, etc.) — one sentence, plain language. If the user asks "what is X?", stop and explain before continuing.
 - **One recommendation, not option menus.** Pick the best approach and recommend it with a brief rationale. Only offer multiple options when the user must make a genuine tradeoff.
 - **No live/direct changes during plan phase.** All implementation happens after the plan is fully accepted. Do not edit the live VPS, services, or infrastructure while the plan is still being discussed. Live edits during planning create unreproducible drift.
-- **Plan agent enforcement.** A session running the `plan` agent (`.vibe/agents/plan.toml`) enforces this boundary structurally: write, edit, delegation, code-execution and session/PR-mutation tools are disabled, and shell commands require operator approval. Plan in a `plan`-agent session (`default_agent = "plan"` in `.vibe/config.toml`, then a new session); implement in a default-agent session.
+- **Plan agent enforcement.** A session running the `plan` agent (`.vibe/agents/plan.toml`) disables direct write/edit tools and gates shell commands behind operator approval; read-only exploration subagents may be spawned. On current Vibe releases the `run_typescript` sandbox path bypasses agent tool filters (known upstream issue), so treat the boundary as best-effort, not guaranteed. Plan in a `plan`-agent session (`default_agent = "plan"`, then a new session); implement in a default-agent session.
 
 ## Ansible Verification
 
