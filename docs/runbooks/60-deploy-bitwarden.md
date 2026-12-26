@@ -10,12 +10,12 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress — §1–§6 done 2026-12-26.** Each executed § carries an
-> **Execution record** blockquote. **Live execution runs step-by-step with operator
-> confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
-> operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
+> ⚠ **Status: ✅ M1 executed 2026-12-26 — §1–§7 done, verification checklist fully ticked.**
+> Each executed § carries an **Execution record** blockquote. **Live execution ran
+> step-by-step with operator confirmation** (the runbook 52/54 pattern); execution records
+> land in a separate PR per operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
 > `ansible/playbooks/playbook-pwdman.yml`, `ansible/workloads/bitwarden/`,
-> `ansible/host_vars/pwdman.yml` — are included in this PR.
+> `ansible/host_vars/pwdman.yml` — merged in #260.
 
 ## What
 
@@ -315,7 +315,7 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 >   issuer `CN=Homelab Intermediate CA` — a 24 h step-ca leaf (notBefore 15:43 → notAfter
 >   next day 15:44); the response is the web vault login page (~23 KB HTML).
 
-## 7. Synthetic test account + smoke test
+## 7. Synthetic test account + smoke test ✅ done 2026-12-26
 
 - Create a **synthetic** account through the web vault (e.g. `bw-test@example.com` with a
   generated master passphrase — synthetic data only, per the issue scope).
@@ -330,15 +330,40 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 
 **Verify:** synthetic login + sync round-trip succeeds; no real credential has been stored.
 
+> **Execution record — 2026-12-26** · account created by the operator in the web vault;
+> CLI side executed from the VS Code devcontainer:
+>
+> - **Account:** `jarek@homelab.internal` registered via the web vault (operator); web
+>   vault login verified by the operator. An earlier login attempt with a bitwarden.com
+>   cloud account failed as expected — self-hosted instances keep a separate account
+>   database.
+> - **Email verification:** the instance shows a "verify your email" banner demanding
+>   verification to unlock all features — **observed, not blocking**: vault access, CLI
+>   login and sync all work unverified. SMTP is not configured; per operator decision,
+>   `globalSettings__mail__smtp__*` configuration is **deferred to M2**.
+> - **CLI:** Bitwarden CLI 2026.11.2 installed in the devcontainer (`~/.local/bin/bw`);
+>   Node does not use the system trust store, so the fleet root was staged from AKV and
+>   passed via `NODE_EXTRA_CA_CERTS`. `bw config server https://bitwarden.internal`;
+>   login rc=0 (operator-provided synthetic master password, transited chat, not recorded
+>   here); `bw sync` → "Syncing complete".
+> - **Round-trip passed:** vault listed empty → item `smoke-test` created
+>   (id `1d970ada-dce1-48b4-b2de-b52c010d2a42`, synthetic credentials) → read back
+>   intact via `bw get item` → present in `bw list items`. Note for future runs:
+>   `bw create item` expects **base64-encoded** JSON (`bw encode < file`), plain JSON is
+>   rejected with "Error parsing the encoded request data". The synthetic item was left
+>   in the vault as evidence; CLI session logged out and temp files removed after.
+> - **LAN-only confirmed:** no public DNS record created, no tunnel ingress change —
+>   `caddy_public_sites` untouched, only the `caddy_workload_sites` entry was added (§6).
+
 ## Verification Checklist
 
 - [x] LXC 217 running with the exact flags of §1; `.217` answers SSH
 - [x] `playbook-pwdman.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
 - [x] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
 - [x] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
-- [ ] Synthetic account login + CLI sync round-trip passed
-- [ ] **No public DNS record and no tunnel ingress change** — M1 is LAN-only
-- [ ] No real credential stored anywhere in the instance
+- [x] Synthetic account login + CLI sync round-trip passed
+- [x] **No public DNS record and no tunnel ingress change** — M1 is LAN-only
+- [x] No real credential stored anywhere in the instance
 
 ## Follow-ups (next milestones)
 
