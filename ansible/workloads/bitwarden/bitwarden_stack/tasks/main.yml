@@ -1,0 +1,197 @@
+---
+# Bitwarden Lite stack deploy — mirrors the authentik_stack recipe (runbook 54):
+# Key Vault lookup on the controller, root-only env file, Compose via the Docker CLI
+# path (community.docker.docker_compose_v2 — no Python SDK needed on the guest).
+
+- name: Assert Azure controller credentials are set
+  when: bitwarden_installation_id | length == 0 or bitwarden_installation_key | length == 0
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.env', 'AZURE_CLIENT_ID', default='') | length > 0
+      - lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET', default='') | length > 0
+      - lookup('ansible.builtin.env', 'AZURE_TENANT_ID', default='') | length > 0
+    fail_msg: "AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TENANT_ID must be set on the Ansible controller for the Key Vault lookup."
+  delegate_to: localhost
+
+- name: Fetch the Bitwarden installation secrets from Key Vault
+  when: bitwarden_installation_id | length == 0 or bitwarden_installation_key | length == 0
+  vars:
+    bitwarden_vault_url: "https://{{ bitwarden_keyvault_name }}.vault.azure.net"
+    bitwarden_azure_client_id: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_ID') }}"
+    bitwarden_azure_secret: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_SECRET') }}"
+    bitwarden_azure_tenant_id: "{{ lookup('ansible.builtin.env', 'AZURE_TENANT_ID') }}"
+  ansible.builtin.set_fact:
+    bitwarden_installation_id: >-
+      {{ lookup('azure.azcollection.azure_keyvault_secret',
+      bitwarden_installation_id_name, vault_url=bitwarden_vault_url,
+      client_id=bitwarden_azure_client_id, secret=bitwarden_azure_secret,
+      tenant=bitwarden_azure_tenant_id) }}
+    bitwarden_installation_key: >-
+      {{ lookup('azure.azcollection.azure_keyvault_secret',
+      bitwarden_installation_key_name, vault_url=bitwarden_vault_url,
+      client_id=bitwarden_azure_client_id, secret=bitwarden_azure_secret,
+      tenant=bitwarden_azure_tenant_id) }}
+  delegate_to: localhost
+  no_log: true
+
+- name: Ensure the Bitwarden directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ bitwarden_dir }}"
+    - "{{ bitwarden_data_dir }}"
+
+- name: Generate the self-signed guest certificate (once — client-facing leg is the step-ca leaf at the edge Caddy)
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:2048
+      - -nodes
+      - -keyout
+      - "{{ bitwarden_data_dir }}/ssl.key"
+      - -out
+      - "{{ bitwarden_data_dir }}/ssl.crt"
+      - -days
+      - "825"
+      - -subj
+      - "/CN={{ bitwarden_domain }}"
+      - -addext
+      - "subjectAltName=DNS:{{ bitwarden_domain }}"
+    creates: "{{ bitwarden_data_dir }}/ssl.crt"
+  notify: Restart Bitwarden
+
+- name: Lock down the certificate key
+  ansible.builtin.file:
+    path: "{{ bitwarden_data_dir }}/ssl.key"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Template the Bitwarden settings.env (secrets — root-only)
+  ansible.builtin.template:
+    src: settings.env.j2
+    dest: "{{ bitwarden_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart Bitwarden
+
+- name: Template the Bitwarden Compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ bitwarden_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Bitwarden
+
+# Host UFW does not filter Docker DNAT traffic (runbook 02 §2, ADR 34), so the
+# published origin port is restricted to the edge in the DOCKER-USER chain instead —
+# the same pattern docker_services uses for the lab origin (ADR 34 exception table).
+- name: Check DOCKER-USER allow rule for the Bitwarden origin port
+  ansible.builtin.command:
+    argv:
+      - iptables
+      - -C
+      - DOCKER-USER
+      - -p
+      - tcp
+      - --dport
+      - "{{ bitwarden_port_https }}"
+      - -s
+      - "{{ bitwarden_origin_allow_from }}"
+      - -j
+      - ACCEPT
+  register: bitwarden_allow_check
+  failed_when: false
+  changed_when: false
+  when: bitwarden_origin_allow_from | length > 0
+
+- name: Insert DOCKER-USER allow rule (edge only) for the Bitwarden origin port
+  ansible.builtin.command:
+    argv:
+      - iptables
+      - -I
+      - DOCKER-USER
+      - "1"
+      - -p
+      - tcp
+      - --dport
+      - "{{ bitwarden_port_https }}"
+      - -s
+      - "{{ bitwarden_origin_allow_from }}"
+      - -j
+      - ACCEPT
+  register: bitwarden_allow_insert
+  changed_when: true
+  when:
+    - bitwarden_origin_allow_from | length > 0
+    - bitwarden_allow_check.rc | default(1) != 0
+
+- name: Check DOCKER-USER drop rule for the Bitwarden origin port
+  ansible.builtin.command:
+    argv:
+      - iptables
+      - -C
+      - DOCKER-USER
+      - -p
+      - tcp
+      - --dport
+      - "{{ bitwarden_port_https }}"
+      - "!"
+      - -s
+      - "{{ bitwarden_origin_allow_from }}"
+      - -j
+      - DROP
+  register: bitwarden_drop_check
+  failed_when: false
+  changed_when: false
+  when: bitwarden_origin_allow_from | length > 0
+
+# The DROP rule sits above the ACCEPT rule and that is safe: it is source-negated
+# (`! -s <allow_from>`), so it can never match the address the ACCEPT rule admits.
+- name: Insert DOCKER-USER drop rule (all other sources) for the Bitwarden origin port
+  ansible.builtin.command:
+    argv:
+      - iptables
+      - -I
+      - DOCKER-USER
+      - "1"
+      - -p
+      - tcp
+      - --dport
+      - "{{ bitwarden_port_https }}"
+      - "!"
+      - -s
+      - "{{ bitwarden_origin_allow_from }}"
+      - -j
+      - DROP
+  register: bitwarden_drop_insert
+  changed_when: true
+  when:
+    - bitwarden_origin_allow_from | length > 0
+    - bitwarden_drop_check.rc | default(1) != 0
+
+- name: Persist the DOCKER-USER rules (iptables-persistent)
+  ansible.builtin.command:
+    argv:
+      - netfilter-persistent
+      - save
+  changed_when: true
+  when:
+    - bitwarden_origin_allow_from | length > 0
+    - (bitwarden_allow_insert is changed) or (bitwarden_drop_insert is changed)
+
+- name: Deploy the Bitwarden Lite stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ bitwarden_dir }}"
+    state: present
+    pull: always

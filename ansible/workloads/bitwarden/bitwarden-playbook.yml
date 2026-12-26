@@ -1,0 +1,24 @@
+---
+# Bitwarden Lite password manager workload — self-contained recipe.
+#
+# Deploys official Bitwarden Lite (ADR 58 / #254 M1, implementation decisions in ADR 59)
+# on the `bitwarden` guest (LXC 217 on pve2, .217) per runbook 60. One role recipe
+# co-located under ansible/workloads/bitwarden/:
+#   - role: bitwarden_stack   (Key Vault secrets + env file + self-signed cert +
+#                              Compose deploy + edge-only DOCKER-USER restriction)
+#
+# The base guest (common/ca_trust/security/docker_host/fluentbit) is applied by
+# playbook-bitwarden.yml — this workload assumes a Docker-capable Debian host.
+#
+# Run standalone (from a LAN workstation, after CR):
+#   ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml
+#
+# See:
+#   ansible/workloads/bitwarden/README.md        ansible-side facts
+#   docs/workloads.md                            general rules + index
+#   docs/runbooks/60-deploy-bitwarden.md         operational steps
+- name: Deploy the Bitwarden Lite password manager on the bitwarden guest
+  hosts: bitwarden
+  become: true
+  roles:
+    - role: bitwarden_stack
