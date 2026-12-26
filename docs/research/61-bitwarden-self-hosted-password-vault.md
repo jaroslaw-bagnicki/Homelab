@@ -1,10 +1,10 @@
 # 61 — Self-Hosted Bitwarden Password Vault
 
-**Sources**: official Bitwarden and Vaultwarden documentation, checked 2026‑12‑26.
+**Sources**: official Bitwarden documentation, checked 2026‑12‑26.
 
-**Scope**: self-hosting a human-facing password vault with mobile and browser clients, MFA, client-side encryption, biometric unlock, licensing, remote access, and recoverable backups. Existing-password-manager migration is private operational work and is deliberately excluded from this public repository. This is also distinct from the machine-secret replacement evaluated in [idea 14](../ideas/14-self-hosted-secret-store.md).
+**Scope**: self-hosting **official Bitwarden** with mobile and browser clients, MFA, client-side encryption, biometric unlock, licensing, remote access, and recoverable backups. Existing-password-manager migration is private operational work and is deliberately excluded from this public repository. This is also distinct from the machine-secret replacement evaluated in [idea 14](../ideas/14-self-hosted-secret-store.md).
 
-**Status**: 📝 Research — **official Bitwarden is the operator’s selected product**. **Bitwarden Lite** is the candidate deployment for this personal homelab; host, edition, hostname, license and exposure remain undecided. Vaultwarden is retained only as an alternative, not as the leading candidate.
+**Status**: 📝 Research — **official Bitwarden is the operator’s selected product**. **Bitwarden Lite** is the candidate deployment for this personal homelab; host, database, hostname, license and exposure remain undecided.
 
 ---
 
@@ -20,16 +20,12 @@
 | Is self-hosting free? | Basic self-hosting is free; advanced features can require a license. Verify the exact edition and current limits |
 | Is Cloudflare Tunnel safe? | Cloudflare terminates TLS: vault contents remain encrypted, but authentication material and API session credentials cross that trust boundary. VPN-first remains preferred |
 
-## Product comparison
+## Deployment editions
 
-| Option | Clients and authentication | Footprint and licensing | Fit and caveats |
-|---|---|---|---|
-| **Official Bitwarden Lite** | Official mobile/web/desktop clients; TOTP, FIDO2/WebAuthn and Duo, subject to edition and license | Single container; at least **200 MB RAM**, **1 GB storage**, Docker 26+; external SQLite/PostgreSQL/MySQL/MariaDB/MSSQL | **Selected product and candidate deployment** for personal/home-lab use. Official documentation explicitly targets personal use and home labs, not businesses. Database backups are the operator’s responsibility |
-| **Official Bitwarden standard** | Same official client family | **2 GB minimum / 4 GB recommended RAM**, **12/25 GB storage**, multiple containers and MSSQL by default | Alternative if standard-deployment integration or operations are preferred; nightly MSSQL backups do not replace backing up the full `bwdata` directory |
-| **Vaultwarden** | Official Bitwarden iOS/Android and browser clients; TOTP, WebAuthn/FIDO2, YubiKey and Duo | Unofficial Rust server, **AGPLv3**, one lightweight container | **Alternative only**, not the selected direction. Upstream is explicitly unaffiliated with Bitwarden; measure resources and verify client compatibility if ever reconsidered |
-| **Passbolt** | Dedicated mobile apps; OpenPGP-based design and MFA | Community Edition; PHP + MariaDB | More team-oriented sharing; assess separately if granular team sharing is the primary goal |
-| **Psono** | Mobile apps; TOTP and WebAuthn/YubiKey | Django + PostgreSQL | Business-oriented; current limits and licensing need verification |
-| **KeePassXC + sync** | Compatible mobile clients; hardware keys and local TOTP | No server; sync through Syncthing/WebDAV/Nextcloud | Offline/control trade-off, but sync conflict handling and mobile UX differ from a client/server vault |
+| Official Bitwarden edition | Footprint and database | Fit and operational caveats |
+|---|---|---|
+| **Bitwarden Lite** | Single container; at least **200 MB RAM**, **1 GB storage**, Docker 26+; SQLite/PostgreSQL/MySQL/MariaDB/MSSQL configuration | **Candidate deployment** for this personal homelab. Official documentation explicitly targets personal use and home labs, not businesses. Database backups are the operator’s responsibility |
+| **Bitwarden standard** | **2 GB minimum / 4 GB recommended RAM**, **12/25 GB storage**, multiple containers and MSSQL by default | Alternative official edition if its deployment and operations model is preferred; nightly MSSQL backups do not replace backing up the full `bwdata` directory |
 
 ## Selected direction
 
@@ -122,7 +118,6 @@ Back up the consistent data set to the NAS and an encrypted off-site copy under 
 - [Bitwarden standard Linux deployment](https://bitwarden.com/help/install-on-premise-linux/)
 - [Bitwarden self-hosted licensing](https://bitwarden.com/help/licensing-on-premise/)
 - [Bitwarden backup guidance](https://bitwarden.com/help/backup-on-premise/)
-- [Vaultwarden project](https://github.com/dani-garcia/vaultwarden) — alternative only, not the selected direction
 - [Bitwarden encrypted data](https://bitwarden.com/help/vault-data/) and [administrative data](https://bitwarden.com/help/administrative-data/)
 - [Bitwarden encryption protocols](https://bitwarden.com/help/what-encryption-is-used/) and [KDF algorithms](https://bitwarden.com/help/kdf-algorithms/)
 - [Bitwarden security whitepaper](https://bitwarden.com/help/bitwarden-security-white-paper/) — master-password-hash authentication, session/key architecture and TLS trust boundaries
