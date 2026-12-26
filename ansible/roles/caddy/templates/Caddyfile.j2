@@ -59,11 +59,15 @@
         }
     }
 
-    reverse_proxy {{ site.upstream }}{% if site.tls_skip_verify | default(false) %} {
+{% if site.tls_skip_verify | default(false) %}
+    reverse_proxy {{ site.upstream }} {
         transport http {
             tls_insecure_skip_verify
         }
-    }{% endif %}
+    }
+{% else %}
+    reverse_proxy {{ site.upstream }}
+{% endif %}
 }
 
 {% endfor %}
