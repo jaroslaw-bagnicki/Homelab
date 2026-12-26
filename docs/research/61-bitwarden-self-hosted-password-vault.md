@@ -27,13 +27,13 @@
 | Official Bitwarden edition | Footprint and database | Fit and operational caveats |
 |---|---|---|
 | **Bitwarden Lite** | Single container; at least **200 MB RAM**, **1 GB storage**, Docker 26+; no bundled database server | Official documentation targets personal use and home labs, not businesses. SQLite can create `vault.db` under `/etc/bitwarden`; PostgreSQL, MySQL/MariaDB and MSSQL use external database servers. Database maintenance and backups are the operator’s responsibility |
-| **Bitwarden standard** | **2 GB minimum / 4 GB recommended RAM**, **12/25 GB storage**, multiple containers and MSSQL by default | Larger official deployment with built-in MSSQL operations; nightly MSSQL backups do not replace backing up the full `bwdata` directory |
+| **Bitwarden standard** | **2 GB minimum / 4 GB recommended RAM**, **12/25 GB storage**, multiple containers and MSSQL by default | Larger official deployment with bundled MSSQL operations. Docker deployments using the bundled MSSQL container receive nightly backups while it runs; Helm and external-database deployments require an operator-managed schedule. Automatic database backups never replace backing up the full deployment state |
 
 ## Selected direction
 
 [ADR 58](../decisions/58-bitwarden-lite-password-manager.md) selects **official Bitwarden Lite** and rejects Vaultwarden and Standard for the current personal-homelab deployment. Standard remains a fallback only if a later ADR identifies a hard requirement Lite cannot satisfy. Host and database remain implementation decisions; use synthetic test accounts and non-production data for every public runbook and acceptance test.
 
-Self-hosting is free, but Premium and organization features require the applicable license file. Confirm required features and current license terms before implementation. Lite does not bundle a database server: choose explicitly between local SQLite and an external PostgreSQL, MySQL/MariaDB or MSSQL server. It does not provide the standard deployment’s nightly MSSQL backups.
+Self-hosting is free, but Premium and organization features require the applicable license file. Confirm required features and current license terms before implementation. Lite does not bundle a database server: choose explicitly between local SQLite and an external PostgreSQL, MySQL/MariaDB or MSSQL server. It does not provide the bundled-MSSQL Docker deployment’s nightly backups.
 
 ### Installation and licensing dependencies
 
@@ -47,10 +47,10 @@ Official Bitwarden documentation confirms that vault data is encrypted on the cl
 
 | Account version | Documented protection |
 |---|---|
-| **Version 1** — accounts created before November 2026 | AES-256-CBC with HMAC for vault data and keys, plus an RSA key pair for public-key encryption; default PBKDF2 with 600,000 iterations |
-| **Version 2** — accounts created during or after November 2026 | XAES-GCM for vault data, an RSA key pair for public-key encryption and an ML-DSA-44 key pair for digital signatures; default Argon2id with 32 MiB memory and 6 iterations |
+| **Version 1** — existing accounts until a future migration | AES-256-CBC with HMAC for vault data and keys, plus an RSA key pair for public-key encryption; default PBKDF2 with 600,000 iterations |
+| **Version 2** — new accounts when the updated-encryption rollout reaches the creating server/client | XAES-GCM for vault data, an RSA key pair for public-key encryption and an ML-DSA-44 key pair for digital signatures; default Argon2id with 32 MiB memory and 6 iterations |
 
-Organization data currently uses AES-256-CBC-HMAC. RSA-OAEP is used for public-key sharing flows. The configurable Argon2id default also documents 4 parallel threads. Automated migration from version 1 to version 2 is not currently available. Verify that the selected self-hosted edition and every required client support the resulting account version before deployment.
+Starting with server **2026.11.0**, new Bitwarden accounts use the updated encryption algorithms; the release notes mark this as a **progressive rollout**, so the calendar month alone does not determine the version. Existing accounts remain on version 1 until migrated in a future release; automated migration is not currently available. Organization data currently uses AES-256-CBC-HMAC. RSA-OAEP is used for public-key sharing flows. The configurable Argon2id default also documents 4 parallel threads. Record the actual Lite server and client versions during implementation and verify the resulting account version and compatibility on every required client rather than inferring it from the account-creation date.
 
 Administrative data is not vault data. Account email, verification state, optional name, device GUIDs and organization/billing metadata can remain accessible to the service. A database or disk copy therefore protects secret contents through client-side encryption but can still reveal account and operational metadata. Proxy logs can reveal IP addresses, request paths and timing.
 
@@ -99,7 +99,7 @@ For the LAN design, reuse the existing `edge` Caddy, Technitium `.internal` DNS 
 
 ## Backup and restore
 
-For **Bitwarden standard**, manually back up the entire `./bwdata` directory, especially `env` (database/certificate secrets), `core/attachments`, `mssql/data`, and `core/aspnet-dataprotection`. Standard deployments take nightly MSSQL backups for 30 days, but these do not replace the full directory backup.
+For **Bitwarden standard**, manually back up the complete deployment state. In the standard Docker layout this means the entire `./bwdata` directory, especially `env` (database/certificate secrets), `core/attachments`, `mssql/data`, and `core/aspnet-dataprotection`. Only Docker deployments using the bundled MSSQL container receive automatic nightly backups while that container is running; those files are retained for 30 days and do not replace the full directory backup. Helm deployments require an external scheduled job or CronJob, and external-database deployments require the operator to manage the database backup schedule.
 
 For **Bitwarden Lite**, back up `/etc/bitwarden` configuration/certificate data and produce a provider-consistent database backup; Lite does not take nightly database backups. With local SQLite, include `vault.db` and any required WAL state, or copy it while the service is stopped. With PostgreSQL, MySQL/MariaDB or MSSQL, use the external server’s supported backup procedure and include its connection configuration.
 
@@ -137,6 +137,7 @@ Back up the consistent data set to the NAS and an encrypted off-site copy under 
 - [Bitwarden encrypted data](https://bitwarden.com/help/vault-data/) and [administrative data](https://bitwarden.com/help/administrative-data/)
 - [Bitwarden encryption protocols](https://bitwarden.com/help/what-encryption-is-used/) and [KDF algorithms](https://bitwarden.com/help/kdf-algorithms/)
 - [Bitwarden security whitepaper](https://bitwarden.com/help/bitwarden-security-white-paper/) — master-password-hash authentication, session/key architecture and TLS trust boundaries
+- [Bitwarden 2026.11.0 release notes](https://bitwarden.com/help/releasenotes/#2026-11-0) — progressive updated-encryption rollout for new accounts and future migration for existing accounts
 - [Bitwarden biometric unlock](https://bitwarden.com/help/biometrics/)
 - [Bitwarden current pricing](https://bitwarden.com/pricing/)
 - Related repo context: [idea 14 — self-hosted secret store](../ideas/14-self-hosted-secret-store.md) · [research 46 — identity and access stack](46-identity-and-access-stack.md) · [idea 10 — internal CA/DNS/proxy](../ideas/10-internal-ca-dns-stack.md) · [idea 20 — 3‑2‑1 backups](../ideas/20-backup-3-2-1-strategy.md)

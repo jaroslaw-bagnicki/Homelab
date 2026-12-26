@@ -10,7 +10,7 @@
 
 The homelab needs a self-hosted alternative to Keeper Vault with mobile clients and MFA. The evaluation also required the **official vendor backend**, and examined licensing, encryption at rest, web access, remote exposure and biometric/passkey support. Analysis and current upstream references: [research 61](../research/61-bitwarden-self-hosted-password-vault.md).
 
-Bitwarden Lite and Standard were compared. Lite is a single container for personal use and home labs, with a much smaller documented footprint and selectable SQLite/PostgreSQL/MySQL/MariaDB/MSSQL storage. Standard provides a larger multi-container deployment with bundled MSSQL operations. Lite shifts database maintenance, updates and backups to the operator; it does not provide Standard's nightly MSSQL backups.
+Bitwarden Lite and Standard were compared. Lite is a single container for personal use and home labs, with a much smaller documented footprint and selectable SQLite/PostgreSQL/MySQL/MariaDB/MSSQL storage. Standard provides a larger multi-container deployment with bundled MSSQL operations. Lite shifts database maintenance, updates and backups to the operator and has no nightly backups. Standard's automatic nightly MSSQL backups apply only to Docker deployments using the bundled MSSQL container while it runs; Helm and external-database deployments require an operator-managed schedule.
 
 This decision covers product and edition only. It does not select the host, database, hostname, licence, remote-access design or migration procedure.
 
@@ -50,5 +50,6 @@ This decision covers product and edition only. It does not select the host, data
 - [Bitwarden Lite deployment](https://bitwarden.com/help/install-and-deploy-lite/)
 - [Bitwarden Standard Linux deployment](https://bitwarden.com/help/install-on-premise-linux/)
 - [Bitwarden self-hosted licensing](https://bitwarden.com/help/licensing-on-premise/)
-- [Bitwarden backup guidance](https://bitwarden.com/help/backup-on-premise/)
+- [Bitwarden backup guidance](https://bitwarden.com/help/backup-on-premise/) — bundled-MSSQL Docker backups versus operator-managed Helm/external-database schedules
+- [Bitwarden 2026.11.0 release notes](https://bitwarden.com/help/releasenotes/#2026-11-0) — progressive encryption rollout and future existing-account migration
 - [Idea 14 — separate machine-secret store evaluation](../ideas/14-self-hosted-secret-store.md)
