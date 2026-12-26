@@ -1,14 +1,14 @@
-# Bitwarden Lite — LXC 217 `bitwarden` on `pve2` (milestone 1: initial setup, LAN-only)
+# Bitwarden Lite — LXC 217 `bitwarden` on `pve2` (M1: initial setup, LAN-only)
 
 > Deploy **official Bitwarden Lite** ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) as a
 > single Docker container on the `bitwarden` guest (LXC 217, `192.168.2.217`) on the `pve2` node —
 > `bitwarden.internal` through the `edge` Caddy with a short-lived `step-ca` leaf, **local SQLite**
 > (`vault.db` under `/etc/bitwarden`). Analysis: [research 61](../research/61-bitwarden-self-hosted-password-vault.md).
 >
-> ⚠ **Scope.** Milestone 1 of [#254](https://github.com/jaroslaw-bagnicki/Homelab/issues/254) —
-> **initial setup only, LAN-only, synthetic test accounts**. Milestone 2 (hardening: registration
-> disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests) and milestone 3
-> (encrypted backups, restore drill, tuning, state docs) are separate milestones tracked in the issue.
+> ⚠ **Scope.** M1 of [#254](https://github.com/jaroslaw-bagnicki/Homelab/issues/254) —
+> **initial setup only, LAN-only, synthetic test accounts**. M2 (hardening: registration
+> disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
+> backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
 > ⚠ **Status: ⏸ authored 2026-12-26, NOT executed.** Run only after CR, step-by-step with operator
 > confirmation (the runbook 52/54 pattern). Companion artifacts — the implementation ADR,
@@ -21,8 +21,8 @@ This runbook deploys official **Bitwarden Lite** password manager ([ADR 58](../d
 as a single container on a new `pve2` guest, using the fleet's standard LXC+Docker pattern. Clients
 reach it on the LAN as `https://bitwarden.internal` via the existing edge reverse proxy; vault data
 stays in local SQLite, and the installation secrets are pulled from Key Vault at deploy time. The
-instance is LAN-only and holds synthetic test data only — hardening, public exposure and backups
-follow in milestones 2 and 3.
+instance is LAN-only and holds synthetic test data only — hardening, public exposure, backups
+and tuning follow in M2–M4.
 
 ## Prerequisites
 
@@ -228,11 +228,13 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
   tests (session revocation, captured-token rejection, device deauthorization, credential/key
   rotation). Revisit `BW_DOMAIN` if the public name differs from `bitwarden.internal` — identity
   URLs and email links derive from it.
-- **M3 — operations & tuning:** encrypted application-consistent backups of `/etc/bitwarden`
-  (host side: `/opt/bitwarden/data`) to `nas` + off-site B2, isolated restore drill, resource /
-  update / monitoring tuning, state docs + CHANGELOG, issue acceptance criteria. Note: upstream
-  `settings.env` now documents Lite backup variables (`BACKUP_DB`, `BACKUP_INTERVAL`, …) that
-  postdate research 61 — verify against the pinned image version at implementation time.
+- **M3 — backup:** encrypted application-consistent backups of `/etc/bitwarden`
+  (host side: `/opt/bitwarden/data`) to `nas` + encrypted off-site B2, then an isolated restore
+  drill with synthetic data. Note: upstream `settings.env` now documents Lite backup variables
+  (`BACKUP_DB`, `BACKUP_INTERVAL`, …) that postdate research 61 — verify against the pinned
+  image version at implementation time.
+- **M4 — operations & tuning:** resource / update / monitoring tuning, state docs + CHANGELOG,
+  issue acceptance criteria.
 
 ## References
 
