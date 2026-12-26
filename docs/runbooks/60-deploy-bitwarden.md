@@ -1,7 +1,7 @@
-# Bitwarden Lite — LXC 251 `bitwarden` on `pve2` (milestone 1: initial setup, LAN-only)
+# Bitwarden Lite — LXC 217 `bitwarden` on `pve2` (milestone 1: initial setup, LAN-only)
 
 > Deploy **official Bitwarden Lite** ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) as a
-> single Docker container on the `bitwarden` guest (LXC 251, `192.168.2.251`) on the `pve2` node —
+> single Docker container on the `bitwarden` guest (LXC 217, `192.168.2.217`) on the `pve2` node —
 > `bitwarden.internal` through the `edge` Caddy with a short-lived `step-ca` leaf, **local SQLite**
 > (`vault.db` under `/etc/bitwarden`). Analysis: [research 61](../research/61-bitwarden-self-hosted-password-vault.md).
 >
@@ -22,14 +22,17 @@ as a single container on a new `pve2` guest, using the fleet's standard LXC+Dock
 reach it on the LAN as `https://bitwarden.internal` via the existing edge reverse proxy; vault data
 stays in local SQLite, and the installation secrets are pulled from Key Vault at deploy time. The
 instance is LAN-only and holds synthetic test data only — hardening, public exposure and backups
-follow in milestones 2 and 3.
+follow in milestones 2 and 3. Bitwarden Lite is a **human password manager** — personal vault
+entries with mobile clients and MFA — not the machine-secret store that
+[idea 14](../ideas/14-self-hosted-secret-store.md) evaluates as the Azure Key Vault replacement;
+the two are separate workstreams and must not be conflated.
 
 ## Prerequisites
 
 - [ ] ADR 58 merged — done ([PR #259](https://github.com/jaroslaw-bagnicki/Homelab/pull/259)).
 - [ ] `pve2` base-provisioned — Proxmox VE + `fleetadm` ([runbook 42](42-pve2-proxmox-node.md)).
 - [ ] A Debian 13 LXC template available on `pve2` (`pveam`).
-- [ ] Slot free — `pct list` / `qm list` on `pve2` show no `251`; `.251` unused.
+- [ ] Slot free — `pct list` / `qm list` on `pve2` show no `217`; `.217` unused.
 - [ ] Ansible collections installed (`ansible-galaxy collection install -r ansible/requirements.yml`).
 - [ ] Azure Key Vault `homelab-bysxdb-kv` reachable from the controller; `Az` module signed in;
       `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` exported.
@@ -42,7 +45,7 @@ follow in milestones 2 and 3.
 
 ---
 
-## 1. Create LXC 251 on `pve2`
+## 1. Create LXC 217 on `pve2`
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -53,16 +56,16 @@ pveam available --section system | grep debian-13
 pveam download local <debian-13-template-from-the-line-above>
 pveam list local
 
-# detect first — confirm no 251 exists before creating
+# detect first — confirm no 217 exists before creating
 pct list; qm list
 
-pct create 251 local:vztmpl/<template> \
+pct create 217 local:vztmpl/<template> \
   --hostname bitwarden --unprivileged 1 --features nesting=1,keyctl=1,fuse=1 \
   --cores 1 --memory 1024 --swap 1024 \
   --rootfs local-lvm:8 \
-  --net0 name=eth0,bridge=vmbr0,ip=192.168.2.251/24,gw=192.168.2.1 \
+  --net0 name=eth0,bridge=vmbr0,ip=192.168.2.217/24,gw=192.168.2.1 \
   --onboot 1
-pct start 251
+pct start 217
 ```
 
 - **`--features nesting=1,keyctl=1,fuse=1`** — `nesting` lets Docker/systemd run in the
@@ -70,7 +73,7 @@ pct start 251
   the fuse-overlayfs fallback (runbook 54 §1 pattern).
 - **Sizing** — right-sized per operator decision 2026-12-26: Lite documents ≥ 200 MB RAM /
   1 GB storage, and 1 GiB is 5× that minimum — consistent with the `ca` LXC precedent
-  (runbook 35: 1 core / 512 MB). Raise later with `pct set 251 --memory …` if measurements
+  (runbook 35: 1 core / 512 MB). Raise later with `pct set 217 --memory …` if measurements
   ever demand it; the 8 GiB `pve2` budget also carries `auth` (3 GiB).
 - **`--rootfs local-lvm:8`** — `pve2` is ext4/LVM-thin (runbook 42); the zfspool migration
   ([#191](https://github.com/jaroslaw-bagnicki/Homelab/issues/191)) moves the guest later like any other.
@@ -78,8 +81,8 @@ pct start 251
   into every container on start (runbook 33 §1 pattern).
 - Proxmox network **Firewall** stays `0` — the LAN boundary is the in-container UFW (§3).
 
-**Verify:** `pct status 251` → running; `pct config 251` shows the flags above;
-`systemctl --failed` inside is empty; `192.168.2.251:22` reachable from the controller.
+**Verify:** `pct status 217` → running; `pct config 217` shows the flags above;
+`systemctl --failed` inside is empty; `192.168.2.217:22` reachable from the controller.
 
 ## 2. `fleetadm` bootstrap
 
@@ -87,7 +90,7 @@ Mirrors [runbook 54 §2](54-deploy-authentik.md#2-fleetadm-bootstrap). From the 
 (fleet public key at `ansible/roles/common/files/ssh/fleetadm.pub`):
 
 ```sh
-pct exec 251 -- bash -lc '
+pct exec 217 -- bash -lc '
 apt-get update && apt-get install -y sudo
 id -u fleetadm >/dev/null 2>&1 || useradd -m -s /bin/bash fleetadm
 usermod -aG sudo fleetadm
@@ -101,14 +104,14 @@ passwd -l fleetadm
 '
 ```
 
-**Verify from the control node:** `ssh fleetadm@192.168.2.251 'sudo -n whoami'` → `root`.
+**Verify from the control node:** `ssh fleetadm@192.168.2.217 'sudo -n whoami'` → `root`.
 First login uses the break-glass fleet key (1 h lifetime, operator-approved) — the guest has no
 CA trust until §3 configures it; drop the key and return to certificates after §3.
 
 ## 3. Ansible base provision
 
 Enroll the guest in `ansible/inventory.ini` (`[proxmox_guests]`, host `bitwarden`,
-`192.168.2.251`) with `ansible/host_vars/bitwarden.yml`, then from the repo root on a LAN
+`192.168.2.217`) with `ansible/host_vars/bitwarden.yml`, then from the repo root on a LAN
 workstation:
 
 ```powershell
@@ -129,7 +132,7 @@ ansible-playbook ansible/playbooks/playbook-bitwarden.yml --diff
 Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the workspace and
 `ansible/` first (Ansible refuses to read `ansible.cfg` otherwise).
 
-**Verify:** playbook run clean; `ssh fleetadm@192.168.2.251 'docker --version'` answers;
+**Verify:** playbook run clean; `ssh fleetadm@192.168.2.217 'docker --version'` answers;
 `sudo ufw status` active inside the guest.
 
 ## 4. Secrets in Key Vault
@@ -169,9 +172,9 @@ ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml --diff
 - **Deploy via `docker_compose_v2`** (the Docker CLI path — never the `community.docker` Python
   SDK, broken on Debian 13, runbook 33 §5 finding).
 
-**Verify:** `ssh fleetadm@192.168.2.251 'cd /opt/bitwarden && sudo docker compose ps'` shows the
+**Verify:** `ssh fleetadm@192.168.2.217 'cd /opt/bitwarden && sudo docker compose ps'` shows the
 container running; `sudo docker compose logs --tail=50 bitwarden` free of errors;
-`curl -k https://192.168.2.251:8443` answers.
+`curl -k https://192.168.2.217:8443` answers.
 
 ## 6. Name + TLS on `edge`
 
@@ -181,7 +184,7 @@ extension list — the fleet `caddy_sites` list stays untouched):
 ```yaml
 caddy_workload_sites:
   - name: bitwarden.internal
-    upstream: "https://192.168.2.251:8443"
+    upstream: "https://192.168.2.217:8443"
     tls_skip_verify: true
 ```
 
@@ -211,7 +214,7 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 
 ## Verification Checklist
 
-- [ ] LXC 251 running with the exact flags of §1; `.251` answers SSH
+- [ ] LXC 217 running with the exact flags of §1; `.217` answers SSH
 - [ ] `playbook-bitwarden.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
 - [ ] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
 - [ ] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
