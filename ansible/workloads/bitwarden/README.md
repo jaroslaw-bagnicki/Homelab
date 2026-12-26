@@ -2,14 +2,14 @@
 
 Deploys **official Bitwarden Lite** ([ADR 58](../../../docs/decisions/58-bitwarden-lite-password-manager.md),
 implementation decisions in [ADR 59](../../../docs/decisions/59-bitwarden-lite-implementation.md)) as a
-single container on the `bitwarden` guest (LXC 217 on `pve2`, `192.168.2.217`) — local SQLite,
+single container on the `pwdman` guest (LXC 217 on `pve2`, `192.168.2.217`) — local SQLite,
 `bitwarden.internal` via the `edge` Caddy with a step-ca leaf, edge-only origin. Milestone 1 of
 [#254](https://github.com/jaroslaw-bagnicki/Homelab/issues/254); operational steps in
 [runbook 60](../../../docs/runbooks/60-deploy-bitwarden.md).
 
 ## Files
 
-- `bitwarden-playbook.yml` — standalone entrypoint (`hosts: bitwarden`, role `bitwarden_stack`).
+- `bitwarden-playbook.yml` — standalone entrypoint (`hosts: pwdman`, role `bitwarden_stack`).
 - `bitwarden_stack/defaults/main.yml` — all tunables: image + pinned tag, domain, SQLite, port,
   memory limit, Key Vault secret names, edge allow-from address.
 - `bitwarden_stack/tasks/main.yml` — AKV lookup on the controller, directories, self-signed
@@ -37,7 +37,7 @@ single container on the `bitwarden` guest (LXC 217 on `pve2`, `192.168.2.217`) �
 - **Secrets**: `scripts/New-HomelabBitwardenInstallationSecrets.ps1` stores the installation
   ID/key (from https://bitwarden.com/host/) in Key Vault; the role fetches them at deploy time
   via the `azure.azcollection.azure_keyvault_secret` lookup — never committed, never printed.
-- **Base guest**: applied by `ansible/playbooks/playbook-bitwarden.yml`
+- **Base guest**: applied by `ansible/playbooks/playbook-pwdman.yml`
   (`common` → `ca_trust` → `security` → `docker_host` → `fluentbit`) — this workload assumes a
   Docker-capable Debian host.
 - **Edge-only origin**: Docker DNAT bypasses in-LXC UFW (runbook 33 §5); the role restricts the

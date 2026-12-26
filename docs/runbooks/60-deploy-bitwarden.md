@@ -1,7 +1,7 @@
-# Bitwarden Lite — LXC 217 `bitwarden` on `pve2` (M1: initial setup, LAN-only)
+# Bitwarden Lite — LXC 217 `pwdman` on `pve2` (M1: initial setup, LAN-only)
 
 > Deploy **official Bitwarden Lite** ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) as a
-> single Docker container on the `bitwarden` guest (LXC 217, `192.168.2.217`) on the `pve2` node —
+> single Docker container on the `pwdman` guest (LXC 217, `192.168.2.217`) on the `pve2` node —
 > `bitwarden.internal` through the `edge` Caddy with a short-lived `step-ca` leaf, **local SQLite**
 > (`vault.db` under `/etc/bitwarden`). Analysis: [research 61](../research/61-bitwarden-self-hosted-password-vault.md).
 >
@@ -14,8 +14,8 @@
 > **Execution record** blockquote. **Live execution runs step-by-step with operator
 > confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
 > operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
-> `ansible/playbooks/playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`,
-> `ansible/host_vars/bitwarden.yml` — are included in this PR.
+> `ansible/playbooks/playbook-pwdman.yml`, `ansible/workloads/bitwarden/`,
+> `ansible/host_vars/pwdman.yml` — are included in this PR.
 
 ## What
 
@@ -39,7 +39,7 @@ and tuning follow in M2–M4.
       and stored in AKV (§4) — this is a **Bitwarden cloud dependency**, recorded per the issue scope.
 - [x] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
 - [x] Companion artifacts in this PR: [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
-      `playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`, `ansible/host_vars/bitwarden.yml`.
+      `playbook-pwdman.yml`, `ansible/workloads/bitwarden/`, `ansible/host_vars/pwdman.yml`.
 - [ ] The PR carrying these artifacts is merged (CR) — **run only after CR**.
 
 ---
@@ -57,7 +57,7 @@ pveam list local | grep debian-13
 pct list; qm list
 
 pct create 217 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
-  --hostname bitwarden --unprivileged 1 --features nesting=1,keyctl=1,fuse=1 \
+  --hostname pwdman --unprivileged 1 --features nesting=1,keyctl=1,fuse=1 \
   --cores 1 --memory 1024 --swap 1024 \
   --rootfs local-lvm:8 \
   --net0 name=eth0,bridge=vmbr0,ip=192.168.2.217/24,gw=192.168.2.1 \
@@ -96,6 +96,10 @@ pct start 217
 >   flags above exactly (1 core, 1024 MB RAM, 1024 MB swap, `nesting=1,keyctl=1,fuse=1`,
 >   unprivileged, `local-lvm:8G`, `192.168.2.217/24` gw `192.168.2.1`, `onboot 1`);
 >   `systemctl --failed` inside empty; SSH answers on `192.168.2.217:22`.
+> - Guest created as `bitwarden`, renamed to `pwdman` the same day (operator decision —
+>   ADR 33 role naming) before §3: `pct set 217 --hostname pwdman` + `pct reboot 217`;
+>   verified `pwdman` inside the guest and in `pct config 217`; repo guest identifiers
+>   (inventory, `host_vars/`, base playbook, `hosts:` lines) renamed in the same change.
 
 ## 2. `fleetadm` bootstrap ✅ done 2026-12-26
 
@@ -137,21 +141,21 @@ CA trust until §3 configures it; drop the key and return to certificates after 
 
 ## 3. Ansible base provision
 
-Enroll the guest in `ansible/inventory.ini` (`[proxmox_guests]`, host `bitwarden`,
-`192.168.2.217`) with `ansible/host_vars/bitwarden.yml`, then from the repo root on a LAN
+Enroll the guest in `ansible/inventory.ini` (`[proxmox_guests]`, host `pwdman`,
+`192.168.2.217`) with `ansible/host_vars/pwdman.yml`, then from the repo root on a LAN
 workstation:
 
 ```powershell
-ansible-playbook ansible/playbooks/playbook-bitwarden.yml --diff
+ansible-playbook ansible/playbooks/playbook-pwdman.yml --diff
 ```
 
-- **`common`** — hostname `bitwarden`, `Etc/UTC`, NTP, fleet key on `fleetadm`.
+- **`common`** — hostname `pwdman`, `Etc/UTC`, NTP, fleet key on `fleetadm`.
 - **`ca_trust`** — the fleet root, so the guest trusts the `step-ca` leaf chain.
 - **`security`** — UFW default-deny with SSH `22` from `192.168.2.0/24`; fail2ban + sshd
   hardening; port `80` denied. Note: the Compose `8443` publish **bypasses in-LXC UFW**
   (Docker DNAT, runbook 33 §5 finding) — so the origin is restricted to the edge in the
   `DOCKER-USER` chain (§5), preserving the single-Caddy entry point (runbook 02 §2);
-  see `host_vars/bitwarden.yml` (the `host_vars/auth.yml` note pattern).
+  see `host_vars/pwdman.yml` (the `host_vars/auth.yml` note pattern).
 - **`docker_host`** — Docker Engine from Docker's official repository (distro-aware).
 - **`fluentbit`** — journald + the Bitwarden container's JSON stdout → VictoriaLogs
   ([ADR 36](../decisions/36-log-collector-fluentbit.md)).
@@ -201,7 +205,7 @@ ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml --diff
   same pattern the `docker_services` role uses for the `lab` origin (ADR 34 exception table):
   allow `8443/tcp` from `192.168.2.240` (edge) only, source-negated DROP for everything else,
   persisted via `iptables-persistent`. Enforcement lands in the `bitwarden_stack` role /
-  `host_vars/bitwarden.yml` (companion artifacts); executable form and verification below.
+  `host_vars/pwdman.yml` (companion artifacts); executable form and verification below.
 - **Deploy via `docker_compose_v2`** (the Docker CLI path — never the `community.docker` Python
   SDK, broken on Debian 13, runbook 33 §5 finding).
 
@@ -258,7 +262,7 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 ## Verification Checklist
 
 - [ ] LXC 217 running with the exact flags of §1; `.217` answers SSH
-- [ ] `playbook-bitwarden.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
+- [ ] `playbook-pwdman.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
 - [ ] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
 - [ ] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
 - [ ] Synthetic account login + CLI sync round-trip passed

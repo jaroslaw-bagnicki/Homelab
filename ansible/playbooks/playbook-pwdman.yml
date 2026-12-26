@@ -1,6 +1,6 @@
 ---
-- name: Configure bitwarden (Bitwarden Lite password manager guest on pve2) base
-  hosts: bitwarden
+- name: Configure pwdman (Bitwarden Lite password manager guest on pve2) base
+  hosts: pwdman
   become: true
   roles:
     - common

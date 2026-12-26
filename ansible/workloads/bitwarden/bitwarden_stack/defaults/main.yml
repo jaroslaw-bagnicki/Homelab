@@ -1,6 +1,6 @@
 ---
 # Bitwarden Lite stack (ADR 58 / #254 M1, implementation decisions in ADR 59) — tunables
-# for the single-container deploy on the `bitwarden` guest (LXC 217 on pve2, .217).
+# for the single-container deploy on the `pwdman` guest (LXC 217 on pve2, .217).
 # Image tag pinned here; verify against the current Bitwarden self-host release at
 # execution time (runbook 60 §5).
 

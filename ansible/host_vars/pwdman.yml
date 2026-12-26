@@ -4,7 +4,7 @@ common_enable_avahi: true
 # OS patching class (ADR 57) — standard origins, automatic reboot at 04:00.
 common_patch_class: standard
 
-# Bitwarden Lite password manager guest (ADR 58 / #254 M1) — LXC 217 `bitwarden` on pve2, .217.
+# Bitwarden Lite password manager guest (ADR 58 / #254 M1) — LXC 217 `pwdman` on pve2, .217.
 # UFW inside the LXC guards SSH and everything Docker does not publish.
 # NOTE: the Compose file publishes 8443 (HTTPS) through Docker's DNAT path, which
 # bypasses in-LXC UFW (runbook 33 §5 finding) — so the origin is restricted to the
