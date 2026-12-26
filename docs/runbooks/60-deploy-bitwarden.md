@@ -10,7 +10,7 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress — §1–§2 done 2026-12-26.** Each executed § carries an
+> ⚠ **Status: ▶ execution in progress — §1–§3 done 2026-12-26.** Each executed § carries an
 > **Execution record** blockquote. **Live execution runs step-by-step with operator
 > confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
 > operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
@@ -33,7 +33,7 @@ and tuning follow in M2–M4.
 - [x] A Debian 13 LXC template available on `pve2` (`pveam`).
 - [x] Slot free — `pct list` / `qm list` on `pve2` show no `217`; `.217` unused.
 - [x] Ansible collections installed (`ansible-galaxy collection install -r ansible/requirements.yml`).
-- [ ] Azure Key Vault `homelab-bysxdb-kv` reachable from the controller; `Az` module signed in;
+- [x] Azure Key Vault `homelab-bysxdb-kv` reachable from the controller; `Az` module signed in;
       `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` exported.
 - [x] Bitwarden installation ID + key obtained from [bitwarden.com/host](https://bitwarden.com/host/)
       and stored in AKV (§4) — this is a **Bitwarden cloud dependency**, recorded per the issue scope.
@@ -135,11 +135,11 @@ CA trust until §3 configures it; drop the key and return to certificates after 
 >   `fleetadm:fleetadm`; key matches `ansible/roles/common/files/ssh/fleetadm.pub` with the
 >   `no-port-forwarding,no-agent-forwarding,no-X11-forwarding` options; password locked
 >   (`passwd -S` → `L`)
-> - SSH verify (`ssh fleetadm@192.168.2.217 'sudo -n whoami'`) **not yet run** — no identity
->   the guest trusts is loaded on the controller yet (CA trust lands in §3); first-login
->   identity pending operator decision
+> - SSH verify passed: first over the break-glass fleet key during §3 prep
+>   (`sudo -n whoami` → `root`), then over the step-ca `automation` certificate once §3
+>   configured CA trust (fleet key dropped)
 
-## 3. Ansible base provision
+## 3. Ansible base provision ✅ done 2026-12-26
 
 Enroll the guest in `ansible/inventory.ini` (`[proxmox_guests]`, host `pwdman`,
 `192.168.2.217`) with `ansible/host_vars/pwdman.yml`, then from the repo root on a LAN
@@ -165,6 +165,29 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
 
 **Verify:** playbook run clean; `ssh fleetadm@192.168.2.217 'docker --version'` answers;
 `sudo ufw status` active inside the guest.
+
+> **Execution record — 2026-12-26** · executed from the VS Code devcontainer
+> (`docker exec -u vscode funny_goodall`), `ansible-playbook ansible/playbooks/playbook-pwdman.yml
+> --diff` with the `AZURE_*` controller principal staged from AKV (values never printed):
+>
+> - **First run failed** at `security : Sign the host public key on the controller`
+>   (`ok=68 changed=30 failed=1`): the live CA's SSH host allow-list predated the guest —
+>   step-ca refused `dns name "pwdman" not allowed`. Same wall runbook 54 §3 hit for `auth`
+>   (2026-12-20).
+> - **Fix:** re-ran `ansible/workloads/step-ca/step-ca-playbook.yml`
+>   (`ok=83 changed=9 failed=0`) — the allow-list is generated from inventory groups
+>   (`step_ca_ssh_hosts` in `host_vars/ca.yml`), so the push added `pwdman` +
+>   `192.168.2.217` and dropped the retired `nas`/`.209` (its inventory declaration is
+>   commented out); one brief step-ca restart on `ca`.
+> - **Re-run clean:** `ok=96 changed=28 failed=0` — host certificate signed (Key ID `pwdman`,
+>   fleet host CA, valid to 2027-01-02), sshd `TrustedUserCAKeys` +
+>   `AuthorizedPrincipalsFile` configured, Docker 29.10.2, UFW active (`22/tcp` ALLOW from
+>   `192.168.2.0/24`, `80/tcp` DENY), fail2ban active, fluent-bit active and shipping to
+>   VictoriaLogs (`192.168.2.214:9428`, HTTP 200).
+> - **Identity returned to certificates:** the break-glass fleet key (1 h) was used for the
+>   first connection and dropped after the run; `ssh fleetadm@192.168.2.217
+>   'sudo -n whoami'` → `root` over the step-ca `automation` certificate; fleet-wide cert
+>   path re-verified on `pve2` and `ca`.
 
 ## 4. Secrets in Key Vault
 
@@ -261,8 +284,8 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 
 ## Verification Checklist
 
-- [ ] LXC 217 running with the exact flags of §1; `.217` answers SSH
-- [ ] `playbook-pwdman.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
+- [x] LXC 217 running with the exact flags of §1; `.217` answers SSH
+- [x] `playbook-pwdman.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
 - [ ] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
 - [ ] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
 - [ ] Synthetic account login + CLI sync round-trip passed
