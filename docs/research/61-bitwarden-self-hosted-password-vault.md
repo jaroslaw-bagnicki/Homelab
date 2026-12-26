@@ -24,20 +24,31 @@
 
 | Official Bitwarden edition | Footprint and database | Fit and operational caveats |
 |---|---|---|
-| **Bitwarden Lite** | Single container; at least **200 MB RAM**, **1 GB storage**, Docker 26+; SQLite/PostgreSQL/MySQL/MariaDB/MSSQL configuration | **Candidate deployment** for this personal homelab. Official documentation explicitly targets personal use and home labs, not businesses. Database backups are the operator’s responsibility |
+| **Bitwarden Lite** | Single container; at least **200 MB RAM**, **1 GB storage**, Docker 26+; no bundled database server | **Candidate deployment** for this personal homelab. Official documentation explicitly targets personal use and home labs, not businesses. SQLite can create `vault.db` under `/etc/bitwarden`; PostgreSQL, MySQL/MariaDB and MSSQL use external database servers. Database maintenance and backups are the operator’s responsibility |
 | **Bitwarden standard** | **2 GB minimum / 4 GB recommended RAM**, **12/25 GB storage**, multiple containers and MSSQL by default | Alternative official edition if its deployment and operations model is preferred; nightly MSSQL backups do not replace backing up the full `bwdata` directory |
 
 ## Selected direction
 
 Use **official Bitwarden self-hosted**, evaluating **Bitwarden Lite** first because upstream explicitly positions it for personal use and home labs. This records the operator’s product choice; it is **not an ADR** and does not settle the host, database, license or remote-access design. Use synthetic test accounts and non-production data for every public runbook and acceptance test.
 
-Self-hosting is free, but Premium and organization features require the applicable license file. Confirm required features and current license terms before choosing the edition. Lite requires an external/database configuration chosen by the operator and does not provide the standard deployment’s nightly MSSQL backups.
+Self-hosting is free, but Premium and organization features require the applicable license file. Confirm required features and current license terms before choosing the edition. Lite does not bundle a database server: choose explicitly between local SQLite and an external PostgreSQL, MySQL/MariaDB or MSSQL server. It does not provide the standard deployment’s nightly MSSQL backups.
+
+### Installation and licensing dependencies
+
+Bitwarden Lite requires `BW_INSTALLATION_ID` and `BW_INSTALLATION_KEY` obtained from `bitwarden.com/host`. Paid individual and organization license files are retrieved through the Bitwarden cloud web app and applied to the self-hosted instance. Organization billing synchronization can also require outbound communication with Bitwarden cloud identity/API services. Record which required functions depend on that connectivity and which must continue to work without it before finalizing the network design.
 
 Keep this scope separate from [idea 14](../ideas/14-self-hosted-secret-store.md): Bitwarden Password Manager does not automatically replace Azure Key Vault lookups, service-principal authentication, certificate storage or Ansible’s machine-secret workflow. Bitwarden Secrets Manager is a different product and was only a fallback in that earlier evaluation.
 
 ## Encryption and recovery
 
-Official Bitwarden documentation confirms that vault data is encrypted on the client before storage. This includes item names, notes, usernames, passwords, password history, URIs, TOTP seeds, card/identity fields, custom fields, folder names, attachments and Send contents. It uses **AES-256-CBC with HMAC-SHA256**; RSA-OAEP is used for public-key sharing flows. Current documented KDF defaults are **PBKDF2-SHA256 with 600,000 iterations**, or **Argon2id with 32 MiB memory, 6 iterations and 4 parallel threads**.
+Official Bitwarden documentation confirms that vault data is encrypted on the client before storage. This includes item names, notes, usernames, passwords, password history, URIs, TOTP seeds, card/identity fields, custom fields, folder names, attachments and Send contents. Encryption depends on the **account encryption version**:
+
+| Account version | Documented protection |
+|---|---|
+| **Version 1** — accounts created before November 2026 | AES-256-CBC with HMAC for vault data and keys, plus an RSA key pair for public-key encryption; default PBKDF2 with 600,000 iterations |
+| **Version 2** — accounts created during or after November 2026 | XAES-GCM for vault data, an RSA key pair for public-key encryption and an ML-DSA-44 key pair for digital signatures; default Argon2id with 32 MiB memory and 6 iterations |
+
+Organization data currently uses AES-256-CBC-HMAC. RSA-OAEP is used for public-key sharing flows. The configurable Argon2id default also documents 4 parallel threads. Automated migration from version 1 to version 2 is not currently available. Verify that the selected self-hosted edition and every required client support the resulting account version before deployment.
 
 Administrative data is not vault data. Account email, verification state, optional name, device GUIDs and organization/billing metadata can remain accessible to the service. A database or disk copy therefore protects secret contents through client-side encryption but can still reveal account and operational metadata. Proxy logs can reveal IP addresses, request paths and timing.
 
@@ -46,9 +57,9 @@ Administrative data is not vault data. Account email, verification state, option
 Consequences for the homelab:
 
 - Use a long, unique master passphrase and store its recovery copy offline; the server cannot reset a forgotten master password.
-- Configure and test MFA recovery codes and a second recovery method during the proof of concept.
+- Configure two independent 2FA methods where supported, save the recovery code offline, and test lost-device recovery separately from master-password recovery.
 - Treat any suspected proxy/tunnel credential capture as an incident: revoke all sessions, rotate the master password and account encryption key where supported, review devices and audit logs, and rotate affected recovery material.
-- Prefer Argon2id after testing unlock performance on the oldest phone and desktop; higher KDF cost affects every client.
+- Retain the account’s default KDF unless there is a documented reason to change it. Verify server/client support and test login, unlock and autofill on every required device. Changing KDF settings updates the protected key and authentication hash but does **not** rotate the account encryption key or re-encrypt vault data.
 - Encrypt off-site backups as well, both for metadata and for server configuration files that may contain secrets.
 - Do not describe the whole server data directory as “end-to-end encrypted”: environment, certificate and data-protection files have their own sensitivity.
 
@@ -56,7 +67,7 @@ Consequences for the homelab:
 
 Official Bitwarden self-hosted provides a web vault. Official Bitwarden mobile, desktop, browser and CLI clients can be configured to use a self-hosted server URL. The web vault needs HTTPS because browser cryptography requires a secure context.
 
-MFA protects account login; TOTP seeds stored inside vault entries protect **other services**. Keep those concepts separate. Enroll at least two account-recovery factors where supported and test recovery with a synthetic test account.
+MFA protects account login; TOTP seeds stored inside vault entries protect **other services**. Keep those concepts separate. Enroll two independent 2FA methods where supported, store the recovery code offline, and test lost-device recovery with a synthetic test account.
 
 Biometric support is primarily **unlock**, not initial authentication:
 
@@ -80,7 +91,7 @@ Passkey login/unlock and **Log in with device** are separate flows. Validate the
 
 Client-side encryption protects vault contents from the server and TLS terminator; it does **not** make their authentication plane end-to-end encrypted. Bitwarden sends a derived master-password hash for password authentication, never the master password itself, and authenticated API traffic carries session credentials. Whoever terminates TLS can observe those values and replay a still-valid session. MFA reduces some login-replay risk but does not make a captured bearer token harmless. Session expiry, revocation, device trust and token binding must therefore be verified for the exact server and clients rather than assumed.
 
-Do not pilot Cloudflare Tunnel for production credentials until that threat model is explicitly accepted. If a non-production pilot proceeds, disable public signup using the setting supported by the selected Bitwarden edition; keep invitations disabled until needed; disable `/admin` or restrict it to LAN/VPN; apply rate limits to authentication endpoints; and enforce phishing-resistant MFA where supported. Restrict any Access/WAF rule to the admin path, not the whole vault API. Test session revocation and expiry, stolen-token rejection, device deauthorization, master-password/account-key rotation, and recovery after suspected capture. Client-side encryption still does not hide account metadata, IP addresses, traffic patterns or authentication material from the TLS terminator.
+Do not pilot Cloudflare Tunnel for production credentials until that threat model is explicitly accepted. If a non-production pilot proceeds, use the selected edition’s documented registration and admin settings. Lite documents `globalSettings__disableUserRegistration` for registration and `adminSettings__admins` for named portal administrators; restrict the admin portal through LAN/VPN or proxy ACLs. **Do not set `BW_ENABLE_ADMIN=false`** — upstream explicitly says not to disable that service. Verify the standard-edition equivalents before writing its runbook. Keep invitations disabled until needed, apply rate limits to authentication endpoints, and enforce phishing-resistant MFA where supported. Restrict any Access/WAF rule to the admin path, not the whole vault API. Test session revocation and expiry, stolen-token rejection, device deauthorization, master-password/account-key rotation, and recovery after suspected capture. Client-side encryption still does not hide account metadata, IP addresses, traffic patterns or authentication material from the TLS terminator.
 
 For the LAN design, reuse the existing `edge` Caddy, Technitium `.internal` DNS and `step-ca` trust chain only after confirming that **all** intended mobile/desktop clients trust the CA. A certificate trusted only on fleet servers is insufficient for phones and personal laptops. The LAN reverse proxy is also a TLS terminator, but it remains under the operator’s control rather than adding Cloudflare as another trusted credential handler.
 
@@ -88,7 +99,7 @@ For the LAN design, reuse the existing `edge` Caddy, Technitium `.internal` DNS 
 
 For **Bitwarden standard**, manually back up the entire `./bwdata` directory, especially `env` (database/certificate secrets), `core/attachments`, `mssql/data`, and `core/aspnet-dataprotection`. Standard deployments take nightly MSSQL backups for 30 days, but these do not replace the full directory backup.
 
-For **Bitwarden Lite**, the operator fully manages the selected external database and its backups; Lite does not take nightly database backups. Back up `/etc/bitwarden` configuration/certificate data and produce a database-consistent backup using the chosen provider’s supported procedure.
+For **Bitwarden Lite**, back up `/etc/bitwarden` configuration/certificate data and produce a provider-consistent database backup; Lite does not take nightly database backups. With local SQLite, include `vault.db` and any required WAL state, or copy it while the service is stopped. With PostgreSQL, MySQL/MariaDB or MSSQL, use the external server’s supported backup procedure and include its connection configuration.
 
 Back up the consistent data set to the NAS and an encrypted off-site copy under the existing 3‑2‑1 strategy. A VM snapshot alone is not the application-consistent backup. Rehearse a restore to an isolated instance, then verify web, mobile and CLI login/sync. Keep an encrypted client export as an additional recovery format, not a substitute for server backups.
 
@@ -97,17 +108,19 @@ Back up the consistent data set to the NAS and an encrypted off-site copy under 
 1. Confirm the official Bitwarden edition and database after comparing current license terms, required features and measured resources; **Bitwarden Lite** is the starting candidate.
 2. Deploy an isolated instance with no public signup, no Internet exposure initially, persistent storage and HTTPS trusted by every test client.
 3. Using synthetic test accounts and data, verify web, Android/iOS, browser extension and CLI against the self-hosted URL; test online sync and offline cached access.
-4. Enroll TOTP plus a hardware-key or recovery-code method; test lost-device recovery.
+4. Enroll two independent 2FA methods where supported, store the recovery code offline, and test lost-device recovery separately from master-password recovery.
 5. Prove biometric **unlock** and separately test any desired passkey/device login flow.
 6. Complete an encrypted backup and isolated restore drill using only synthetic data.
 7. Decide remote access explicitly: VPN-first by default. Before any tunnel pilot, document acceptance of TLS-termination risk and prove session expiry/revocation, captured-token rejection, device deauthorization, MFA enforcement, and credential/key rotation; keep `/admin` blocked externally.
-8. Document host placement, resource limits, monitoring, update policy, backup ownership and break-glass recovery before requesting an ADR.
+8. Document host placement, resource limits, monitoring, update policy, backup ownership, and account-recovery and restore ownership before requesting an ADR.
 
 ## Open questions
 
 - Which phones, browsers and desktop packages must be supported, and do they trust `step-ca`?
-- Does the selected Bitwarden edition support every required client feature, including any desired passkey flow?
-- Which Lite database fits the backup and operating model, and what are the current free limits and license requirements?
+- Does the selected Bitwarden edition and client set support the resulting account encryption version and every required feature, including any desired passkey flow?
+- Which Lite database fits the backup and operating model: local SQLite or an external database server?
+- Which installation, licensing and organization functions require Bitwarden cloud connectivity, and which must work without it?
+- What are the current free limits and license requirements for the exact desired edition?
 - Where should the instance run, given existing `pve1`, `pve2`, `lab`, `edge` and NAS commitments?
 - Should remote access be VPN-only, or is Internet access without VPN a hard requirement?
 - Who owns backup restoration, master-password recovery and MFA recovery when the operator is unavailable?
