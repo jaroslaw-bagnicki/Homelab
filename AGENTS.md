@@ -124,7 +124,18 @@ git rev-parse --show-toplevel        # current worktree path
 git rev-parse --abbrev-ref HEAD      # current branch
 ```
 
-- If `HEAD` is `main` AND path matches the primary checkout → not set up:
+- **Mistral Vibe sessions (Desktop/CLI): create the worktree with the native
+  `enter_worktree` tool** (governed by the `vibe:worktree` skill) — never raw
+  `git worktree add`. The native tool registers the worktree with the session
+  (re-entry, holder tracking against background cleanup, file links, relative
+  paths); a CLI-created worktree is invisible to it and cannot be re-entered.
+  To keep the `<type>/<short-kebab-topic>` branch naming (auto-named native
+  branches get a `vibe/` prefix), create the branch first —
+  `git branch <type>/<short-kebab-topic> origin/main` — then call
+  `enter_worktree` with `branch` set to it. Native worktrees live under
+  `$VIBE_HOME/worktrees/`, not next to the primary checkout.
+- Non-Vibe autonomous sessions (plain git tooling): if `HEAD` is `main` AND
+  path matches the primary checkout → not set up:
 
   ```
   git worktree add ../Homelab-<short-topic> -b <type>/<short-kebab-topic>
