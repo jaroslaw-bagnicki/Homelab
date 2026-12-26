@@ -12,13 +12,13 @@ mail server** as a workstream in its own right — then how the tracks relate an
 them. Account creation, real addresses and credentials are operator work and deliberately excluded;
 all addresses here are placeholders.
 
-> **Decision authority:** [ADR 61](../decisions/61-outbound-mail-relay.md) records the recommended
-> direction (**Status: Proposed** — the operator decides). This document retains the analysis and
-> trade-off detail; it is not the authority for the decision.
+> **Decision authority:** none drafted — per operator direction (2026-12-26) this session is
+> **research only**; no ADR was authored. The recommendations and the operator input recorded below
+> are input for the operator's decision, not a decision record.
 
-**Status**: 📝 Research — direction drafted in **ADR 61 (Proposed)**. **Operator input 2026-12-26
-recorded below**: Brevo selected for a POC, Gmail excluded, sender/recipient topology set. The ADR
-itself stays Proposed until the operator accepts it.
+**Status**: 📝 Research only (no ADR drafted, per operator direction 2026-12-26). **Operator input
+2026-12-26 recorded below**: Brevo selected for a POC, Gmail excluded, sender/recipient topology
+set. The operator decides what, if anything, becomes a decision record later.
 
 ---
 
@@ -290,7 +290,6 @@ delivery on this connection, so it does not remove the Track-1 decision; it buil
 - [Issue #218](https://github.com/jaroslaw-bagnicki/Homelab/issues/218) (patch-event mail, blocked on relay choice) · [#215](https://github.com/jaroslaw-bagnicki/Homelab/issues/215) · [#254](https://github.com/jaroslaw-bagnicki/Homelab/issues/254) (Bitwarden milestones)
 - [Runbook 60](../runbooks/60-deploy-bitwarden.md) §7 (Bitwarden SMTP deferred to M2) · [research 61](61-bitwarden-self-hosted-password-vault.md)
 - [ADR 57](../decisions/57-os-patching-policy.md) (os-patching-policy; issue #218's "ADR 55" was renumbered) · [ADR 27](../decisions/27-monitoring-strategy.md) · [ADR 34](../decisions/34-lan-tls-only.md) · [ADR 36](../decisions/36-log-collector-fluentbit.md) (KV-lookup pattern) · [ADR 24](../decisions/24-edge-ingress-appliance.md) (edge eMMC) · [ADR 37](../decisions/37-lan-name-space-internal.md) · [ADR 49](../decisions/49-backup-3-2-1-strategy.md) · [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)
-- [ADR 61](../decisions/61-outbound-mail-relay.md) — the proposed decision this research feeds
 
 **Web sources (read 2026-12-26):**
 
