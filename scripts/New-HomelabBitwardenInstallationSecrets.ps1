@@ -10,6 +10,30 @@ param(
 # The bitwarden_stack role fetches them at deploy time (runbook 60 §4).
 
 $vault = "homelab-bysxdb-kv"
+$names = @("bitwarden-installation-id", "bitwarden-installation-key")
+
+# Preflight BOTH names together — the ID and key must be stored as a matching pair.
+# If either exists, abort unless -Force is passed (which overwrites both as a pair).
+$existing = @()
+foreach ($name in $names) {
+    try {
+        $null = Get-AzKeyVaultSecret -VaultName $vault -Name $name -ErrorAction Stop
+        $existing += $name
+    } catch {
+        $missing = $_.Exception.Message -match 'SecretNotFound|not found'
+        if (-not $missing -and $_.Exception.Response) {
+            $missing = $_.Exception.Response.StatusCode.value__ -eq 404
+        }
+        if (-not $missing) { throw }
+    }
+}
+
+if ($existing.Count -gt 0 -and -not $Force) {
+    Write-Warning "Secret(s) already exist in '${vault}': $($existing -join ', ')."
+    Write-Warning "The installation ID and key must be stored as a matching pair."
+    Write-Warning "Re-run with -Force to overwrite BOTH, or remove the existing secret(s) first."
+    exit 1
+}
 
 Write-Host "Enter the Bitwarden installation ID and key from https://bitwarden.com/host/ (input is masked)."
 $securePairs = [ordered]@{
@@ -18,24 +42,8 @@ $securePairs = [ordered]@{
 }
 
 foreach ($name in $securePairs.Keys) {
-    $exists = $null
-    try {
-        $exists = Get-AzKeyVaultSecret -VaultName $vault -Name $name -ErrorAction Stop
-    } catch {
-        $missing = $_.Exception.Message -match 'SecretNotFound|not found'
-        if (-not $missing -and $_.Exception.Response) {
-            $missing = $_.Exception.Response.StatusCode.value__ -eq 404
-        }
-        if (-not $missing) { throw }
-    }
-
-    if ($exists) {
-        if ($Force) {
-            Write-Warning "Secret '${name}' already exists. Overwriting."
-        } else {
-            Write-Warning "Secret '${name}' already exists. Use -Force to rotate."
-            continue
-        }
+    if ($existing -contains $name) {
+        Write-Warning "Secret '${name}' already exists. Overwriting (pair mode)."
     }
 
     Set-AzKeyVaultSecret -VaultName $vault -Name $name `
@@ -46,5 +54,5 @@ foreach ($name in $securePairs.Keys) {
     Write-Host "Secret '${name}' provisioned in '${vault}'."
 }
 
-Write-Host "Done. The bitwarden_stack role fetches both at deploy time and renders settings.env (0600)."
+Write-Host "Done. Both secrets stored as a pair. The bitwarden_stack role fetches them at deploy time and renders settings.env (0600)."
 Write-Host "Rotation: re-run with -Force; input is masked again."
