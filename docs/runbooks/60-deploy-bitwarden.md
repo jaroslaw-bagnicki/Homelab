@@ -40,7 +40,7 @@ and tuning follow in M2–M4.
 - [x] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
 - [x] Companion artifacts in this PR: [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
       `playbook-pwdman.yml`, `ansible/workloads/bitwarden/`, `ansible/host_vars/pwdman.yml`.
-- [ ] The PR carrying these artifacts is merged (CR) — **run only after CR**.
+- [x] The PR carrying these artifacts is merged (CR) — #260, before execution began.
 
 ---
 

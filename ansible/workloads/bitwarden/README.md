@@ -11,7 +11,7 @@ single container on the `pwdman` guest (LXC 217 on `pve2`, `192.168.2.217`) — 
 
 - `bitwarden-playbook.yml` — standalone entrypoint (`hosts: pwdman`, role `bitwarden_stack`).
 - `bitwarden_stack/defaults/main.yml` — all tunables: image + pinned tag, domain, SQLite, port,
-  memory limit, Key Vault secret names, edge allow-from address.
+  memory limit, Key Vault secret names.
 - `bitwarden_stack/tasks/main.yml` — AKV lookup on the controller, directories, self-signed
   guest certificate (once), root-only `settings.env`, Compose file, Compose deploy via `docker_compose_v2`.
 - `bitwarden_stack/templates/settings.env.j2` — upstream Lite variables (verified against
