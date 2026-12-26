@@ -1,8 +1,11 @@
 # Idea 23 — Local LLM Server
 
 **Status**: 🧠 Idea — candidate hardware direction; no purchase or ADR yet
+
 **Date**: 2026-12-26
+
 **Research**: [research 60 — Local LLM server](../research/60-llm-server.md), a 55-turn Gemini archive plus a three-turn P5000 comparison, covering platform/GPU selection, listings and TCO, power/cooling, RAM/PCIe expansion, MoE/dense placement, imports and NVMe storage
+
 **Related**: [research 02](../research/02-llm-requirements.md) · [research 08](../research/08-llm-server-hardware.md) · [idea 16](16-ai-model-mistral-large-4.md)
 
 ## Proposal
