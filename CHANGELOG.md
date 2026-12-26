@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(feat)** Read-only Plan agent for Vibe sessions — write/exec tools disabled, shell gated behind approval — [.vibe/agents/plan.toml](.vibe/agents/plan.toml)
 - **(refactor)** CA rebuild recreates the human OIDC path from Git + Key Vault; provisioner names pruned of the `@internal` suffix — [runbook 57](docs/runbooks/57-authentik-stepca.md)
 - **(feat)** Human SSH certificates via Authentik SSO (M5) — `jarek` certs mapped to `fleetadm` fleet-wide; admin JWK barred from SSH signing — [runbook 57](docs/runbooks/57-authentik-stepca.md)
 - **(docs)** Plan 02 sequences the 3-2-1 backup rollout — off-site B2 first, the TrueNAS local leg after cutover, automation last — [plan 02](docs/plans/02-backup-3-2-1-rollout.md)
