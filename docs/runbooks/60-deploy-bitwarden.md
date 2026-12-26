@@ -10,7 +10,7 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ⏸ authored 2026-12-26, NOT executed.** Run only after CR, step-by-step with operator
+> ⚠ **Status: ▶ execution in progress 2026-12-26** — §1 ✅ done; §2–§7 run step-by-step with operator
 > confirmation (the runbook 52/54 pattern); execution records land in a separate PR per operator
 > policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
 > `ansible/playbooks/playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`,
@@ -27,16 +27,16 @@ and tuning follow in M2–M4.
 
 ## Prerequisites
 
-- [ ] ADR 58 merged — done ([PR #259](https://github.com/jaroslaw-bagnicki/Homelab/pull/259)).
-- [ ] `pve2` base-provisioned — Proxmox VE + `fleetadm` ([runbook 42](42-pve2-proxmox-node.md)).
-- [ ] A Debian 13 LXC template available on `pve2` (`pveam`).
-- [ ] Slot free — `pct list` / `qm list` on `pve2` show no `217`; `.217` unused.
-- [ ] Ansible collections installed (`ansible-galaxy collection install -r ansible/requirements.yml`).
+- [x] ADR 58 merged — done ([PR #259](https://github.com/jaroslaw-bagnicki/Homelab/pull/259)).
+- [x] `pve2` base-provisioned — Proxmox VE + `fleetadm` ([runbook 42](42-pve2-proxmox-node.md)).
+- [x] A Debian 13 LXC template available on `pve2` (`pveam`).
+- [x] Slot free — `pct list` / `qm list` on `pve2` show no `217`; `.217` unused.
+- [x] Ansible collections installed (`ansible-galaxy collection install -r ansible/requirements.yml`).
 - [ ] Azure Key Vault `homelab-bysxdb-kv` reachable from the controller; `Az` module signed in;
       `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` exported.
-- [ ] Bitwarden installation ID + key obtained from [bitwarden.com/host](https://bitwarden.com/host/)
+- [x] Bitwarden installation ID + key obtained from [bitwarden.com/host](https://bitwarden.com/host/)
       and stored in AKV (§4) — this is a **Bitwarden cloud dependency**, recorded per the issue scope.
-- [ ] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
+- [x] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
 - [x] Companion artifacts in this PR: [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
       `playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`, `ansible/host_vars/bitwarden.yml`.
 - [ ] The PR carrying these artifacts is merged (CR) — **run only after CR**.
@@ -44,6 +44,8 @@ and tuning follow in M2–M4.
 ---
 
 ## 1. Create LXC 217 on `pve2`
+
+> ✅ **Executed 2026-12-26** — see the Execution record.
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -250,6 +252,16 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
   image version at implementation time.
 - **M4 — operations & tuning:** resource / update / monitoring tuning, state docs + CHANGELOG,
   issue acceptance criteria.
+
+## Execution record
+
+**Executed 2026-12-26** from the VS Code devcontainer on the LAN workstation
+(`docker exec -u vscode funny_goodall`), driving `pve2` over SSH with an `automation`
+step-ca certificate (pinned agent socket `/tmp/fleet-automation.sock`).
+
+| Step | Result |
+|---|---|
+| §1 | ✅ `pct create 217` + `pct start 217` on `pve2`; `pct config 217` matches the runbook exactly (1 core, 1024 MB RAM, 1024 MB swap, `nesting=1,keyctl=1,fuse=1`, unprivileged, `local-lvm:8G`, `192.168.2.217/24` gw `192.168.2.1`, `onboot 1`); `systemctl --failed` inside empty; `.217:22` open from the controller. **Deviation:** `pveam update` / `pveam download` skipped — `debian-13-standard_13.6-1_amd64.tar.zst` was already present in `local:vztmpl`. |
 
 ## References
 
