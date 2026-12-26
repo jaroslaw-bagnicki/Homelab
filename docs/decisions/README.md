@@ -13,7 +13,8 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
-| 58 | 2026-12-26 | [Self-Hosted Password Manager — Official Bitwarden Lite as the Keeper Alternative](58-bitwarden-lite-password-manager.md) | Accepted |
+| 59 | 2026-12-26 | [Bitwarden Lite Implementation — Host, Database, Access, Exposure and Backup Decisions](59-bitwarden-lite-implementation.md) | Accepted |
+| 58 | 2026-12-26 | [Self-Hosted Password Manager — Official Bitwarden Lite as the Keeper Alternative](58-bitwarden-lite-password-manager.md) | Accepted (amended 2026-12-26) |
 | 57 | 2026-12-13 | [OS Patching Policy — Unattended-Upgrades Fleet-Wide, Reboots Enabled, Posture Visible](57-os-patching-policy.md) | Accepted (amended 2026-12-20) |
 | 56 | 2026-12-20 | [Adopt a Bare MIT KDC for Passwordless SMB — Kerberized File Access Without a Domain](56-mit-kdc-kerberized-smb.md) | Proposed |
 | 55 | 2026-12-19 | [Withdraw FreeIPA as the Lab's Domain — Authentik with Local Users as the Identity Tier](55-withdraw-freeipa-domain.md) | Accepted |

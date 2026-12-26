@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-26
 **Status:** Accepted
+**Amended:** 2026-12-26 — point 6 (remote access) superseded by operator decision; see the amendment under Decision and [ADR 59](59-bitwarden-lite-implementation.md)
 **Tracked in:** [#254](https://github.com/jaroslaw-bagnicki/Homelab/issues/254)
 
 ---
@@ -24,6 +25,8 @@ This decision covers product and edition only. It does not select the host, data
 4. **Licensing remains explicit.** Base self-hosting is free; required Premium or organization features need the applicable license file. Installation ID/key and license retrieval have Bitwarden cloud dependencies that must be documented before implementation.
 5. **Security gates remain mandatory.** Trusted HTTPS, disabled public registration, restricted admin access, MFA and recovery testing, encrypted backups and an isolated restore drill are required before production credentials are stored.
 6. **Remote access starts LAN-only with VPN.** Cloudflare Tunnel is a separate high-trust decision, not an implicit consequence of this ADR; TLS termination exposes authentication material and session credentials even though vault contents remain encrypted.
+
+   > **Amendment 2026-12-26 (operator decision):** point 6 is superseded for this deployment — public access via the existing Cloudflare Tunnel is the accepted remote-access path (M2 of #254), with the authentication trust boundary explicitly accepted. Gates before production credentials: session revocation, captured-token rejection, device deauthorization and credential/key rotation tests; short session/token lifetimes; `/admin` stays LAN-only; whole-vault Cloudflare Access remains rejected. Recorded in [ADR 59](59-bitwarden-lite-implementation.md).
 7. **Private migration is out of scope.** No existing-password-manager export, import or cutover procedure belongs in this public repository or this ADR.
 
 ## Consequences
