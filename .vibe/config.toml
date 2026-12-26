@@ -1,3 +1,0 @@
-# Discover custom agent profiles from the generic .agents/ tree (sibling of .agents/skills/).
-# Paths are relative to the session folder — start sessions at the repo root.
-agent_paths = [".agents/agents"]
