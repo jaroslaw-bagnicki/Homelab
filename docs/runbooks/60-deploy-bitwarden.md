@@ -10,7 +10,7 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress — §1–§5 done 2026-12-26.** Each executed § carries an
+> ⚠ **Status: ▶ execution in progress — §1–§6 done 2026-12-26.** Each executed § carries an
 > **Execution record** blockquote. **Live execution runs step-by-step with operator
 > confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
 > operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
@@ -272,7 +272,7 @@ the connection is dropped (`sudo iptables -L DOCKER-USER -n` shows the ACCEPT fo
 >   `pwdman-docker-user.service` active+enabled; ansible-lint clean on the changed role
 >   (one pre-existing `docker_host` var-naming violation in an untouched role remains).
 
-## 6. Name + TLS on `edge`
+## 6. Name + TLS on `edge` ✅ done 2026-12-26
 
 Add the site to `caddy_workload_sites` in `ansible/host_vars/edge.yml` (the workload-owned
 extension list — the fleet `caddy_sites` list stays untouched):
@@ -292,6 +292,28 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml --diff
 
 **Verify:** from a fleet machine (trusts the fleet root): `curl -v https://bitwarden.internal`
 serves the web vault login page with a `step-ca`-issued leaf (check the issuer in `curl -v`).
+
+> **Execution record — 2026-12-26** · executed from the VS Code devcontainer
+> (`docker exec -u vscode funny_goodall`), `ansible-playbook ansible/playbooks/playbook-caddy.yml
+> --diff` with the `AZURE_*` controller principal staged from AKV (values never printed,
+> shredded after):
+>
+> - **First run failed** at `caddy : Deploy the Caddyfile` validation — `unexpected EOF` at
+>   line 254. Root cause: the CR-fix template restructure (e62fef5) placed closing braces
+>   inside inline `{% if %}` tags; Ansible's `trim_blocks` ate the separating newlines,
+>   gluing `}` onto upstream URLs and producing `}}` — every workload-site block rendered
+>   malformed. Local render tests had passed because plain Jinja2 keeps `trim_blocks` off;
+>   this was the template's first real deploy.
+> - **Fix** (commit `943a7f3`): workload loop restructured with `if/else` on their own
+>   lines so every brace renders on its own line under both engines; re-render via
+>   `ansible localhost -m template` verified brace-clean; `ansible-lint ansible/roles/caddy`
+>   clean (production profile).
+> - **Re-run clean:** `ok=17 changed=2 failed=0` — Caddyfile deployed with the
+>   `bitwarden.internal` block, Caddy reloaded.
+> - **Verified:** `bitwarden.internal` resolves to the edge (`192.168.2.240`, Technitium
+>   wildcard — no DNS change); `curl https://bitwarden.internal` answers HTTP/2 with
+>   issuer `CN=Homelab Intermediate CA` — a 24 h step-ca leaf (notBefore 15:43 → notAfter
+>   next day 15:44); the response is the web vault login page (~23 KB HTML).
 
 ## 7. Synthetic test account + smoke test
 
@@ -313,7 +335,7 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
 - [x] LXC 217 running with the exact flags of §1; `.217` answers SSH
 - [x] `playbook-pwdman.yml` clean; Docker active; UFW active; logs flowing to VictoriaLogs
 - [x] `bitwarden-playbook.yml` clean; container running; `:8443` answers TLS; no `:8080` publish
-- [ ] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
+- [x] `https://bitwarden.internal` serves the web vault with a `step-ca` leaf
 - [ ] Synthetic account login + CLI sync round-trip passed
 - [ ] **No public DNS record and no tunnel ingress change** — M1 is LAN-only
 - [ ] No real credential stored anywhere in the instance

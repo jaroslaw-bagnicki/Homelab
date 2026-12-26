@@ -60,6 +60,12 @@ caddy_workload_sites:
     upstream: "http://192.168.2.200:8080"
   - name: test.oc.internal
     upstream: "http://192.168.2.200:8080"
+  # Bitwarden Lite password manager (ADR 58 / #254 M1) — LXC 217 `pwdman` on pve2, .217.
+  # HTTPS upstream with the guest's self-signed certificate, hence tls_skip_verify
+  # (the client-facing leg is the step-ca leaf; ADR 34, the auth.internal pattern).
+  - name: bitwarden.internal
+    upstream: "https://192.168.2.217:8443"
+    tls_skip_verify: true
 
 netdata_role: child
 netdata_stream_target: "192.168.2.201:19996"
