@@ -47,16 +47,19 @@ and tuning follow in M2–M4.
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
 ```sh
-# template — pick the current Debian build, don't hardcode a point release
+# resolve the current Debian 13 template explicitly — don't hardcode a point release
 pveam update
-pveam available --section system | grep debian-13
-pveam download local <debian-13-template-from-the-line-above>
-pveam list local
+TEMPLATE=$(pveam available --section system | grep -o 'debian-13-standard_[^ ]*' | sort -V | tail -1)
+echo "Template: $TEMPLATE"
+# as of 2026-12-26 the current build is debian-13-standard_13.6-1_amd64.tar.zst
+# (runbook 54 §1 execution record, 2026-12-20) — confirm with the echo above at execution time
+pveam download local "$TEMPLATE"
+pveam list local | grep debian-13
 
 # detect first — confirm no 217 exists before creating
 pct list; qm list
 
-pct create 217 local:vztmpl/<template> \
+pct create 217 "local:vztmpl/$TEMPLATE" \
   --hostname bitwarden --unprivileged 1 --features nesting=1,keyctl=1,fuse=1 \
   --cores 1 --memory 1024 --swap 1024 \
   --rootfs local-lvm:8 \
