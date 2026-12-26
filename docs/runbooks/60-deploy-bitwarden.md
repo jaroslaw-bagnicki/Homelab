@@ -96,11 +96,6 @@ pct start 217
 >   flags above exactly (1 core, 1024 MB RAM, 1024 MB swap, `nesting=1,keyctl=1,fuse=1`,
 >   unprivileged, `local-lvm:8G`, `192.168.2.217/24` gw `192.168.2.1`, `onboot 1`);
 >   `systemctl --failed` inside empty; SSH answers on `192.168.2.217:22`.
-> - Controller prerequisites verified in the same session: AKV `homelab-bysxdb-kv`
->   reachable, `bitwarden-installation-id` / `bitwarden-installation-key` present (names
->   only, values never printed); operator confirmed the rotated installation ID/key were
->   re-stored in AKV; Ansible collections resolve in the devcontainer (ansible-lint clean
->   on the companion artifacts, PR #260).
 
 ## 2. `fleetadm` bootstrap
 
