@@ -13,6 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
+| 60 | 2026-12-26 | [Deployment Authority Split — Ansible Owns Host State, a Control Plane Owns Container Workloads](60-ansible-hosts-control-plane-workloads.md) | Proposed |
 | 59 | 2026-12-26 | [Bitwarden Lite Implementation — Host, Database, Access, Exposure and Backup Decisions](59-bitwarden-lite-implementation.md) | Accepted |
 | 58 | 2026-12-26 | [Self-Hosted Password Manager — Official Bitwarden Lite as the Keeper Alternative](58-bitwarden-lite-password-manager.md) | Accepted (amended 2026-12-26) |
 | 57 | 2026-12-13 | [OS Patching Policy — Unattended-Upgrades Fleet-Wide, Reboots Enabled, Posture Visible](57-os-patching-policy.md) | Accepted (amended 2026-12-20) |
