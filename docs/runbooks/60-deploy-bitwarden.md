@@ -15,38 +15,26 @@
 > `ansible/playbooks/playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`,
 > `ansible/host_vars/bitwarden.yml` — land in follow-up commits on this branch before CR.
 
-## Why
+## What
 
-The fleet needs a self-hosted password manager with mobile clients and MFA — the Keeper Vault
-alternative evaluated in research 61. [ADR 58](../decisions/58-bitwarden-lite-password-manager.md)
-settled the product: **official Bitwarden, Lite edition, never Vaultwarden**. This runbook delivers
-milestone 1: a running, LAN-reachable instance holding **synthetic data only**, so that milestone 2
-can harden it and milestone 3 can put backups underneath it before any real credential is stored.
+Milestone 1 stands up one unprivileged LXC — 251 `bitwarden`, `192.168.2.251` on `pve2` (Debian 13,
+`nesting=1,keyctl=1,fuse=1`, 1 vCPU / 1 GiB / 8 GiB per the operator's 2026-12-26 sizing decision,
+in the `25x` block of [ADR 31](../decisions/31-static-address-scheme.md) where `.250` is `auth`) —
+enrolled in Ansible like every other guest and base-provisioned by `playbook-bitwarden.yml`
+(`common` → `ca_trust` → `security` → `docker_host` → `fluentbit`). On that base, the
+`ansible/workloads/bitwarden/` recipe deploys official Bitwarden Lite as a single container
+(`ghcr.io/bitwarden/lite`, tag pinned in the role defaults) with local SQLite, its `/etc/bitwarden`
+state persisted under `/opt/bitwarden/data`.
 
-## What changes
-
-- **LXC 251 `bitwarden`** on `pve2` — unprivileged, Debian 13, `nesting=1,keyctl=1,fuse=1`,
-  1 vCPU / 1 GiB / 8 GiB rootfs on `local-lvm`, static `192.168.2.251`, `onboot 1`.
-  The `25x` block ([ADR 31](../decisions/31-static-address-scheme.md)) holds `auth` on `.250`;
-  `.251`–`.254` are free.
-- **`fleetadm`** (key-only SSH, NOPASSWD sudo) + Ansible enrollment —
-  `playbook-bitwarden.yml` (`common` → `ca_trust` → `security` → `docker_host` → `fluentbit`),
-  inventory `[proxmox_guests]` host `bitwarden`, `host_vars/bitwarden.yml`.
-- **Bitwarden Lite** as a single container (`ghcr.io/bitwarden/lite`, tag pinned in the role
-  defaults) in `/opt/bitwarden` via the `ansible/workloads/bitwarden/` self-contained recipe —
-  the standardized LXC+Docker pattern (runbooks 33/54). **SQLite** (`BW_DB_PROVIDER=sqlite`).
-- **TLS on both legs** ([ADR 34](../decisions/34-lan-tls-only.md)): the guest serves HTTPS on
-  `:8443` with its own certificate (`BW_ENABLE_SSL=true`); the client-facing leg is a short-lived
-  `step-ca` leaf on the `edge` Caddy, upstream `https://192.168.2.251:8443` with
-  `tls_skip_verify` — the `auth.internal` pattern. Only `8443` is published; no plaintext listener.
-- **`bitwarden.internal`** on the `edge` Caddy (`caddy_workload_sites` entry) — Technitium's
-  `*.internal` wildcard already points at `edge`, so **no DNS change**. `BW_DOMAIN=bitwarden.internal`.
-- **Secrets from Key Vault only** — `BW_INSTALLATION_ID` / `BW_INSTALLATION_KEY` obtained from
-  [bitwarden.com/host](https://bitwarden.com/host/), stored in AKV `homelab-bysxdb-kv`, injected by
-  the workload role at playbook time. Never committed, never printed.
-- **No public exposure in M1** — no `cloudflared` ingress change, no public DNS record. Upstream
-  defaults (registration enabled, admin portal on LAN) deliberately remain until M2 hardens them;
-  the instance holds synthetic data only until then.
+Transport follows [ADR 34](../decisions/34-lan-tls-only.md) on both legs: the guest serves HTTPS on
+`:8443` only — no plaintext publish — and clients reach it as `https://bitwarden.internal` through
+the `edge` Caddy, which serves a short-lived `step-ca` leaf and proxies to the guest over TLS
+(`tls_skip_verify`, the `auth.internal` pattern); Technitium's `*.internal` wildcard already points
+at `edge`, so no DNS change. The installation ID and key come from
+[bitwarden.com/host](https://bitwarden.com/host/), live in AKV `homelab-bysxdb-kv`, and are rendered
+to a 0600 `settings.env` at deploy time — never committed, never printed. M1 is deliberately
+LAN-only: no tunnel ingress, no public DNS record, and upstream defaults (registration, admin
+portal) remain until M2 hardens them — the instance holds synthetic data only.
 
 ## Prerequisites
 
