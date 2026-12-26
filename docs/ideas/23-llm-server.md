@@ -2,7 +2,7 @@
 
 **Status**: 🧠 Idea — candidate hardware direction; no purchase or ADR yet
 **Date**: 2026-12-26
-**Research**: [research 60 — Local LLM server](../research/60-llm-server.md), a 55-turn Gemini archive covering platform/GPU selection, listings and TCO, power/cooling, RAM/PCIe expansion, MoE/dense placement, imports and NVMe storage
+**Research**: [research 60 — Local LLM server](../research/60-llm-server.md), a 55-turn Gemini archive plus a three-turn P5000 comparison, covering platform/GPU selection, listings and TCO, power/cooling, RAM/PCIe expansion, MoE/dense placement, imports and NVMe storage
 **Related**: [research 02](../research/02-llm-requirements.md) · [research 08](../research/08-llm-server-hardware.md) · [idea 16](16-ai-model-mistral-large-4.md)
 
 ## Proposal
@@ -83,6 +83,7 @@ This is a **workload fit hypothesis, not a measured compatibility guarantee**. T
 | Dell Precision T5810 | **Active alternative** — validate exact unit rather than assuming parity with Z440 |
 | HP Z640 | Conditional if 925 W/expansion benefits justify price, riser configuration and idle power |
 | Dell T3600 / HP EliteDesk 800 G3 | Not preferred for this build |
+| **Quadro P5000 16 GB** | **Rejected for the main LLM role at current quoted prices** — 1,499 PLN versus P100 1,179 PLN; P100 is 320 PLN cheaper and thread-claimed 732 versus 288 GB/s. P5000’s standard PCIe power, active cooling, 180 W board power and display outputs are setup conveniences, not enough value for this headless server. Reconsider only if pricing or measured requirements change. Details: [research 60 §11.1](../research/60-llm-server.md) |
 | NVIDIA A2 / HP GRID K1 / Quadro K620 as compute GPU | Rejected for the main inference role; K620 is temporary setup/display hardware only |
 | RTX 3090 / dual RTX 3060 / Radeon Pro VII | Reconsider only if current pricing and software support beat the starting P100/P40 options |
 | Ryzen APU mini PC / Apple unified memory | Keep in TCO comparison, especially for 24/7 operation |

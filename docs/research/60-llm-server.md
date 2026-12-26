@@ -1,13 +1,13 @@
 # 60 — Local LLM Server Research
 
 **Source**: [Gemini chat 46 — “Homelab LLM server”](https://gemini.google.com/share/b50ffc32c179a5fd6e0bcea7edd4b9cc?skid=97fdf3b8-e06b-4286-9628-1355e9f10f25)
-(thread created 2026-12-25 09:34, published 2026-12-26 07:50; conversation in Polish; **55 user turns**, captured 2026-12-26 and transcribed here in English).
+(thread created 2026-12-25 09:34, published 2026-12-26 07:50; conversation in Polish; **55 user turns**, captured 2026-12-26 and transcribed here in English), plus supplementary [Gemini chat 47 — “Tesla P100 vs Quadro P5000”](https://share.gemini.google/JzfWxq9t6bOC) (created/published 2026-12-26; **3 user turns**, §11.1).
 
 **Scope**: building a headless local LLM service — HP EliteDesk 800 G3 rejection; HP Z440 as primary platform and Dell Precision T5810 as alternative; Tesla P100/P40 comparison; PSU, passive cooling, BIOS, RAM and PCIe expansion; MoE versus dense model placement; alternative GPUs and tower platforms; import/VAT considerations; NVMe capacity, model swapping, boot layout and individual drive listings. Feeds [idea 23](../ideas/23-llm-server.md); earlier local-LLM context is in [research 02](02-llm-requirements.md) and [research 08](08-llm-server-hardware.md).
 
-**Status**: 📝 Analysis — no purchase, implementation or ADR. The operator’s current direction is a **headless service**, **HP Z440 / Dell Precision T5810**, and **Pascal only as the starting GPU architecture**. The working workload distinction is **P100 16 GB + RAM offload for MoE models such as Qwen 35B**, versus **P40 24 GB for dense models such as Muse Glimmer 1.5**. This is a hypothesis to benchmark, not a verified compatibility claim.
+**Status**: 📝 Analysis — no purchase, implementation or ADR. The operator’s current direction is a **headless service**, **HP Z440 / Dell Precision T5810**, and **Pascal only as the starting GPU architecture**. The working workload distinction is **P100 16 GB + RAM offload for MoE models such as Qwen 35B**, versus **P40 24 GB for dense models such as Muse Glimmer 1.5**. This is a hypothesis to benchmark, not a verified compatibility claim. A later Quadro P5000 consideration is **rejected for the LLM role at current quoted prices**: P100 1,179 PLN versus P5000 1,499 PLN (§11.1).
 
-> ⚠️ **Verification status**: this is a detailed archive of an AI conversation, not independent hardware/model research. Prices, availability, seller claims, model names and sizes, token/s estimates, idle power, RAM bandwidth, BIOS behavior and slot maps were not independently verified. The thread repeatedly reversed its advice as new prices arrived and gave **two contradictory Z440 PCIe-slot layouts**. Manufacturer documentation, exact model artifacts and live measurements must decide any purchase.
+> ⚠️ **Verification status**: this is a detailed archive of AI conversations, not independent hardware/model research. Prices, availability, seller claims, model names and sizes, token/s estimates, idle power, RAM bandwidth, BIOS behavior and slot maps were not independently verified. The threads repeatedly reversed advice as new prices arrived and gave **two contradictory Z440 PCIe-slot layouts**. Video benchmark figures are second-hand summaries, not local measurements. Manufacturer documentation, exact model artifacts and live measurements must decide any purchase.
 
 ---
 
@@ -33,6 +33,7 @@
 | What does P100 + P40 or P100 + 128 GB enable? | Mixed 40 GB VRAM, separate model roles, and very large MoE hybrid configurations discussed | **Unbenchmarked expansion paths** — §6, §8 |
 | Can the GPU be replaced later? | Newer PCIe cards are backward-compatible; PSU leads, physical thickness and power become the limits | **Keep architecture open; Pascal is only the start** — §9 |
 | Are T3600/Z640/A2/GRID K1 sensible alternatives? | T3600 rejected; Z640 conditional; A2 low-power but low bandwidth; GRID K1 rejected as four old 4 GB Kepler GPUs | **Detailed alternatives recorded** — §10, §11 |
+| Is Quadro P5000 a better 16 GB alternative? | Supplementary thread compared GP104 P5000 with GP100 P100 and discussed a two-card Qwen video; operator quoted P5000 1,499 PLN versus P100 1,179 PLN | **Rejected for this headless LLM role** — P100 is 320 PLN cheaper and thread-claimed 732 versus 288 GB/s; P5000 only offers installation/display conveniences — §11.1 |
 | Are cheap import GPU offers trustworthy? | eBay UK/China DDU and Alibaba offers raised VAT, invoice, mislabeling, SXM2-vs-PCIe and seller-risk concerns | **Prefer documented EU/PL invoice and exact board evidence** — §12 |
 | What storage is needed? | 512 GB NVMe favored for a rotating model library; separate SATA OS SSD avoids NVMe-boot uncertainty; 2242 adapter compatibility matters | **Layout is a reasoned proposal, not tested** — §13, §14 |
 
@@ -443,6 +444,65 @@ The thread would choose Z640 only near 800–1,000 PLN net with 925 W and second
 
 ## §11 — Other accelerator alternatives
 
+### §11.1 — Supplementary thread: Quadro P5000 versus Tesla P100
+
+[Gemini chat 47](https://share.gemini.google/JzfWxq9t6bOC), “Tesla P100 vs Quadro P5000,” contained three turns: a specification comparison, whether a consumer equivalent of P100 exists, and a discussion of a YouTube two-GPU Qwen comparison. The operator subsequently quoted **Quadro P5000 at 1,499 PLN and Tesla P100 at 1,179 PLN** and leaned toward rejecting P5000.
+
+#### Specifications claimed by the supplementary thread
+
+| Attribute | Tesla P100 PCIe 16 GB | Quadro P5000 16 GB | LLM/headless consequence |
+|---|---|---|---|
+| GPU | GP100 | GP104 | Different Pascal compute capabilities |
+| CUDA cores | 3,584 | 2,560 | P100 higher claimed compute resources |
+| Memory | 16 GB HBM2, 4096-bit | 16 GB GDDR5X, 256-bit | Same nominal capacity, different bandwidth |
+| Memory bandwidth | **732 GB/s** | **288 GB/s** | P100 claimed ~2.54× bandwidth, important for memory-bound decode |
+| FP32 | ~9.3 TFLOPS | ~8.9 TFLOPS | Similar claimed FP32 |
+| FP16 | ~18.7 TFLOPS, native 2:1 | ~0.14 TFLOPS, 1:64 | P100 substantial claimed FP16 advantage |
+| FP64 | ~4.7 TFLOPS | ~0.28 TFLOPS | P100 HPC advantage, not normally decisive for quantized LLM inference |
+| Board power | 250 W | **180 W** | P5000 saves a claimed 70 W |
+| Power connector | 1× 8-pin EPS-12V | **1× standard 8-pin PCIe** | P5000 simpler; P100 requires verified correct wiring |
+| Cooling | Passive, forced air required | **Active blower** | P5000 avoids custom shroud |
+| Video outputs | None | **4× DisplayPort 1.4 + DVI-D** | P5000 can assist setup, unnecessary in headless steady state |
+| Bus | PCIe 3.0 x16 | PCIe 3.0 x16 | Same claimed interface |
+| **Operator price, 2026-12-26** | **1,179 PLN** | **1,499 PLN** | **P100 costs 320 PLN less (~21.3% of P5000 price; P5000 costs ~27.1% more than P100)** |
+
+The supplementary thread claimed neither card has Tensor cores or Turing/Ampere-style hardware DP4A INT8. That statement needs architecture-specific verification and should not be generalized to every Pascal card: research chat 46 separately attributed DP4A to P40.
+
+#### Interpretation for this server
+
+- **For LLM inference/value, P100 is the stronger candidate.** It is cheaper at the operator’s quoted prices and has much higher claimed memory bandwidth and native FP16 throughput.
+- **P5000’s advantages are real but misaligned with the requirement.** Standard PCIe power, active cooling, lower board power and video outputs simplify installation. They do not compensate for lower claimed LLM bandwidth when the service will run headless and a temporary setup GPU is already acceptable.
+- **Do not double-count the video advantage.** P5000 could replace the temporary K620 during installation, but that does not justify keeping it as the compute card after setup.
+- **Power/TCO still needs measurement.** P5000’s claimed 70 W lower board power could matter over time, but no idle/load wall-power measurements or cooling costs were supplied. At 70 W continuous difference, the theoretical energy difference is ~613 kWh/year before PSU/fan differences; this is only a calculation, not a measured payback.
+- **Current disposition:** reject P5000 for the main inference role at **1,499 PLN versus P100 at 1,179 PLN**. Reconsider only if a future price/availability comparison or a measured software requirement changes the value proposition.
+
+#### Consumer/professional GP100 alternatives mentioned
+
+The second turn said there was no mainstream GeForce GTX 10-series equivalent of GP100. It distinguished:
+
+- **GP100:** HBM2, native FP16 and strong FP64, used in Tesla P100 PCIe/SXM2 and rare Quadro GP100.
+- **GP102:** GDDR5X and no comparable native FP16, used in GTX 1080 Ti, Titan X/Xp, Quadro P6000 and Tesla P40 according to the thread.
+
+Possible actively cooled/display-equipped alternatives mentioned were rare/expensive **Quadro GP100**, **Titan V 12 GB HBM2** (Volta, Tensor cores), and AMD **Radeon VII 16 GB HBM2** (~1 TB/s claimed but weaker software ecosystem). RX Vega 56/64 was mentioned only as 8 GB HBM2. None displaced P100 at the operator’s budget.
+
+#### Two-GPU Qwen video claims — not a single-card benchmark
+
+The third turn summarized Token Garage’s video [“6 Old GPUs for Local AI: Qwen 4 35B at 153 tok/s”](https://www.youtube.com/watch?v=D0BTOK-gEdE). The video was **not independently watched or reproduced** for this archive; the following are Gemini’s second-hand claims:
+
+| Claimed test result | 2× Tesla P100 16 GB | 2× Quadro P5000 16 GB |
+|---|---:|---:|
+| Generation using specialized `Scream` software | **153 token/s** | **81 token/s** |
+| P100 fallback using `llama.cpp` | 42 token/s | Not stated |
+| Prompt processing | **2,067 token/s** | **696 token/s** |
+| ~39K-token prompt time | ~18 s | Under 1 minute |
+| Estimated pair price, eBay US Dec 2026 | ~$440 | ~$490 |
+| Claimed cost per generated token/s | Below $3 | ~$6 |
+| Power during test | Limited to 125 W/card | No measured data; 180 W TDP/card |
+
+The thread said `Scream` was written specifically for two cards, required Linux and about 64 GB RAM, and used both GPUs in parallel. It also said Above 4G Decoding was required, custom cooling was needed for passive P100 cards, and unsupported models fell back to `llama.cpp`. A code-editing workload reportedly reached ~300 token/s on 2× P100.
+
+**Limits:** these figures compare **pairs**, specialized software and a particular video workload—not one P100 versus one P5000 in this Z440/T5810 design. They must not be used as expected local token/s or as proof of single-card MoE RAM-offload performance. The P5000 recommendation in the video was for plug-and-play convenience/quieter desktop use, not maximum LLM value.
+
 ### NVIDIA A2 16 GB
 
 A2 was compared as a low-power Ampere alternative:
@@ -594,11 +654,13 @@ Specifically power-on hours and data units written. No drive was actually tested
 3. **PCIe layout:** two different Z440 slot maps were supplied. Neither is authoritative.
 4. **Blower fit:** initial length concern was reversed after viewing a case photo; thermal performance remains untested.
 5. **Precision versus evidence:** token/s, power, memory bandwidth, model sizes and KV-cache claims were often stated as precise facts without measurements or citations.
+6. **Cross-thread architecture claims:** chat 47 generalized that P100 and P5000 lacked hardware DP4A INT8, while chat 46 attributed DP4A to P40. Verify per-GPU capabilities rather than generalizing across Pascal.
+7. **Second-hand benchmark scope:** chat 47’s 153 versus 81 token/s figures compare two-card pairs using specialized `Scream`, not single cards or this server’s proposed RAM-offload configuration.
 
 ### Verification before purchase or ADR
 
 1. **Platform evidence:** collect HP Z440 and Dell T5810 QuickSpecs/service manuals; record exact CPU, PSU, BIOS, DIMM and PCIe details for the candidate units.
-2. **GPU evidence:** confirm PCIe board identity, memory type/capacity, power connector, cooler requirements and current driver/backend support. Treat P100/P40 Pascal as the starting point and keep later GPU replacement open.
+2. **GPU evidence:** confirm PCIe board identity, memory type/capacity, power connector, cooler requirements and current driver/backend support. Treat P100/P40 Pascal as the starting point and keep later GPU replacement open. P5000 is rejected at the operator’s current 1,499 PLN versus P100 1,179 PLN quotes unless new evidence changes that comparison.
 3. **Safety review:** approve power adapter pinout, PSU headroom, shroud mounting and airflow before energizing a passive card.
 4. **Headless software spike:** install the chosen Linux/Proxmox stack with temporary setup peripherals, remove the display adapter, then prove display-free boot, SSH management, GPU passthrough (if used), driver visibility and a small real model through the network API.
 5. **MoE benchmark:** verify the exact Qwen 35B model/quantization and test P100 16 GB with expert RAM offload; record tensor placement, RAM working set, swap, prefill/decode speed and output sanity.
@@ -618,6 +680,7 @@ Specifically power-on hours and data units written. No drive was actually tested
 - Is 32 GB sufficient for the measured MoE working set, or is 64 GB justified immediately?
 - Does display-free boot/recovery work reliably after removing the setup GPU?
 - Do current delivered prices still beat low-power local systems and hosted API TCO?
+- Do actual single-card P100 measurements confirm its value over P5000 after accounting for the P100 shroud, correct EPS wiring, power draw and noise?
 
 ## Appendix A — 55-turn coverage map
 
@@ -641,8 +704,20 @@ This map records where every user question in the captured thread is addressed. 
 | 44–46 | Alibaba P100 screenshot risk, EU offers and Chinese supply | §12 |
 | 47–55 | 1 TB pricing, smaller NVMe, model swapping, boot layout and four individual drive listings | §13–§14 |
 
+## Appendix B — Supplementary three-turn P5000 thread
+
+| Turn | User topic | Archive section |
+|---:|---|---|
+| 1 | Tesla P100 versus Quadro P5000 16 GB specifications, power, cooling and LLM suitability | §11.1 |
+| 2 | Consumer/professional equivalents of GP100/P100 | §11.1 |
+| 3 | Token Garage two-GPU Qwen 35B video comparison | §11.1 |
+
+The operator’s subsequent price comparison—**P5000 1,499 PLN, P100 1,179 PLN**—and rejection leaning are recorded in §11.1 and [idea 23](../ideas/23-llm-server.md).
+
 ## Source
 
-<https://gemini.google.com/share/b50ffc32c179a5fd6e0bcea7edd4b9cc?skid=97fdf3b8-e06b-4286-9628-1355e9f10f25>
+- [Gemini chat 46 — Homelab LLM server](https://gemini.google.com/share/b50ffc32c179a5fd6e0bcea7edd4b9cc?skid=97fdf3b8-e06b-4286-9628-1355e9f10f25)
+- [Gemini chat 47 — Tesla P100 vs Quadro P5000](https://share.gemini.google/JzfWxq9t6bOC), supplementary §11.1
+- Video discussed second-hand in chat 47, not independently reviewed: <https://www.youtube.com/watch?v=D0BTOK-gEdE>
 
 Earlier local-LLM context: [research 02](02-llm-requirements.md) · [research 08](08-llm-server-hardware.md).
