@@ -14,11 +14,11 @@ The intended service runs **headless in steady state**, with no display GPU or l
 
 - **Primary platform:** HP Z440 Tower with the **700 W** PSU, a Xeon E5 v3/v4 CPU with AVX2, and 32 GB DDR4 ECC RDIMM as a starting point.
 - **Alternative platform:** **Dell Precision T5810** — mentioned in the thread as the comparable Dell platform, but not evaluated as deeply as the Z440.
-- **Lower-cost GPU start:** **Tesla P100 PCIe 16 GB HBM2** — higher memory bandwidth and a quoted price around 1,150 PLN.
-- **Capacity-oriented GPU:** **Tesla P40 24 GB GDDR5** — preferred when a target 30B-class model must fit entirely in VRAM; quoted later at about 1,950 PLN.
+- **MoE-oriented GPU start:** **Tesla P100 PCIe 16 GB HBM2** — higher memory bandwidth and a quoted price around 1,150 PLN. With RAM offload, it is the starting candidate for MoE models such as **Qwen 35B**: shared layers and KV cache can remain on the GPU while experts are placed in system RAM.
+- **Dense-model GPU:** **Tesla P40 24 GB GDDR5** — the starting candidate for dense models such as **Muse Glimmer 1.5**, where the additional 8 GB may keep quantized weights and KV cache in VRAM and avoid severe dense-model RAM-offload penalties; quoted later at about 1,950 PLN.
 - **Expansion:** 64–128 GB DDR4 ECC RDIMM for CPU/RAM offload of large MoE models; a second GPU is possible only after power, cabling, cooling and slot layout are revalidated.
 
-The final GPU recommendation was conditional, not unanimous: **P100 for inexpensive learning, small models and hybrid MoE inference; P40 for keeping more of a 30B-class workload in VRAM.** An earlier answer recommended P40 outright, so the thread must not be cited as a settled P100-versus-P40 decision.
+The workload distinction is **16 GB accelerator + RAM offload for MoE models such as Qwen 35B**, versus **24 GB VRAM for dense models such as Muse Glimmer 1.5**. This is a design hypothesis, not proof that those exact models fit or run at acceptable speed: their revisions, quantizations, context requirements and backend support remain unverified. The thread's final recommendation was also conditional and changed several times, so it must not be cited as a settled P100-versus-P40 decision.
 
 ## GPU comparison captured from the thread
 
@@ -34,19 +34,20 @@ The final GPU recommendation was conditional, not unanimous: **P100 for inexpens
 | Power connector | 8-pin EPS12V on the PCIe card discussed | 8-pin EPS12V | Verify the exact card and adapter pinout; never substitute a generic PCIe lead blindly |
 | Video outputs | None | None | Service runs headless; use a temporary display GPU only for BIOS/OS setup |
 | Thread price snapshot | ~1,150 PLN | ~1,950 PLN later in thread; earlier quotes varied widely | Re-price both, delivered and with invoice, before comparing |
-| Best fit in thread | 8B–14B models; large MoE with RAM offload; cheaper entry | 30B-class Q4 workloads with more context headroom; less CPU offload | Capacity versus bandwidth and price |
+| Starting workload fit | **MoE such as Qwen 35B with RAM offload**; smaller models fully in VRAM | **Dense such as Muse Glimmer 1.5** when 24 GB keeps weights/KV cache in VRAM | Model architecture changes the offload trade-off |
 
 ### P100 versus P40 — decision rule, not a benchmark result
 
-| Target workload | Thread leaning | Reason |
+| Target workload | Starting leaning | Reason |
 |---|---|---|
 | Small/medium models that fit in 16 GB | **P100** | Higher memory bandwidth for the same or lower quoted price |
-| 30B-class MoE/dense model that fits in 24 GB but not 16 GB | **P40** | Avoids CPU/RAM offload and its bandwidth penalty |
+| **MoE such as Qwen 35B** | **P100 16 GB + RAM offload** | GPU can hold shared layers/KV cache while experts reside in RAM; only active experts are needed per token, but actual speed depends on the backend and memory layout |
+| **Dense such as Muse Glimmer 1.5** | **P40 24 GB** | Extra VRAM may avoid partial RAM offload; dense inference reads all parameters per token, so offload can sharply reduce decode speed |
 | Large MoE that exceeds either card | **P100 initially, with more system RAM** | Both require offload; spend the saving on RAM and measure |
 | Long context or higher-quality quantization | **Usually P40** | More VRAM remains for weights plus KV cache |
 | Two separate models/roles | **Mixed P100 + P40 is possible in principle** | Validate multi-GPU support and split strategy; aggregate VRAM is not a single unified pool |
 
-All token/s figures in the thread (for example 15–25, 30–50+, or other ranges) are **unmeasured estimates**. They must not be used as acceptance criteria. Measure prefill and decode separately, with model, quantization, context length, backend build and GPU clocks recorded.
+All token/s figures in the thread (for example 15–25, 30–50+, or other ranges) are **unmeasured estimates**. They must not be used as acceptance criteria. Measure prefill and decode separately, with model, quantization, context length, backend build and GPU clocks recorded. In particular, verify the actual Qwen 35B and Muse Glimmer 1.5 artifacts rather than assuming the thread's model sizes or offload behavior.
 
 ## Platform findings
 
@@ -167,9 +168,11 @@ Before using them in a buying decision:
 2. **GPU evidence:** confirm PCIe board identity, memory type/capacity, power connector, cooler requirements and current driver/backend support. Treat P100/P40 Pascal as the starting point and keep later GPU replacement open.
 3. **Safety review:** approve power adapter pinout, PSU headroom, shroud mounting and airflow before energizing a passive card.
 4. **Headless software spike:** install the chosen Linux/Proxmox stack with temporary setup peripherals, remove the display adapter, then prove display-free boot, SSH management, GPU passthrough (if used), driver visibility and a small real model through the network API.
-5. **Measured benchmark:** record decode and prefill token/s, context length, temperatures, fan noise and wall power for P100 and—if available—P40.
-6. **TCO comparison:** compare measured total cost with current mini-PC/unified-memory options and cloud API usage; include idle power and on-demand scheduling.
-7. **Decision:** only then author an ADR selecting the initial platform/GPU and defining the headless production workload placement and future GPU replacement criteria.
+5. **MoE benchmark:** verify the exact Qwen 35B model/quantization and test P100 16 GB with expert RAM offload; record tensor placement, RAM working set, swap, prefill/decode speed and output sanity.
+6. **Dense benchmark:** if Muse Glimmer 1.5 is required, verify its exact artifact and test whether P40 24 GB holds weights plus the intended KV cache; compare against RAM offload instead of assuming a fit.
+7. **Measured benchmark:** record context length, temperatures, fan noise and wall power for P100 and—if available—P40 under equivalent conditions.
+8. **TCO comparison:** compare measured total cost with current mini-PC/unified-memory options and cloud API usage; include idle power and on-demand scheduling.
+9. **Decision:** only then author an ADR selecting the initial platform/GPU and defining the headless production workload placement and future GPU replacement criteria.
 
 ## Source
 

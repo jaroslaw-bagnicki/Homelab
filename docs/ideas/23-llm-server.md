@@ -10,7 +10,7 @@
 Evaluate a dedicated local LLM service that runs **headless in steady state**, managed over SSH and its network API, using:
 
 1. **Platform:** HP **Z440 Tower** as the primary candidate; **Dell Precision T5810** as the alternative.
-2. **Starting accelerator:** NVIDIA **Tesla P100 PCIe 16 GB** for a lower-cost start; **Tesla P40 24 GB** as the capacity-oriented alternative. **Pascal is the starting architecture only** — a later GPU replacement remains open.
+2. **Starting accelerator:** NVIDIA **Tesla P100 PCIe 16 GB** for MoE models with RAM offload; **Tesla P40 24 GB** when dense models need more VRAM. **Pascal is the starting architecture only** — a later GPU replacement remains open.
 3. **Initial system memory:** 32 GB DDR4 ECC RDIMM, expanding to 64 GB only if measured CPU-offload workloads justify it.
 4. **Storage:** small SATA SSD for the OS plus a 512 GB NVMe model library on a verified PCIe adapter.
 5. **Operation:** headless, with Wake-on-LAN/on-demand power management preferred over continuous 24/7 idle until wall-power measurements justify otherwise.
@@ -19,27 +19,38 @@ A temporary display adapter may be used for BIOS and OS installation, then remov
 
 This is an experimentation and learning platform, not yet a replacement for the hosted models used for daily repo work ([idea 16](16-ai-model-mistral-large-4.md)).
 
+## Workload-driven accelerator choice
+
+| Target workload | Starting choice | Memory strategy |
+|---|---|---|
+| **MoE, for example Qwen 35B** | **P100 16 GB** | Keep shared/attention layers and KV cache on the GPU; offload experts to system RAM. Only active experts are needed per token, making hybrid GPU/RAM inference a reasonable starting hypothesis. |
+| **Dense, for example Muse Glimmer 1.5** | **P40 24 GB** | Keep the quantized weights and KV cache in VRAM where possible. A dense model reads all parameters per token, so partial RAM offload can severely reduce decode speed. |
+| Small models that fit in 16 GB | **P100 16 GB** | Use its higher memory bandwidth without RAM offload. |
+
+This is a **workload fit hypothesis, not a measured compatibility guarantee**. The exact Qwen and Muse model revision, quantization, context length and serving backend must be verified; model names and memory estimates from the Gemini thread are not independently confirmed. RAM offload does not make 16 GB equivalent to 24 GB VRAM, and no token/s target is assumed before benchmarking.
+
 ## Why this is worth evaluating
 
 - A used tower server offers PCIe expansion, ECC memory and more CPU/RAM capacity than a mini PC.
-- The P100's HBM2 bandwidth may give responsive small-model inference at a lower entry price.
-- The P40's 24 GB VRAM may avoid CPU offload for selected 30B-class quantized models.
+- The P100's HBM2 bandwidth may give responsive small-model inference and a lower-cost entry for hybrid MoE workloads.
+- The P40's 24 GB VRAM provides more capacity for dense models and KV cache, potentially avoiding performance-heavy RAM offload.
 - Cheap DDR4 ECC RDIMM provides a possible upgrade path for large MoE models using hybrid GPU/RAM inference.
 - A dedicated node keeps experimental inference separate from production fleet workloads.
 
 ## Candidate configurations
 
-| | Start / learning | Capacity-oriented alternative |
+| | MoE / hybrid start | Dense / VRAM-capacity alternative |
 |---|---|---|
 | Platform | HP Z440, 700 W PSU, AVX2-capable Xeon E5 v3/v4 | Same, or Dell Precision T5810 if the exact unit compares better |
 | GPU | **Tesla P100 PCIe 16 GB HBM2** | **Tesla P40 24 GB GDDR5** |
-| Best reason to choose it | Higher bandwidth; lower quoted entry price; small models and hybrid MoE experiments | More VRAM for larger weights, quantization and KV cache; less CPU offload |
-| RAM | 32 GB initially; measure before upgrading | 32 GB initially; 64 GB if hybrid workloads are a proven requirement |
+| Target example | **Qwen 35B MoE**, with experts offloaded to RAM | **Muse Glimmer 1.5 dense**, with weights and KV cache kept in VRAM where possible |
+| Best reason to choose it | Higher bandwidth; lower quoted entry price; hybrid MoE experiments | More VRAM for dense weights, quantization and KV cache; avoids dense-model RAM offload |
+| RAM | 32 GB initially; expand only if the measured MoE working set requires it | 32 GB initially; less dependent on RAM offload if the dense model fits |
 | Display | None in steady state; temporary low-power GPU such as Quadro K620 for setup only, then removed | Same |
 | Storage | SATA OS SSD + 512 GB NVMe model storage | Same |
-| Main caveat | 16 GB may force offload for desired 30B-class models | Higher price and lower memory bandwidth than P100 |
+| Main caveat | RAM-offload speed and exact MoE/backend support are unmeasured | Higher price and lower memory bandwidth than P100; exact dense-model fit is unmeasured |
 
-**Current recommendation:** do not choose the GPU in the abstract. Price both delivered with a valid invoice, identify the first three real models to run, then select P100 if those workloads fit or benefit from its bandwidth, or P40 if the measured workload needs the extra 8 GB. The Gemini thread changed its recommendation several times; it does not settle this choice.
+**Current recommendation:** select **P100 16 GB + RAM offload when the target is MoE such as Qwen 35B**, and **P40 24 GB when the target is dense such as Muse Glimmer 1.5**. Do not treat this as a universal capacity rule: price both delivered with a valid invoice, verify the exact model artifacts and backend, then benchmark the intended quantization and context. The Gemini thread changed its recommendation several times; it does not settle this choice.
 
 ## Mandatory pre-purchase gates
 
@@ -58,11 +69,12 @@ This is an experimentation and learning platform, not yet a replacement for the 
 1. Install the chosen Linux/Proxmox environment using temporary setup peripherals, then remove the display adapter and prove the server boots and is manageable entirely over SSH/network APIs.
 2. Prove GPU visibility/passthrough and expose the inference service through its intended headless network endpoint.
 3. Run one small real model fully in VRAM; record the exact model revision, quantization, context and backend build.
-4. Measure decode and prefill token/s, GPU/system temperature, fan noise and wall power at idle and under sustained load.
-5. Repeat with the intended larger model and context; record any CPU/RAM offload and swap activity.
-6. If comparing P100 and P40, use the same model artifacts and serving configuration.
-7. Expand to 64 GB RAM or a second GPU only if the measurements expose a specific need and power/cooling checks pass.
-8. Compare measured cost and capability with the existing hosted-model workflow before proposing an ADR.
+4. **MoE test:** run the exact Qwen 35B artifact on P100 16 GB with expert RAM offload; record the tensor-placement configuration, system RAM working set, swap activity, prefill/decode token/s and quality sanity checks.
+5. **Dense test:** if Muse Glimmer 1.5 is a target, verify its exact artifact and run it on P40 24 GB; record VRAM/KV-cache headroom and compare against any RAM-offloaded configuration rather than assuming 24 GB is sufficient.
+6. Measure GPU/system temperature, fan noise and wall power at idle and under sustained load for each workload.
+7. If comparing P100 and P40 on the same model, use the same model artifact, quantization, context and serving configuration.
+8. Expand to 64 GB RAM or a second GPU only if the measurements expose a specific need and power/cooling checks pass.
+9. Compare measured cost and capability with the existing hosted-model workflow before proposing an ADR.
 
 ## Alternatives and disposition
 
