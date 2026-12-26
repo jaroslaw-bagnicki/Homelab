@@ -26,7 +26,7 @@ can harden it and milestone 3 can put backups underneath it before any real cred
 ## What changes
 
 - **LXC 251 `bitwarden`** on `pve2` — unprivileged, Debian 13, `nesting=1,keyctl=1,fuse=1`,
-  2 vCPU / 2 GiB / 10 GiB rootfs on `local-lvm`, static `192.168.2.251`, `onboot 1`.
+  1 vCPU / 1 GiB / 8 GiB rootfs on `local-lvm`, static `192.168.2.251`, `onboot 1`.
   The `25x` block ([ADR 31](../decisions/31-static-address-scheme.md)) holds `auth` on `.250`;
   `.251`–`.254` are free.
 - **`fleetadm`** (key-only SSH, NOPASSWD sudo) + Ansible enrollment —
@@ -82,8 +82,8 @@ pct list; qm list
 
 pct create 251 local:vztmpl/<template> \
   --hostname bitwarden --unprivileged 1 --features nesting=1,keyctl=1,fuse=1 \
-  --cores 2 --memory 2048 --swap 1024 \
-  --rootfs local-lvm:10 \
+  --cores 1 --memory 1024 --swap 1024 \
+  --rootfs local-lvm:8 \
   --net0 name=eth0,bridge=vmbr0,ip=192.168.2.251/24,gw=192.168.2.1 \
   --onboot 1
 pct start 251
@@ -92,9 +92,11 @@ pct start 251
 - **`--features nesting=1,keyctl=1,fuse=1`** — `nesting` lets Docker/systemd run in the
   unprivileged container, `keyctl` covers the Docker-in-LXC keyring operations, `fuse` provides
   the fuse-overlayfs fallback (runbook 54 §1 pattern).
-- **Sizing** — Lite documents ≥ 200 MB RAM / 1 GB storage; 2 GiB leaves headroom against the
-  8 GiB `pve2` budget already carrying `auth` (3 GiB). Adjust in `pct set` if measurements say otherwise.
-- **`--rootfs local-lvm:10`** — `pve2` is ext4/LVM-thin (runbook 42); the zfspool migration
+- **Sizing** — right-sized per operator decision 2026-12-26: Lite documents ≥ 200 MB RAM /
+  1 GB storage, and 1 GiB is 5× that minimum — consistent with the `ca` LXC precedent
+  (runbook 35: 1 core / 512 MB). Raise later with `pct set 251 --memory …` if measurements
+  ever demand it; the 8 GiB `pve2` budget also carries `auth` (3 GiB).
+- **`--rootfs local-lvm:8`** — `pve2` is ext4/LVM-thin (runbook 42); the zfspool migration
   ([#191](https://github.com/jaroslaw-bagnicki/Homelab/issues/191)) moves the guest later like any other.
 - **DNS is not passed here** — PVE writes the fleet resolver (`192.168.2.240`, `search internal`)
   into every container on start (runbook 33 §1 pattern).
