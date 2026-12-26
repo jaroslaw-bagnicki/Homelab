@@ -37,8 +37,6 @@ bitwarden_installation_key_name: bitwarden-installation-key
 bitwarden_installation_id: ""
 bitwarden_installation_key: ""
 
-# Edge-only origin restriction (runbook 02 §2 single-Caddy strategy; ADR 34
-# exception-table pattern — same as docker_services for the lab origin). Docker DNAT
-# bypasses in-LXC UFW (runbook 33 §5), so the source restriction lives in the
-# DOCKER-USER chain: ACCEPT from the edge, source-negated DROP for everything else.
-bitwarden_origin_allow_from: "192.168.2.240"   # edge
+# Origin network policy (edge-only DOCKER-USER restriction) is host setup, not workload
+# scope (operator decision 2026-12-26) — see host_vars/pwdman.yml and the post_tasks of
+# playbook-pwdman.yml.

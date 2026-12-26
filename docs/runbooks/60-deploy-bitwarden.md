@@ -154,7 +154,8 @@ ansible-playbook ansible/playbooks/playbook-pwdman.yml --diff
 - **`security`** — UFW default-deny with SSH `22` from `192.168.2.0/24`; fail2ban + sshd
   hardening; port `80` denied. Note: the Compose `8443` publish **bypasses in-LXC UFW**
   (Docker DNAT, runbook 33 §5 finding) — so the origin is restricted to the edge in the
-  `DOCKER-USER` chain (§5), preserving the single-Caddy entry point (runbook 02 §2);
+  `DOCKER-USER` chain (this playbook's `post_tasks` — host setup, not workload-recipe
+  scope), preserving the single-Caddy entry point (runbook 02 §2);
   see `host_vars/pwdman.yml` (the `host_vars/auth.yml` note pattern).
 - **`docker_host`** — Docker Engine from Docker's official repository (distro-aware).
 - **`fluentbit`** — journald + the Bitwarden container's JSON stdout → VictoriaLogs
@@ -230,23 +231,14 @@ ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml --diff
   the data dir (`ssl.crt`/`ssl.key`); the client-facing leg is the `step-ca` leaf at the edge
   Caddy and the edge → guest hop stays TLS with `tls_skip_verify` ([ADR 34](../decisions/34-lan-tls-only.md),
   the `auth.internal` pattern).
-- **Ports** — publish `8443` only, **restricted to the edge**. No `8080` publish: plaintext HTTP
-  is prohibited on the LAN ([ADR 34](../decisions/34-lan-tls-only.md)). Docker DNAT bypasses
-  in-guest UFW (runbook 02 §2), so the source restriction lives in the `DOCKER-USER` chain — the
-  same pattern the `docker_services` role uses for the `lab` origin (ADR 34 exception table):
-  allow `8443/tcp` from `192.168.2.240` (edge) only, source-negated DROP for everything else,
-  persisted via `iptables-persistent`. Enforcement lands in the `bitwarden_stack` role /
-  `host_vars/pwdman.yml` (companion artifacts); executable form and verification below.
+- **Ports** — publish `8443` only. No `8080` publish: plaintext HTTP is prohibited on the
+  LAN ([ADR 34](../decisions/34-lan-tls-only.md)). The edge-only origin restriction is
+  **host setup**, not workload scope (operator decision 2026-12-26): `playbook-pwdman.yml`
+  `post_tasks` insert the DOCKER-USER rules (ACCEPT from `192.168.2.240`, source-negated
+  DROP for everything else) and persist them at boot via the `pwdman-docker-user.service`
+  oneshot unit — see §3 and `host_vars/pwdman.yml`.
 - **Deploy via `docker_compose_v2`** (the Docker CLI path — never the `community.docker` Python
   SDK, broken on Debian 13, runbook 33 §5 finding).
-
-```sh
-# edge-only origin (runbook 02 §2 single-Caddy strategy; ADR 34 exception-table pattern):
-# allow 8443 from the edge, source-negated DROP for every other source, persisted
-sudo iptables -I DOCKER-USER 1 -p tcp --dport 8443 -s 192.168.2.240 -j ACCEPT
-sudo iptables -I DOCKER-USER 1 -p tcp --dport 8443 ! -s 192.168.2.240 -j DROP
-sudo netfilter-persistent save
-```
 
 **Verify:** `ssh fleetadm@192.168.2.217 'cd /opt/bitwarden && sudo docker compose ps'` shows the
 container running; `sudo docker compose logs --tail=50 bitwarden` free of errors;
