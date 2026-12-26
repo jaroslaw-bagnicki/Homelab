@@ -31,6 +31,8 @@ disabled_tools = [
   "edit",
   "run_typescript",
   "process_start",
+  "process_write",
+  "process_stop",
   "cron",
   "enter_worktree",
   "move_to_project",
