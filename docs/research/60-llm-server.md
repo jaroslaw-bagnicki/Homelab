@@ -1,16 +1,16 @@
-# 60 — Pascal GPU LLM Workstation Research
+# 60 — Local LLM Server Research
 
 **Date**: 2026-12-26
 **Source**: [Gemini chat 46 — Homelab LLM server](https://gemini.google.com/share/b50ffc32c179a5fd6e0bcea7edd4b9cc?skid=97fdf3b8-e06b-4286-9628-1355e9f10f25), created 2026-12-25, captured 2026-12-26
-**Scope**: HP Z440 / Dell Precision T5810 as a local LLM host; NVIDIA Tesla P100 PCIe vs P40; power, cooling, RAM, storage and expansion
+**Scope**: Headless local LLM service on HP Z440 / Dell Precision T5810; NVIDIA Tesla P100 PCIe vs P40 as starting accelerators; power, cooling, RAM, storage and expansion
 **Status**: Research captured from an AI conversation — **not independently verified and not an adopted decision**
-**Feeds**: [idea 23](../ideas/23-pascal-llm-workstation.md)
+**Feeds**: [idea 23](../ideas/23-llm-server.md)
 
 > **Evidence warning:** this document preserves the thread's findings, including its changes of recommendation. Prices, listing availability, model names/sizes, token/s estimates, power draw and some platform details were not independently checked. The thread also contains contradictory PCIe-slot layouts. Treat every purchase and performance figure as a hypothesis to verify against manufacturer documentation, the exact physical unit and a live benchmark.
 
 ## Executive summary
 
-The thread converged on a used tower workstation plus a passive NVIDIA Pascal accelerator as a low-entry-cost way to experiment with local LLMs:
+The intended service runs **headless in steady state**, with no display GPU or local console required after installation. The thread evaluated a used tower server plus a passive NVIDIA accelerator as a low-entry-cost way to experiment with local LLMs; **Pascal (P100/P40) is only the starting GPU architecture, not a long-term platform constraint**:
 
 - **Primary platform:** HP Z440 Tower with the **700 W** PSU, a Xeon E5 v3/v4 CPU with AVX2, and 32 GB DDR4 ECC RDIMM as a starting point.
 - **Alternative platform:** **Dell Precision T5810** — mentioned in the thread as the comparable Dell platform, but not evaluated as deeply as the Z440.
@@ -30,9 +30,9 @@ The final GPU recommendation was conditional, not unanimous: **P100 for inexpens
 | FP16 | Strong native FP16 | Limited FP16 throughput | P100 may help prefill/FP16 paths, subject to backend support |
 | INT8 / DP4A | No DP4A | DP4A present | Do not assume a token/s gain without measuring the actual quantized backend |
 | Board power | 250 W | 250 W | Both need suitable PSU capacity and correct power wiring |
-| Cooling | Passive | Passive | Both require a verified forced-air shroud/blower in a tower workstation |
+| Cooling | Passive | Passive | Both require a verified forced-air shroud/blower in a tower server |
 | Power connector | 8-pin EPS12V on the PCIe card discussed | 8-pin EPS12V | Verify the exact card and adapter pinout; never substitute a generic PCIe lead blindly |
-| Video outputs | None | None | Use a small display GPU for installation or operate headless |
+| Video outputs | None | None | Service runs headless; use a temporary display GPU only for BIOS/OS setup |
 | Thread price snapshot | ~1,150 PLN | ~1,950 PLN later in thread; earlier quotes varied widely | Re-price both, delivered and with invoice, before comparing |
 | Best fit in thread | 8B–14B models; large MoE with RAM offload; cheaper entry | 30B-class Q4 workloads with more context headroom; less CPU offload | Capacity versus bandwidth and price |
 
@@ -59,7 +59,7 @@ The thread identified these desirable characteristics:
 - **700 W PSU** preferred over 525 W; the thread says the Z440's factory maximum was 700 W and that 925 W belongs to the Z640. Confirm against HP QuickSpecs for the exact unit.
 - Above 4G Decoding reported available, sometimes requiring a BIOS update. Verify the setting and large-BAR behavior on the actual BIOS.
 - Room for a full-length, dual-slot passive accelerator plus a shroud; the photographed case appeared to have space, but cable routing and airflow still need inspection.
-- A Quadro K620 can provide DisplayPort/DVI output during BIOS/OS setup. It is **not** an LLM accelerator (2 GB DDR3 in the thread) and can be removed for headless operation.
+- A temporary Quadro K620 can provide DisplayPort/DVI output during BIOS/OS setup. It is **not** an LLM accelerator (2 GB DDR3 in the thread). The target service is headless: remove it after setup and verify boot, SSH management and inference API access without any display device.
 
 A Polish Blastnet listing discussed in the thread advertised a Z440 with E5-2680 v3, 32 GB RAM, Quadro K620 and 700 W PSU for **780 PLN net / 959.40 PLN gross**, with a discount code mentioned. This is a historical conversation snapshot, not a verified current offer.
 
@@ -82,7 +82,7 @@ The thread names the **T5810** as the direct Dell alternative and associates it 
 | HP EliteDesk 800 G3 Tower | Reject for this build | PSU constraints, reported lack of Above 4G Decoding and passive-GPU cooling work |
 | Dell Precision T3600 | Reject | Older platform; thread cites DDR3, fewer DIMM slots, lower PSU options and lack of AVX2 on its E5 v1 CPUs |
 | HP Z640 | Conditional alternative | 925 W PSU and optional second CPU/riser help expansion, but cost, RAM-slot availability with riser, idle power and price must be checked |
-| Lenovo ThinkStation P510/P520; Dell T5810/T7810; HP Z640/Z840 | Keep as comparison candidates | Similar workstation class; no equally detailed evaluation in thread |
+| Lenovo ThinkStation P510/P520; Dell T5810/T7810; HP Z640/Z840 | Keep as comparison candidates | Similar tower-server class; no equally detailed evaluation in thread |
 | Mini PC with Ryzen APU/DDR5 | Deferred | Much lower idle power and Linux fit, but thread's quoted 64 GB DDR5 prices made it expensive; re-check current market |
 | Apple Mac mini/studio with unified memory | Deferred | Good bandwidth/power characteristics, but macOS and upgrade/integration trade-offs |
 | RTX 3090 / dual RTX 3060 | Deferred at quoted prices | Newer software ecosystem and active cooling, but quoted prices undermined TCO |
@@ -103,7 +103,7 @@ Before installation, verify all of the following on the exact hardware:
 - BIOS Above 4G Decoding / large-BAR configuration and current firmware.
 - NVIDIA persistence mode (`sudo nvidia-smi -pm 1`) if supported by the installed driver; measure actual idle draw afterward.
 
-The thread estimated **55–80 W idle at the wall**, commonly 65–70 W, for Z440 + Pascal GPU + K620. This is an estimate, not a measurement. At a assumed 70 W continuous draw, energy use is about 613 kWh/year; actual cost depends on the measured draw and tariff. Wake-on-LAN/suspend and removal of the display GPU may reduce running cost.
+The thread estimated **55–80 W idle at the wall**, commonly 65–70 W, for Z440 + starting Pascal GPU + K620. This is an estimate, not a measurement. At an assumed 70 W continuous draw, energy use is about 613 kWh/year; actual cost depends on the measured draw and tariff. Wake-on-LAN/suspend and removal of the temporary display GPU after setup may reduce running cost.
 
 ### Second GPU / mixed P100 + P40
 
@@ -114,9 +114,9 @@ Options recorded, none adopted:
 - Reduce board power with `nvidia-smi -pl` after confirming supported limits and measuring performance.
 - Use a correctly synchronized secondary ATX PSU (ADD2PSU-style) dedicated to the second card; never mix power sources arbitrarily on one card.
 - Replace the PSU only with a documented compatible solution; proprietary HP connectors and cheap adapters are a risk.
-- Operate headless if both full-length x16 positions are occupied.
+- Retain headless operation; no display GPU is part of the steady-state design.
 
-For mixed Pascal cards, the thread suggests layer/tensor splitting and building for `sm_60;sm_61`. This needs a live test: two cards do **not** create one unified 40 GB memory pool, PCIe transfers and the slower card can limit a split model, and separate model placement may be more effective.
+For mixed starting-architecture Pascal cards, the thread suggests layer/tensor splitting and building for `sm_60;sm_61`. This needs a live test: two cards do **not** create one unified 40 GB memory pool, PCIe transfers and the slower card can limit a split model, and separate model placement may be more effective.
 
 ## RAM and storage findings
 
@@ -164,12 +164,12 @@ Before using them in a buying decision:
 ## Verification plan before purchase or ADR
 
 1. **Platform evidence:** collect HP Z440 and Dell T5810 QuickSpecs/service manuals; record exact CPU, PSU, BIOS, DIMM and PCIe details for the candidate units.
-2. **GPU evidence:** confirm PCIe board identity, memory type/capacity, power connector, cooler requirements and current driver/backend support.
+2. **GPU evidence:** confirm PCIe board identity, memory type/capacity, power connector, cooler requirements and current driver/backend support. Treat P100/P40 Pascal as the starting point and keep later GPU replacement open.
 3. **Safety review:** approve power adapter pinout, PSU headroom, shroud mounting and airflow before energizing a passive card.
-4. **Software spike:** install the chosen Linux/Proxmox stack and prove GPU passthrough (if used), driver visibility and a small real model end to end.
+4. **Headless software spike:** install the chosen Linux/Proxmox stack with temporary setup peripherals, remove the display adapter, then prove display-free boot, SSH management, GPU passthrough (if used), driver visibility and a small real model through the network API.
 5. **Measured benchmark:** record decode and prefill token/s, context length, temperatures, fan noise and wall power for P100 and—if available—P40.
 6. **TCO comparison:** compare measured total cost with current mini-PC/unified-memory options and cloud API usage; include idle power and on-demand scheduling.
-7. **Decision:** only then author an ADR selecting platform/GPU and defining the production workload placement.
+7. **Decision:** only then author an ADR selecting the initial platform/GPU and defining the headless production workload placement and future GPU replacement criteria.
 
 ## Source
 
