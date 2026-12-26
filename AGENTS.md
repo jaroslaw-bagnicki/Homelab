@@ -183,8 +183,18 @@ When asked to process PR review remarks, follow this human-in-the-loop flow:
 
 ## Azure Tooling
 
-- **Command-line Azure access**: Always use **Azure PowerShell** (`Az` module) — never Azure CLI (`az`)
-- Use `Az` PowerShell cmdlets (e.g., `Get-AzResourceGroup`, `New-AzResourceGroup`) in any generated scripts or commands
+- **Azure CLI (`az`) is explicitly banned for new and generated content.** Never run, suggest,
+  or write `az` commands for resource operations — in terminals, scripts, runbooks, or
+  documentation. All command-line Azure access uses **Azure PowerShell** (`Az` module): use
+  `Az` cmdlets (e.g., `Get-AzResourceGroup`, `New-AzResourceGroup`) in any generated scripts
+  or commands. If a task appears to need `az`, stop and use the equivalent `Az` cmdlet instead.
+- **Grandfathered legacy exceptions** (until a follow-up migration PR): `docs/runbooks/07-restic-backup.md`,
+  `docs/runbooks/12-codespaces-devcontainer.md`, `docs/runbooks/19-azure-sp-for-opencode.md`
+  and `docs/runbooks/25-m910q-os-refresh.md` still instruct `az login` / `az version`
+  (8 auth lines total, no resource operations). Runbook 19's `azure.azcollection` lookups
+  authenticate via the CLI token cache, so its `az login` cannot be mechanically replaced with
+  `Connect-AzAccount` — that migration needs an auth rework, not a find-replace. The
+  devcontainer `azure-cli` feature stays for these legacy flows.
 - **Bicep schema lookups**: use the `azure-mcp_bicepschema` MCP tool (`bicepschema_get` subcommand) — never `az bicep build` for schema checks
 - For resource-type API versions, look up via the Bicep schema before writing any new resource declaration
 
