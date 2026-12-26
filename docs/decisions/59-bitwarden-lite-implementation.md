@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-26
 **Status:** Accepted
+**Amended:** 2026-12-26 — guest hostname `bitwarden` → `pwdman` (ADR 33 role naming, operator decision)
 **Tracked in:** [#254](https://github.com/jaroslaw-bagnicki/Homelab/issues/254)
 
 ---
@@ -16,12 +17,12 @@ milestone M1 of #254 (runbook 60, `ansible/workloads/bitwarden/`). Analysis:
 
 ## Decision
 
-1. **Host** — unprivileged LXC 217 `bitwarden` (`192.168.2.217`) on `pve2`, Debian 13 + Docker
+1. **Host** — unprivileged LXC 217 `pwdman` (`192.168.2.217`) on `pve2`, Debian 13 + Docker
    from the `docker_host` role; 1 vCPU / 1 GiB / 8 GiB (operator sizing decision 2026-12-26;
    Lite documents ≥ 200 MB RAM / 1 GB storage).
 2. **Database** — local SQLite (`vault.db` under `/etc/bitwarden`, host side
    `/opt/bitwarden/data`). Backup ownership stays simple: the whole state is one directory.
-3. **Standard fleet pattern** — base provisioning via `playbook-bitwarden.yml`
+3. **Standard fleet pattern** — base provisioning via `playbook-pwdman.yml`
    (`common` → `ca_trust` → `security` → `docker_host` → `fluentbit`); the workload as a
    self-contained recipe in `ansible/workloads/bitwarden/` (`bitwarden_stack` role), stack in
    `/opt/bitwarden/`, deployed via `docker_compose_v2`.
@@ -48,7 +49,7 @@ milestone M1 of #254 (runbook 60, `ansible/workloads/bitwarden/`). Analysis:
 ## Consequences
 
 - The vault runs on the standard LXC+Docker pattern — no per-workload reinvention; `pve2`'s
-  8 GiB budget carries `auth` (3 GiB) + `bitwarden` (1 GiB).
+  8 GiB budget carries `auth` (3 GiB) + `pwdman` (1 GiB).
 - SQLite means no external database server to maintain, patch or back up; restore is a
   directory copy plus a container start.
 - The origin is reachable only via the edge Caddy — M2's `/admin` ACL is enforceable.

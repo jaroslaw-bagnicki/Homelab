@@ -1,0 +1,30 @@
+---
+common_enable_avahi: true
+
+# OS patching class (ADR 57) — standard origins, automatic reboot at 04:00.
+common_patch_class: standard
+
+# Bitwarden Lite password manager guest (ADR 58 / #254 M1) — LXC 217 `pwdman` on pve2, .217.
+# UFW inside the LXC guards SSH and everything Docker does not publish.
+# NOTE: the Compose file publishes 8443 (HTTPS) through Docker's DNAT path, which
+# bypasses in-LXC UFW (runbook 33 §5 finding) — so the origin is restricted to the
+# edge in the DOCKER-USER chain. This is host state (firewall preparation to accept
+# the workload), not workload scope — operator decisions 2026-12-26, reconciled with
+# ADR 60 (§1 Ansible owns host state incl. firewall; §3 per-host playbooks apply
+# generic base roles only): enforced by the security role from the list below, applied
+# by pwdman-docker-user.service on every docker start (After=/WantedBy=docker.service)
+# and immediately when Docker is already running. iptables-persistent is not used
+# (conflicts with ufw on Debian 13). Runbook 02 §2 single-Caddy strategy; ADR 34
+# exception-table pattern, same as docker_services for the lab origin. The entry name
+# preserves the unit/script names already live on the guest.
+security_docker_user_rules:
+  - name: pwdman-docker-user
+    port: 8443
+    allow_from: "192.168.2.240"   # edge
+# The edge Caddy upstream is https://192.168.2.217:8443 with tls_skip_verify
+# (self-signed guest certificate; the client-facing leg is the step-ca leaf).
+security_ufw_deny_inbound_tcp_80: true
+security_ufw_allow_ssh_from: "192.168.2.0/24"
+
+# Fluent Bit collector (ADR 36) — journald plus the Bitwarden container's JSON stdout.
+fluentbit_collect_docker: true
