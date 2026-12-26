@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
-- **(docs)** Deployment authority split proposed — Ansible owns host state, a GitOps control plane owns container workloads; compose-in-git keeps the review gate — [ADR 60](docs/decisions/60-ansible-hosts-control-plane-workloads.md)
+- **(docs)** Deployment authority split proposed — Ansible owns host state, a control plane owns container workloads — [ADR 60](docs/decisions/60-ansible-hosts-control-plane-workloads.md)
 - **(docs)** Adopt official Bitwarden Lite as the self-hosted Keeper alternative; official backend only, Vaultwarden rejected — [ADR 58](docs/decisions/58-bitwarden-lite-password-manager.md)
 - **(refactor)** CA rebuild recreates the human OIDC path from Git + Key Vault; provisioner names pruned of the `@internal` suffix — [runbook 57](docs/runbooks/57-authentik-stepca.md)
 - **(feat)** Human SSH certificates via Authentik SSO (M5) — `jarek` certs mapped to `fleetadm` fleet-wide; admin JWK barred from SSH signing — [runbook 57](docs/runbooks/57-authentik-stepca.md)

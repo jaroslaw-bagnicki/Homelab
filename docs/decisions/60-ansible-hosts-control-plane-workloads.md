@@ -11,7 +11,7 @@ The fleet is growing (observability `monitor` guest per [ADR 46](46-grafana-logs
 planned Vault, Home Assistant + ZigBee containers, Gitea on `lab`), and the standing convention
 (AGENTS.md "Workloads as self-contained recipes") makes Ansible the deploy authority for container
 workloads. In practice Ansible increasingly acts as a compose runner — `community.docker` is broken
-on Debian 13 ([runbook 33](../../runbooks/33-deploy-victorialogs.md) §5), so deploys already go
+on Debian 13 ([runbook 33](../runbooks/33-deploy-victorialogs.md) §5), so deploys already go
 through the `docker_compose_v2` CLI path — blurring the host-configuration / workload-deployment
 boundary. Operator direction (2026-12-26): Ansible should own host configuration, not workload
 deployments. Full analysis: [research 62](../research/62-deployment-authority-split.md).
@@ -24,8 +24,11 @@ Related: [idea 21](../ideas/21-arcane-as-portainer-replacement.md) (console SSO)
 2. **Container workload lifecycle moves to a dedicated control plane**, operated GitOps-style:
    compose files live in git as the source of truth, the control plane watches the repo, and
    changes land only via pull request.
-3. **Host-integrated workloads are not exceptions** — step-ca (TPM) and ZigBee USB passthrough
-   keep their *host prep* in Ansible by design; only their containers deploy via the control plane.
+3. **Host-integrated workloads are not exceptions** — their host prep stays in Ansible by
+   design. step-ca runs as a native systemd service
+   ([runbook 35](../runbooks/35-deploy-step-ca.md)), so its whole lifecycle remains
+   Ansible-managed; for ZigBee, USB passthrough is host prep while the ZigBee2MQTT/Mosquitto
+   containers deploy via the control plane.
 4. **Tool choice is deferred** to a separate decision (Komodo vs Arcane vs Portainer CE). The
    control plane must remain replaceable: compose-in-git plus a manual `docker compose up`
    fallback always exists.
