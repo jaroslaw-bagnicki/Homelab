@@ -10,9 +10,10 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress 2026-12-26** — §1 ✅ done; §2–§7 run step-by-step with operator
-> confirmation (the runbook 52/54 pattern); execution records land in a separate PR per operator
-> policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
+> ⚠ **Status: ▶ execution in progress — §1 done 2026-12-26.** Each executed § carries an
+> **Execution record** blockquote. **Live execution runs step-by-step with operator
+> confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
+> operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
 > `ansible/playbooks/playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`,
 > `ansible/host_vars/bitwarden.yml` — are included in this PR.
 
@@ -43,9 +44,7 @@ and tuning follow in M2–M4.
 
 ---
 
-## 1. Create LXC 217 on `pve2`
-
-> ✅ **Executed 2026-12-26** — see the Execution record.
+## 1. Create LXC 217 on `pve2` ✅ done 2026-12-26
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -81,6 +80,31 @@ pct start 217
 
 **Verify:** `pct status 217` → running; `pct config 217` shows the flags above;
 `systemctl --failed` inside is empty; `192.168.2.217:22` reachable from the controller.
+
+> **Execution record — 2026-12-26** · operator go ("Go"), executed from the VS Code
+> devcontainer on the LAN workstation (`docker exec -u vscode funny_goodall`), driving `pve2`
+> over SSH (`fleetadm@192.168.2.202`) with a fresh step-ca `automation` certificate (pinned
+> agent socket `/tmp/fleet-automation.sock`; first issuance attempt hit a transient
+> `ca.internal:9000` timeout, retry succeeded):
+>
+> - Pre-flight detection on `pve2`: `pct list` shows only `250 auth` running, `qm list`
+>   empty — no `217`; `.217` silent on ping; template
+>   `debian-13-standard_13.6-1_amd64.tar.zst` (123.93 MB) already in `local:vztmpl`;
+>   `local-lvm` 49,974,610 KiB (~47 GiB) available. **Deviation:** `pveam update` /
+>   `pveam download` skipped — template already present.
+> - `pct create 217 …` + `pct start 217` → `status: running`; `pct config 217` matches the
+>   flags above exactly (1 core, 1024 MB RAM, 1024 MB swap, `nesting=1,keyctl=1,fuse=1`,
+>   unprivileged, `local-lvm:8G`, `192.168.2.217/24` gw `192.168.2.1`, `onboot 1`);
+>   `systemctl --failed` inside empty; SSH answers on `192.168.2.217:22`.
+> - Controller prerequisites verified in the same session: AKV `homelab-bysxdb-kv`
+>   reachable, `bitwarden-installation-id` / `bitwarden-installation-key` present (names
+>   only, values never printed); operator confirmed the rotated installation ID/key were
+>   re-stored in AKV; Ansible collections resolve in the devcontainer (ansible-lint clean
+>   on the companion artifacts, PR #260).
+>
+> **Next:** §2 (`fleetadm` bootstrap) awaits operator confirmation. §2's SSH verify and
+> §3's first playbook run need the break-glass fleet key (1 h, operator-approved) — the
+> guest has no CA trust until §3.
 
 ## 2. `fleetadm` bootstrap
 
@@ -252,16 +276,6 @@ serves the web vault login page with a `step-ca`-issued leaf (check the issuer i
   image version at implementation time.
 - **M4 — operations & tuning:** resource / update / monitoring tuning, state docs + CHANGELOG,
   issue acceptance criteria.
-
-## Execution record
-
-**Executed 2026-12-26** from the VS Code devcontainer on the LAN workstation
-(`docker exec -u vscode funny_goodall`), driving `pve2` over SSH with an `automation`
-step-ca certificate (pinned agent socket `/tmp/fleet-automation.sock`).
-
-| Step | Result |
-|---|---|
-| §1 | ✅ `pct create 217` + `pct start 217` on `pve2`; `pct config 217` matches the runbook exactly (1 core, 1024 MB RAM, 1024 MB swap, `nesting=1,keyctl=1,fuse=1`, unprivileged, `local-lvm:8G`, `192.168.2.217/24` gw `192.168.2.1`, `onboot 1`); `systemctl --failed` inside empty; `.217:22` open from the controller. **Deviation:** `pveam update` / `pveam download` skipped — `debian-13-standard_13.6-1_amd64.tar.zst` was already present in `local:vztmpl`. |
 
 ## References
 
