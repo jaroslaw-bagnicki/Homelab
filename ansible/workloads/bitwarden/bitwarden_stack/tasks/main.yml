@@ -180,6 +180,12 @@
     - bitwarden_origin_allow_from | length > 0
     - bitwarden_drop_check.rc | default(1) != 0
 
+- name: Install iptables-persistent so DOCKER-USER rules survive a reboot
+  ansible.builtin.apt:
+    name: iptables-persistent
+    state: present
+  when: bitwarden_origin_allow_from | length > 0
+
 - name: Persist the DOCKER-USER rules (iptables-persistent)
   ansible.builtin.command:
     argv:

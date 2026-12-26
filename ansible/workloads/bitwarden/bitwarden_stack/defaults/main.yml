@@ -32,6 +32,11 @@ bitwarden_keyvault_name: homelab-bysxdb-kv
 bitwarden_installation_id_name: bitwarden-installation-id
 bitwarden_installation_key_name: bitwarden-installation-key
 
+# Override vars — empty strings trigger the Key Vault lookup (Authentik role pattern,
+# defaults lines 47-49). Set them only to bypass AKV (tests); never commit real values here.
+bitwarden_installation_id: ""
+bitwarden_installation_key: ""
+
 # Edge-only origin restriction (runbook 02 §2 single-Caddy strategy; ADR 34
 # exception-table pattern — same as docker_services for the lab origin). Docker DNAT
 # bypasses in-LXC UFW (runbook 33 §5), so the source restriction lives in the
