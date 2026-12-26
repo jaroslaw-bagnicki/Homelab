@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(feat)** Read-only Plan agent for Vibe sessions — write tools disabled, shell gated behind approval; best-effort boundary (sandbox bypass known) — [.vibe/agents/plan.toml](.vibe/agents/plan.toml)
 - **(docs)** Email research — outbound relay options + self-hosted mail server assessed; operator input: Brevo POC selected, Gmail excluded — [research 63](docs/research/63-email-relay-and-mail-server.md)
 - **(feat)** Runbook 60 executed — Bitwarden Lite M1 live on `pwdman` (LXC 217), `bitwarden.internal` via edge Caddy + step-ca leaf, LAN-only — [runbook 60](docs/runbooks/60-deploy-bitwarden.md)
 - **(docs)** Deployment authority split adopted — Ansible owns host state, a control plane owns container workloads — [ADR 60](docs/decisions/60-ansible-hosts-control-plane-workloads.md)
