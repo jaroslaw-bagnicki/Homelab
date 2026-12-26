@@ -10,7 +10,7 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress — §1 done 2026-12-26.** Each executed § carries an
+> ⚠ **Status: ▶ execution in progress — §1–§2 done 2026-12-26.** Each executed § carries an
 > **Execution record** blockquote. **Live execution runs step-by-step with operator
 > confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
 > operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
@@ -97,7 +97,7 @@ pct start 217
 >   unprivileged, `local-lvm:8G`, `192.168.2.217/24` gw `192.168.2.1`, `onboot 1`);
 >   `systemctl --failed` inside empty; SSH answers on `192.168.2.217:22`.
 
-## 2. `fleetadm` bootstrap
+## 2. `fleetadm` bootstrap ✅ done 2026-12-26
 
 Mirrors [runbook 54 §2](54-deploy-authentik.md#2-fleetadm-bootstrap). From the `pve2` host
 (fleet public key at `ansible/roles/common/files/ssh/fleetadm.pub`):
@@ -120,6 +120,20 @@ passwd -l fleetadm
 **Verify from the control node:** `ssh fleetadm@192.168.2.217 'sudo -n whoami'` → `root`.
 First login uses the break-glass fleet key (1 h lifetime, operator-approved) — the guest has no
 CA trust until §3 configures it; drop the key and return to certificates after §3.
+
+> **Execution record — 2026-12-26** · operator go ("§2 go"), executed via `pct exec 217`
+> from `pve2` over SSH (same commands as above, piped via stdin — `bash -s` instead of
+> inline `bash -lc '…'` quoting):
+>
+> - `sudo 1.9.16p2-3+deb13u9` installed; `fleetadm` uid=1000, groups `fleetadm,sudo`
+> - `/etc/sudoers.d/fleetadm` mode `440` root:root; `visudo -cf` → parsed OK
+> - `/home/fleetadm/.ssh` mode `700`, `authorized_keys` mode `600`, both
+>   `fleetadm:fleetadm`; key matches `ansible/roles/common/files/ssh/fleetadm.pub` with the
+>   `no-port-forwarding,no-agent-forwarding,no-X11-forwarding` options; password locked
+>   (`passwd -S` → `L`)
+> - SSH verify (`ssh fleetadm@192.168.2.217 'sudo -n whoami'`) **not yet run** — no identity
+>   the guest trusts is loaded on the controller yet (CA trust lands in §3); first-login
+>   identity pending operator decision
 
 ## 3. Ansible base provision
 
