@@ -4,7 +4,9 @@
 
 **Scope**: self-hosting **official Bitwarden** with mobile and browser clients, MFA, client-side encryption, biometric unlock, licensing, remote access, and recoverable backups. Existing-password-manager migration is private operational work and is deliberately excluded from this public repository. This is also distinct from the machine-secret replacement evaluated in [idea 14](../ideas/14-self-hosted-secret-store.md).
 
-**Status**: 📝 Research — **official Bitwarden is the operator’s selected product**. The choice between **Bitwarden Lite and standard is undecided and must be made in the ADR**, together with host, database, hostname, license and exposure.
+> **Decision authority:** [ADR 58](../decisions/58-bitwarden-lite-password-manager.md) records the accepted choice of **official Bitwarden Lite** and rejects Vaultwarden. This document retains the analysis; host, database, licensing, exposure and private migration remain outside that ADR.
+
+**Status**: 📝 Research — product and edition settled by **ADR 58**; implementation choices remain open.
 
 ---
 
@@ -12,7 +14,7 @@
 
 | Question | Research assessment |
 |---|---|
-| Which server should be evaluated? | **Official Bitwarden self-hosted**; Lite versus standard remains an open ADR decision |
+| Which server and edition were selected? | **Official Bitwarden Lite**, authoritatively recorded in [ADR 58](../decisions/58-bitwarden-lite-password-manager.md); Vaultwarden is rejected |
 | Are official mobile and web clients available? | Yes; point Bitwarden clients at the self-hosted server URL and test the exact client versions |
 | Is vault data encrypted at rest? | Vault contents use client-side zero-knowledge encryption; account/administrative metadata and server operational files are separate |
 | Is MFA supported? | TOTP, FIDO2/WebAuthn, YubiKey and Duo are available, subject to server edition, client and licensing |
@@ -29,9 +31,9 @@
 
 ## Selected direction
 
-Use **official Bitwarden self-hosted**. The operator has selected the product, but **has not decided between Lite and standard**. That edition choice, its database and the host must be decided in the ADR after comparing required features, measured resources, cloud dependencies and backup operations. Use synthetic test accounts and non-production data for every public runbook and acceptance test.
+[ADR 58](../decisions/58-bitwarden-lite-password-manager.md) selects **official Bitwarden Lite** and rejects Vaultwarden and Standard for the current personal-homelab deployment. Standard remains a fallback only if a later ADR identifies a hard requirement Lite cannot satisfy. Host and database remain implementation decisions; use synthetic test accounts and non-production data for every public runbook and acceptance test.
 
-Self-hosting is free, but Premium and organization features require the applicable license file. Confirm required features and current license terms before choosing the edition. Lite does not bundle a database server: if selected, choose explicitly between local SQLite and an external PostgreSQL, MySQL/MariaDB or MSSQL server. It does not provide the standard deployment’s nightly MSSQL backups.
+Self-hosting is free, but Premium and organization features require the applicable license file. Confirm required features and current license terms before implementation. Lite does not bundle a database server: choose explicitly between local SQLite and an external PostgreSQL, MySQL/MariaDB or MSSQL server. It does not provide the standard deployment’s nightly MSSQL backups.
 
 ### Installation and licensing dependencies
 
@@ -105,21 +107,20 @@ Back up the consistent data set to the NAS and an encrypted off-site copy under 
 
 ## Proof-of-concept acceptance criteria
 
-1. Compare official Bitwarden Lite and standard against current license terms, required features, measured resources, cloud dependencies and backup operations; record the edition, database and host decision in the ADR before implementation.
+1. Implement **official Bitwarden Lite** per [ADR 58](../decisions/58-bitwarden-lite-password-manager.md); record the database and host decision in the implementation ADR/runbook before deployment.
 2. Deploy an isolated instance with no public signup, no Internet exposure initially, persistent storage and HTTPS trusted by every test client.
 3. Using synthetic test accounts and data, verify web, Android/iOS, browser extension and CLI against the self-hosted URL; test online sync and offline cached access.
 4. Enroll two independent 2FA methods where supported, store the recovery code offline, and test lost-device recovery separately from master-password recovery.
 5. Prove biometric **unlock** and separately test any desired passkey/device login flow.
 6. Complete an encrypted backup and isolated restore drill using only synthetic data.
 7. Decide remote access explicitly: VPN-first by default. Before any tunnel pilot, document acceptance of TLS-termination risk and prove session expiry/revocation, captured-token rejection, device deauthorization, MFA enforcement, and credential/key rotation; keep `/admin` blocked externally.
-8. Document host placement, resource limits, monitoring, update policy, backup ownership, and account-recovery and restore ownership in the ADR.
+8. Document host placement, resource limits, monitoring, update policy, backup ownership, and account-recovery and restore ownership in the implementation ADR/runbook.
 
 ## Open questions
 
-- **Should the homelab use Bitwarden Lite or standard? This is undecided and must be settled in the ADR.**
+- Which Lite database fits the backup and operating model: local SQLite or an external PostgreSQL, MySQL/MariaDB or MSSQL server?
 - Which phones, browsers and desktop packages must be supported, and do they trust `step-ca`?
-- Does each candidate Bitwarden edition and client set support the resulting account encryption version and every required feature, including any desired passkey flow?
-- If Lite is selected, which database fits the backup and operating model: local SQLite or an external database server?
+- Does the selected Lite edition and client set support the resulting account encryption version and every required feature, including any desired passkey flow?
 - Which installation, licensing and organization functions require Bitwarden cloud connectivity, and which must work without it?
 - What are the current free limits and license requirements for the exact desired edition?
 - Where should the instance run, given existing `pve1`, `pve2`, `lab`, `edge` and NAS commitments?
@@ -128,8 +129,9 @@ Back up the consistent data set to the NAS and an encrypted off-site copy under 
 
 ## References
 
-- [Bitwarden Lite deployment](https://bitwarden.com/help/install-and-deploy-lite/) — one of the two official editions under ADR evaluation
-- [Bitwarden standard Linux deployment](https://bitwarden.com/help/install-on-premise-linux/) — the other official edition under ADR evaluation
+- [ADR 58 — official Bitwarden Lite decision](../decisions/58-bitwarden-lite-password-manager.md) — authoritative product and edition decision
+- [Bitwarden Lite deployment](https://bitwarden.com/help/install-and-deploy-lite/) — selected edition
+- [Bitwarden standard Linux deployment](https://bitwarden.com/help/install-on-premise-linux/) — rejected for the current deployment; fallback only through a later ADR
 - [Bitwarden self-hosted licensing](https://bitwarden.com/help/licensing-on-premise/)
 - [Bitwarden backup guidance](https://bitwarden.com/help/backup-on-premise/)
 - [Bitwarden encrypted data](https://bitwarden.com/help/vault-data/) and [administrative data](https://bitwarden.com/help/administrative-data/)
