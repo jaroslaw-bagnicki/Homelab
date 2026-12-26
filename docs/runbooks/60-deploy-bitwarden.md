@@ -81,7 +81,7 @@ pct start 217
 **Verify:** `pct status 217` → running; `pct config 217` shows the flags above;
 `systemctl --failed` inside is empty; `192.168.2.217:22` reachable from the controller.
 
-> **Execution record — 2026-12-26** · operator go ("Go"), executed from the VS Code
+> **Execution record — 2026-12-26** · executed from the VS Code
 > devcontainer on the LAN workstation (`docker exec -u vscode funny_goodall`), driving `pve2`
 > over SSH (`fleetadm@192.168.2.202`) with a fresh step-ca `automation` certificate (pinned
 > agent socket `/tmp/fleet-automation.sock`; first issuance attempt hit a transient
@@ -121,7 +121,7 @@ passwd -l fleetadm
 First login uses the break-glass fleet key (1 h lifetime, operator-approved) — the guest has no
 CA trust until §3 configures it; drop the key and return to certificates after §3.
 
-> **Execution record — 2026-12-26** · operator go ("§2 go"), executed via `pct exec 217`
+> **Execution record — 2026-12-26** · executed via `pct exec 217`
 > from `pve2` over SSH (same commands as above, piped via stdin — `bash -s` instead of
 > inline `bash -lc '…'` quoting):
 >
