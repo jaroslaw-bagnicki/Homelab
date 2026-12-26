@@ -1,8 +1,8 @@
 # Idea 23 — Local LLM Server on a Used Workstation with Pascal GPU
 
-**Status**: 🧠 Idea — candidate hardware direction; no purchase or ADR yet  
-**Date**: 2026-12-26  
-**Research**: [research 60 — Pascal GPU LLM workstation](../research/60-pascal-llm-workstation.md)  
+**Status**: 🧠 Idea — candidate hardware direction; no purchase or ADR yet
+**Date**: 2026-12-26
+**Research**: [research 60 — Pascal GPU LLM workstation](../research/60-pascal-llm-workstation.md)
 **Related**: [research 02](../research/02-llm-requirements.md) · [research 08](../research/08-llm-server-hardware.md) · [idea 16](16-ai-model-mistral-large-4.md)
 
 ## Proposal

@@ -1,9 +1,9 @@
 # 60 — Pascal GPU LLM Workstation Research
 
-**Date**: 2026-12-26  
-**Source**: [Gemini chat 46 — Homelab LLM server](https://gemini.google.com/share/b50ffc32c179a5fd6e0bcea7edd4b9cc?skid=97fdf3b8-e06b-4286-9628-1355e9f10f25), created 2026-12-25, captured 2026-12-26  
-**Scope**: HP Z440 / Dell Precision T5810 as a local LLM host; NVIDIA Tesla P100 PCIe vs P40; power, cooling, RAM, storage and expansion  
-**Status**: Research captured from an AI conversation — **not independently verified and not an adopted decision**  
+**Date**: 2026-12-26
+**Source**: [Gemini chat 46 — Homelab LLM server](https://gemini.google.com/share/b50ffc32c179a5fd6e0bcea7edd4b9cc?skid=97fdf3b8-e06b-4286-9628-1355e9f10f25), created 2026-12-25, captured 2026-12-26
+**Scope**: HP Z440 / Dell Precision T5810 as a local LLM host; NVIDIA Tesla P100 PCIe vs P40; power, cooling, RAM, storage and expansion
+**Status**: Research captured from an AI conversation — **not independently verified and not an adopted decision**
 **Feeds**: [idea 23](../ideas/23-pascal-llm-workstation.md)
 
 > **Evidence warning:** this document preserves the thread's findings, including its changes of recommendation. Prices, listing availability, model names/sizes, token/s estimates, power draw and some platform details were not independently checked. The thread also contains contradictory PCIe-slot layouts. Treat every purchase and performance figure as a hypothesis to verify against manufacturer documentation, the exact physical unit and a live benchmark.
