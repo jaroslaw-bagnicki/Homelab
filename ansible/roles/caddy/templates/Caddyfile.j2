@@ -45,6 +45,8 @@
 # Names whose routing belongs to a workload's own reverse proxy — every entry here
 # points at the same origin, and that proxy picks the service by `Host`. This
 # layer therefore owns zones and TLS only, never individual services.
+# Upstreams serving their own self-signed certificate set `tls_skip_verify`,
+# rendered as a skip-verify transport block on the reverse_proxy below.
 # ---------------------------------------------------------------------------
 {% for site in caddy_workload_sites %}
 {{ site.name }} {
@@ -57,7 +59,11 @@
         }
     }
 
-    reverse_proxy {{ site.upstream }}
+    reverse_proxy {{ site.upstream }}{% if site.tls_skip_verify | default(false) %} {
+        transport http {
+            tls_insecure_skip_verify
+        }
+    }{% endif %}
 }
 
 {% endfor %}
