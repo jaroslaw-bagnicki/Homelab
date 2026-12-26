@@ -28,7 +28,10 @@ Related: [idea 21](../ideas/21-arcane-as-portainer-replacement.md) (console SSO)
    design. step-ca runs as a native systemd service
    ([runbook 35](../runbooks/35-deploy-step-ca.md)), so its whole lifecycle remains
    Ansible-managed; for ZigBee, USB passthrough is host prep while the ZigBee2MQTT/Mosquitto
-   containers deploy via the control plane.
+   containers deploy via the control plane. Host prep follows the standing two-playbook
+   organization: per-host playbooks (`ansible/playbooks/playbook-<host>.yml`) apply generic
+   base roles only, and workload-specific prep lives in the workload's own self-contained
+   recipe (`ansible/workloads/<name>/`), as step-ca does today.
 4. **Tool choice is deferred** to a separate decision (Komodo vs Arcane vs Portainer CE). The
    control plane must remain replaceable: compose-in-git plus a manual `docker compose up`
    fallback always exists.
