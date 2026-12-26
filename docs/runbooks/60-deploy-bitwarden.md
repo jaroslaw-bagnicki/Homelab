@@ -117,9 +117,9 @@ ansible-playbook ansible/playbooks/playbook-bitwarden.yml --diff
 - **`ca_trust`** — the fleet root, so the guest trusts the `step-ca` leaf chain.
 - **`security`** — UFW default-deny with SSH `22` from `192.168.2.0/24`; fail2ban + sshd
   hardening; port `80` denied. Note: the Compose `8443` publish **bypasses in-LXC UFW**
-  (Docker DNAT, runbook 33 §5 finding) — accepted because the listener is TLS-only
-  ([ADR 34](../decisions/34-lan-tls-only.md)) and the guest is LAN-only until M2; see
-  `host_vars/bitwarden.yml` for the reasoning (the `host_vars/auth.yml` note pattern).
+  (Docker DNAT, runbook 33 §5 finding) — so the origin is restricted to the edge in the
+  `DOCKER-USER` chain (§5), preserving the single-Caddy entry point (runbook 02 §2);
+  see `host_vars/bitwarden.yml` (the `host_vars/auth.yml` note pattern).
 - **`docker_host`** — Docker Engine from Docker's official repository (distro-aware).
 - **`fluentbit`** — journald + the Bitwarden container's JSON stdout → VictoriaLogs
   ([ADR 36](../decisions/36-log-collector-fluentbit.md)).
@@ -140,8 +140,8 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
 - The `bitwarden_stack` role reads both at playbook time via the `azure_keyvault_secret` lookup
   and renders `/opt/bitwarden/settings.env` mode `0600`.
 
-**Verify:** `az keyvault secret list --vault-name homelab-bysxdb-kv` shows both names (values
-never displayed); the rendered `settings.env` on the guest is `0600` and absent from Git.
+**Verify:** `Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv | Select-Object Name` shows both
+names (values never displayed); the rendered `settings.env` on the guest is `0600` and absent from Git.
 
 ## 5. Deploy the stack
 
@@ -162,14 +162,29 @@ ansible-playbook ansible/workloads/bitwarden/bitwarden-playbook.yml --diff
   the data dir (`ssl.crt`/`ssl.key`); the client-facing leg is the `step-ca` leaf at the edge
   Caddy and the edge → guest hop stays TLS with `tls_skip_verify` ([ADR 34](../decisions/34-lan-tls-only.md),
   the `auth.internal` pattern).
-- **Ports** — publish `8443` only. No `8080` publish: plaintext HTTP is prohibited on the LAN
-  ([ADR 34](../decisions/34-lan-tls-only.md)).
+- **Ports** — publish `8443` only, **restricted to the edge**. No `8080` publish: plaintext HTTP
+  is prohibited on the LAN ([ADR 34](../decisions/34-lan-tls-only.md)). Docker DNAT bypasses
+  in-guest UFW (runbook 02 §2), so the source restriction lives in the `DOCKER-USER` chain — the
+  same pattern the `docker_services` role uses for the `lab` origin (ADR 34 exception table):
+  allow `8443/tcp` from `192.168.2.240` (edge) only, source-negated DROP for everything else,
+  persisted via `iptables-persistent`. Enforcement lands in the `bitwarden_stack` role /
+  `host_vars/bitwarden.yml` (companion artifacts); executable form and verification below.
 - **Deploy via `docker_compose_v2`** (the Docker CLI path — never the `community.docker` Python
   SDK, broken on Debian 13, runbook 33 §5 finding).
 
+```sh
+# edge-only origin (runbook 02 §2 single-Caddy strategy; ADR 34 exception-table pattern):
+# allow 8443 from the edge, source-negated DROP for every other source, persisted
+sudo iptables -I DOCKER-USER 1 -p tcp --dport 8443 -s 192.168.2.240 -j ACCEPT
+sudo iptables -I DOCKER-USER 1 -p tcp --dport 8443 ! -s 192.168.2.240 -j DROP
+sudo netfilter-persistent save
+```
+
 **Verify:** `ssh fleetadm@192.168.2.217 'cd /opt/bitwarden && sudo docker compose ps'` shows the
 container running; `sudo docker compose logs --tail=50 bitwarden` free of errors;
-`curl -k https://192.168.2.217:8443` answers.
+`curl -k https://192.168.2.217:8443` answers **from the edge only** — from any other LAN host
+the connection is dropped (`sudo iptables -L DOCKER-USER -n` shows the ACCEPT for
+`192.168.2.240` and the source-negated DROP).
 
 ## 6. Name + TLS on `edge`
 
