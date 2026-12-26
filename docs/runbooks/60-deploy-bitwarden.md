@@ -137,7 +137,8 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
   (requires a Bitwarden cloud account — the cloud dependency the issue scope requires documenting).
 - Store them in AKV `homelab-bysxdb-kv` as `bitwarden-installation-id` and
   `bitwarden-installation-key` via `scripts/New-HomelabBitwardenInstallationSecrets.ps1`
-  (values as parameters from bitwarden.com/host) — **never print values, never commit them**.
+  (masked prompts — values never appear on screen, in the command line, or in shell history)
+  — **never print values, never commit them**.
 - The `bitwarden_stack` role reads both at playbook time via the `azure_keyvault_secret` lookup
   and renders `/opt/bitwarden/settings.env` mode `0600`.
 
