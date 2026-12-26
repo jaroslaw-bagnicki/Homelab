@@ -143,9 +143,17 @@ can be committed.
 | **Hand-rolled** | Postfix (MTA) + Dovecot (IMAP/POP3, LDA) + Rspamd (+ ClamAV) + Roundcube/Snappymail | 1–2 GB | Roundcube, separate | All mature | Maximum learning value, maximum effort — every piece its own role |
 | **Mailcow** | Postfix + Dovecot + Rspamd + ClamAV + SOGo + admin UI, Docker | **6 GB + 1 GB swap default** | Yes | High | **Rejected on footprint** — pve2 has 8 GB total, already carrying `auth` (3 GiB) + `pwdman` (1 GiB) |
 | **Mail-in-a-Box** | Opinionated all-in-one, single-command Ubuntu install | 512 MB–1 GB | Yes | High | Conflicts with fleet architecture — takes over the whole host **including DNS** (Technitium lives on `edge`); not the LXC+Docker pattern |
-| **Stalwart** | Single Rust binary: SMTP + IMAP + JMAP + POP3 + CalDAV + CardDAV | ~1 GB | Yes | **v1.0 shipped Oct 2026** — young but promising | Lightweight candidate; watch maturity before adopting |
+| **Stalwart** | Single Rust binary: SMTP + IMAP + JMAP + POP3 + CalDAV + CardDAV; **v1.2 (Nov 2026) adds Exchange protocols** (MAPI/HTTP, EWS, ActiveSync, Autodiscover) | ~1 GB | Yes | v1.0 Oct 2026 → v1.2 Nov 2026 — young, fast-moving | Lightweight candidate; **Outlook connects natively as if to an Exchange server**; can import from / relay via Microsoft 365 (OAuth2); watch maturity |
 | **iRedMail** | Postfix + Dovecot +…, bare-metal/VM, LDAP/MySQL backends | 2–4 GB | Yes | High | Heavier, enterprise-shaped |
 | **docker-mailserver** | Postfix + Dovecot (+ optional Rspamd), file-based config, Docker | 512 MB–2 GB | No (Roundcube separate) | High | **Best fit with the fleet's LXC+Docker + Ansible pattern** |
+
+**Stalwart ↔ Outlook / Exchange (verified 2026-12-26):** Outlook connects to Stalwart natively —
+Autodiscover plus Exchange protocols (MAPI over HTTP, EWS, ActiveSync) since **v1.2 (Nov 2026)** —
+so mail, calendars and contacts behave as with an Exchange account; plain IMAP/POP3/SMTP also work.
+Stalwart can additionally import mailboxes from Exchange Online (Microsoft Graph) and relay outbound
+through Microsoft 365 over OAuth2. Caveats for this homelab: reaching the server from outside the
+LAN still needs a VPN (WireGuard/Tailscale) — the Cloudflare Tunnel cannot carry IMAP/SMTP — and
+internet *delivery* still smart-hosts via the Track-1 relay.
 
 ### DNS and identity — what each mode needs
 
@@ -303,5 +311,6 @@ delivery on this connection, so it does not remove the Track-1 decision; it buil
 - Migadu: [hostprodigy.com/host/migadu](https://www.hostprodigy.com/host/migadu/) · [europeanstack.io Migadu review](https://www.europeanstack.io/en/products/migadu)
 - msmtp OAuth2 support: [marlam.de/msmtp/news](https://marlam.de/msmtp/news/) · Bitwarden SMTP settings: [bitwarden.com/help/smtp-configurations](https://bitwarden.com/help/smtp-configurations/)
 - Suite comparison: [opensourcegroups.com best open-source email servers](https://www.opensourcegroups.com/open-source-email/best-open-source-email-servers.php) · [ahasend.com 2026 comparison](https://ahasend.com/blog/choosing-self-hosted-mail-server-2026-ten-complete-servers-compared) · [thewebisfree.com Mail-in-a-Box vs Mailcow vs Stalwart](https://www.thewebisfree.com/mail-in-a-box-vs-mailcow-vs-stalwart/)
+- Stalwart ↔ Outlook/Exchange: [stalw.art/docs/email/exchange/outlook](https://stalw.art/docs/email/exchange/outlook/) · [stalw.art Exchange replacement blog](https://stalw.art/blog/microsoft-exchange-replacement/) · [stalw.art Microsoft 365 migration](https://stalw.art/docs/migration/sources/microsoft-365/)
 - Residential deliverability: [spamhaus.org PBL](https://www.spamhaus.org/blocklists/policy-blocklist/) · [dev.to deliverability checklist 2026](https://dev.to/paulogier/self-hosting-email-in-2026-the-deliverability-checklist-nobody-warns-you-about-5g48) · [vkttech.com home SMTP relay guide](https://vkttech.com/how-to-run-an-smtp-relay-home-server-in-2026/)
 - Cloudflare Tunnel vs SMTP: [community.cloudflare.com thread 371224](https://community.cloudflare.com/t/using-cloudflared-to-route-mail-traffic-ports-25-587-993/371224) · Orange PL :25 block (community-reported): [lowendtalk.com discussion 194827](https://lowendtalk.com/discussion/194827/looking-for-static-residential-proxy-with-port-25-open)
