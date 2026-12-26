@@ -162,11 +162,8 @@ When asked to process PR review remarks, follow this human-in-the-loop flow:
 
 ## Azure Tooling
 
-- **Azure CLI (`az`) is explicitly banned in this repo.** Never run, suggest, or write `az`
-  commands — in terminals, scripts, runbooks, or documentation. All command-line Azure access
-  uses **Azure PowerShell** (`Az` module): use `Az` cmdlets (e.g., `Get-AzResourceGroup`,
-  `New-AzResourceGroup`) in any generated scripts or commands. If a task appears to need `az`,
-  stop and use the equivalent `Az` cmdlet instead.
+- **Command-line Azure access**: Always use **Azure PowerShell** (`Az` module) — never Azure CLI (`az`)
+- Use `Az` PowerShell cmdlets (e.g., `Get-AzResourceGroup`, `New-AzResourceGroup`) in any generated scripts or commands
 - **Bicep schema lookups**: use the `azure-mcp_bicepschema` MCP tool (`bicepschema_get` subcommand) — never `az bicep build` for schema checks
 - For resource-type API versions, look up via the Bicep schema before writing any new resource declaration
 
