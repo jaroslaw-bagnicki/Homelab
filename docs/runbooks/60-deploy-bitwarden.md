@@ -17,24 +17,12 @@
 
 ## What
 
-Milestone 1 stands up one unprivileged LXC — 251 `bitwarden`, `192.168.2.251` on `pve2` (Debian 13,
-`nesting=1,keyctl=1,fuse=1`, 1 vCPU / 1 GiB / 8 GiB per the operator's 2026-12-26 sizing decision,
-in the `25x` block of [ADR 31](../decisions/31-static-address-scheme.md) where `.250` is `auth`) —
-enrolled in Ansible like every other guest and base-provisioned by `playbook-bitwarden.yml`
-(`common` → `ca_trust` → `security` → `docker_host` → `fluentbit`). On that base, the
-`ansible/workloads/bitwarden/` recipe deploys official Bitwarden Lite as a single container
-(`ghcr.io/bitwarden/lite`, tag pinned in the role defaults) with local SQLite, its `/etc/bitwarden`
-state persisted under `/opt/bitwarden/data`.
-
-Transport follows [ADR 34](../decisions/34-lan-tls-only.md) on both legs: the guest serves HTTPS on
-`:8443` only — no plaintext publish — and clients reach it as `https://bitwarden.internal` through
-the `edge` Caddy, which serves a short-lived `step-ca` leaf and proxies to the guest over TLS
-(`tls_skip_verify`, the `auth.internal` pattern); Technitium's `*.internal` wildcard already points
-at `edge`, so no DNS change. The installation ID and key come from
-[bitwarden.com/host](https://bitwarden.com/host/), live in AKV `homelab-bysxdb-kv`, and are rendered
-to a 0600 `settings.env` at deploy time — never committed, never printed. M1 is deliberately
-LAN-only: no tunnel ingress, no public DNS record, and upstream defaults (registration, admin
-portal) remain until M2 hardens them — the instance holds synthetic data only.
+This runbook deploys official Bitwarden Lite ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md))
+as a single container on a new `pve2` guest, using the fleet's standard LXC+Docker pattern. Clients
+reach it on the LAN as `https://bitwarden.internal` via the existing edge reverse proxy; vault data
+stays in local SQLite, and the installation secrets are pulled from Key Vault at deploy time. The
+instance is LAN-only and holds synthetic test data only — hardening, public exposure and backups
+follow in milestones 2 and 3.
 
 ## Prerequisites
 
