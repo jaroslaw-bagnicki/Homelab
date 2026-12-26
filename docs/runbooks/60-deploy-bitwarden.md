@@ -17,7 +17,7 @@
 
 ## What
 
-This runbook deploys official Bitwarden Lite password manager ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md))
+This runbook deploys official **Bitwarden Lite** password manager ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md))
 as a single container on a new `pve2` guest, using the fleet's standard LXC+Docker pattern. Clients
 reach it on the LAN as `https://bitwarden.internal` via the existing edge reverse proxy; vault data
 stays in local SQLite, and the installation secrets are pulled from Key Vault at deploy time. The
