@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(feat)** Runbook 60 executed — Bitwarden Lite M1 live on `pwdman` (LXC 217), `bitwarden.internal` via edge Caddy + step-ca leaf, LAN-only — [runbook 60](docs/runbooks/60-deploy-bitwarden.md)
 - **(docs)** Adopt official Bitwarden Lite as the self-hosted Keeper alternative; official backend only, Vaultwarden rejected — [ADR 58](docs/decisions/58-bitwarden-lite-password-manager.md)
 - **(refactor)** CA rebuild recreates the human OIDC path from Git + Key Vault; provisioner names pruned of the `@internal` suffix — [runbook 57](docs/runbooks/57-authentik-stepca.md)
 - **(feat)** Human SSH certificates via Authentik SSO (M5) — `jarek` certs mapped to `fleetadm` fleet-wide; admin JWK barred from SSH signing — [runbook 57](docs/runbooks/57-authentik-stepca.md)
