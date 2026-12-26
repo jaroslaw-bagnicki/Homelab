@@ -11,9 +11,10 @@
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
 > ⚠ **Status: ⏸ authored 2026-12-26, NOT executed.** Run only after CR, step-by-step with operator
-> confirmation (the runbook 52/54 pattern). Companion artifacts — the implementation ADR,
+> confirmation (the runbook 52/54 pattern); execution records land in a separate PR per operator
+> policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
 > `ansible/playbooks/playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`,
-> `ansible/host_vars/bitwarden.yml` — land in follow-up commits on this branch before CR.
+> `ansible/host_vars/bitwarden.yml` — are included in this PR.
 
 ## What
 
@@ -36,8 +37,8 @@ and tuning follow in M2–M4.
 - [ ] Bitwarden installation ID + key obtained from [bitwarden.com/host](https://bitwarden.com/host/)
       and stored in AKV (§4) — this is a **Bitwarden cloud dependency**, recorded per the issue scope.
 - [ ] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
-- [ ] Companion artifacts on this branch: implementation ADR, `playbook-bitwarden.yml`,
-      `ansible/workloads/bitwarden/`, `ansible/host_vars/bitwarden.yml`.
+- [x] Companion artifacts in this PR: [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
+      `playbook-bitwarden.yml`, `ansible/workloads/bitwarden/`, `ansible/host_vars/bitwarden.yml`.
 - [ ] The PR carrying these artifacts is merged (CR) — **run only after CR**.
 
 ---
@@ -135,8 +136,8 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
 - Obtain the **installation ID and key** from [bitwarden.com/host](https://bitwarden.com/host/)
   (requires a Bitwarden cloud account — the cloud dependency the issue scope requires documenting).
 - Store them in AKV `homelab-bysxdb-kv` as `bitwarden-installation-id` and
-  `bitwarden-installation-key` via the `New-Homelab*` script pattern (the script lands with the
-  workload role) — **never print values, never commit them**.
+  `bitwarden-installation-key` via `scripts/New-HomelabBitwardenInstallationSecrets.ps1`
+  (values as parameters from bitwarden.com/host) — **never print values, never commit them**.
 - The `bitwarden_stack` role reads both at playbook time via the `azure_keyvault_secret` lookup
   and renders `/opt/bitwarden/settings.env` mode `0600`.
 
