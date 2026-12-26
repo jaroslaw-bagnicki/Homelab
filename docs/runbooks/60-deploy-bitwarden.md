@@ -272,6 +272,16 @@ the connection is dropped (`sudo iptables -L DOCKER-USER -n` shows the ACCEPT fo
 >   answers **HTTP 200 from the edge**, blocked from the controller; container Up;
 >   `pwdman-docker-user.service` active+enabled; ansible-lint clean on the changed role
 >   (one pre-existing `docker_host` var-naming violation in an untouched role remains).
+> - **ADR 60 reconciliation (operator ruling 2026-12-26):** the origin policy is host
+>   preparation (host state), not workload scope. Refactor (commit `ae93df1`): moved from
+>   `playbook-pwdman.yml` post_tasks into the `security` role as the optional
+>   `security_docker_user_rules` parameter (host_vars-driven, empty by default = no-op for
+>   other hosts) — per-host playbook back to generic base roles only (ADR 60 §3), Ansible
+>   owns the firewall policy (ADR 60 §1). The unit is now `WantedBy=`+`After=docker.service`,
+>   so every docker start/restart re-applies the rules — proven live by a docker restart
+>   (unit auto stopped/started, rules present after, container back, `:8443` edge 200 /
+>   controller blocked). Base re-run `ok=88 changed=3 failed=0`; security role lint clean
+>   (production profile).
 
 ## 6. Name + TLS on `edge` ✅ done 2026-12-26
 
