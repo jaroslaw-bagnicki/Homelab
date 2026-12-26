@@ -10,7 +10,7 @@
 > disabled, `/admin` LAN-only, MFA, Cloudflare Tunnel exposure + security tests), M3 (encrypted
 > backups + restore drill) and M4 (tuning, state docs) are separate milestones tracked in the issue.
 >
-> ⚠ **Status: ▶ execution in progress — §1–§3 done 2026-12-26.** Each executed § carries an
+> ⚠ **Status: ▶ execution in progress — §1–§4 done 2026-12-26.** Each executed § carries an
 > **Execution record** blockquote. **Live execution runs step-by-step with operator
 > confirmation** (the runbook 52/54 pattern); execution records land in a separate PR per
 > operator policy. Companion artifacts — [ADR 59](../decisions/59-bitwarden-lite-implementation.md),
@@ -189,7 +189,7 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
 >   'sudo -n whoami'` → `root` over the step-ca `automation` certificate; fleet-wide cert
 >   path re-verified on `pve2` and `ca`.
 
-## 4. Secrets in Key Vault
+## 4. Secrets in Key Vault ✅ done 2026-12-26
 
 - Obtain the **installation ID and key** from [bitwarden.com/host](https://bitwarden.com/host/)
   (requires a Bitwarden cloud account — the cloud dependency the issue scope requires documenting).
@@ -202,6 +202,14 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
 
 **Verify:** `Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv | Select-Object Name` shows both
 names (values never displayed); the rendered `settings.env` on the guest is `0600` and absent from Git.
+
+> **Execution record — 2026-12-26** · performed by the operator before this execution session
+> began: installation ID/key obtained from bitwarden.com/host (rotated after the earlier
+> plaintext-parameter exposure) and stored in AKV `homelab-bysxdb-kv` via
+> `scripts/New-HomelabBitwardenInstallationSecrets.ps1` (masked prompts). Verified during
+> execution prep: `Get-AzKeyVaultSecret -VaultName homelab-bysxdb-kv` lists both
+> `bitwarden-installation-id` and `bitwarden-installation-key` (names only, values never
+> printed). The `settings.env` render check belongs to §5, which performs the render.
 
 ## 5. Deploy the stack
 
