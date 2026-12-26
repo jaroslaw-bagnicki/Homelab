@@ -1,7 +1,7 @@
 # Deployment Authority Split — Ansible Owns Host State, a Control Plane Owns Container Workloads
 
 **Date:** 2026-12-26  
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 

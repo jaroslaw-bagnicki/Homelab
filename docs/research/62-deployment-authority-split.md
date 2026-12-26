@@ -8,10 +8,10 @@ selection (Komodo vs Arcane vs Portainer CE) is explicitly out of scope and defe
 decision. Host placement (the `monitor` guest) is covered by [ADR 46](../decisions/46-grafana-logs-ui-victorialogs.md).
 
 > **Decision authority:** [ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md) records the
-> proposed split. This document retains the analysis and trade-off detail; it is not the authority
+> accepted split. This document retains the analysis and trade-off detail; it is not the authority
 > for the decision.
 
-**Status**: 📝 Research — direction proposed in **ADR 60 (Proposed)**; control-plane tool choice open.
+**Status**: 📝 Research — direction accepted in **ADR 60 (Accepted)**; control-plane tool choice open.
 
 ---
 
@@ -51,10 +51,10 @@ ZigBee containers, Gitea on `lab`):
 | Option | Single authority? | Review gate | Boundary clarity | Verdict |
 |---|---|---|---|---|
 | **A. Status quo** — Ansible deploys everything | Yes | Live `--diff` run | Blurred; Ansible as compose runner | Rejected — strain grows with every new workload; operator has directed otherwise |
-| **B. Ansible host prep + GitOps control plane** | Split by layer | PR on compose change (GitOps) | Clean | **Proposed** — see ADR 60 |
+| **B. Ansible host prep + GitOps control plane** | Split by layer | PR on compose change (GitOps) | Clean | **Accepted** — see ADR 60 |
 | **C. UI-driven control plane** | Split by layer | **Lost** — dashboard clicks bypass PR review | Clean | Rejected — bypasses the review-gated deploy loop |
 
-## The proposed split
+## The split
 
 | Stays in Ansible (host state) | Moves to the control plane (container state) |
 |---|---|
