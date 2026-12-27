@@ -228,7 +228,7 @@ ALLOW from `192.168.2.0/24` and `8200/tcp` ALLOW from `192.168.2.240` only; flue
 >   'sudo -n whoami'` → `root` over the step-ca `automation` certificate (strict host key
 >   checking); fleet-wide cert path re-verified on `pve2` and `ca`.
 
-## 4. Install Vault — the `vault` workload recipe
+## 4. Install Vault — the `vault` workload recipe ✅ done 2026-12-27
 
 The workload is implemented at `ansible/workloads/vault/` (self-contained recipe per the
 [workload convention](../workloads.md), authored in the execution PR — see Prerequisites):
@@ -263,6 +263,10 @@ The role enforces:
     tls_key_file    = "/opt/vault/config/vault.key"
   }
   api_addr     = "https://vault.internal"
+  cluster_addr = "https://127.0.0.1:8201" # Vault 2.x requires top-level cluster_addr
+                                          # for Raft (verified on 2.2.3 via
+                                          # `vault operator diagnose`); loopback is
+                                          # fine for a single-node lab
   disable_mlock = true
   ui           = true
   log_level    = "Info"
@@ -289,6 +293,37 @@ The role enforces:
 **Verify:** `ssh fleetadm@192.168.2.218 'systemctl is-active vault'` → active;
 `sudo -u vault vault status` (with the env above) → `Sealed: true` (expected before §5); `:8200`
 answers TLS from the edge only.
+
+> **Execution record — 2026-12-27** · executed from the VS Code devcontainer
+> (`docker exec -u vscode funny_goodall`), branch tree staged at `/tmp/vault-exec`, over
+> the step-ca `automation` certificate (the guest trusts the fleet CA since §3);
+> `ansible-lint` on the new role passed (0 failures, production profile) before each run:
+>
+> - **Recipe authored** at `ansible/workloads/vault/` (playbook + `vault` role + README;
+>   `docs/workloads.md` index row): pinned Vault **2.2.3** (latest stable CE at execution),
+>   dedicated `vault` system user, `/opt/vault/{bin,config,data,backup}` layout,
+>   self-signed guest certificate for `vault.internal`, `vault.service` unit.
+> - **Verification chain proven on the guest:** the release zip verified against
+>   HashiCorp's `SHA256SUMS` **and** its GPG signature — good signature from the pinned
+>   key (fingerprint `C874011F0AB405110D02105534365D9472D7468F`, cross-checked against
+>   HashiCorp's published fingerprint; armored key committed in the role, no keyserver
+>   dependency at run time). License re-check per ADR 61 §5: BUSL-1.1, licensor IBM,
+>   additional-use grant permits internal production use.
+> - **First run failed on a role bug** (`{{ role_path }}` is controller-side; the import
+>   command runs on the guest) — fixed by staging the key with the `copy` module; lint
+>   re-passed. Install then completed (`ok=24 changed=8 failed=0`).
+> - **Deviation from the runbook HCL (operator-approved fix):** the service crash-looped
+>   with `Cluster address must be set when using raft storage` — Vault 2.2.3 requires a
+>   **top-level `cluster_addr`** for Raft; the 1.x listener-level `cluster_address` alone
+>   no longer satisfies it. Proven with `vault operator diagnose` on throwaway configs
+>   (control variant reproduces the failure; raft-stanza placement fails; top-level
+>   passes). Runbook §4 HCL + role template amended with
+>   `cluster_addr = "https://127.0.0.1:8201"` (loopback — single-node lab); re-run clean
+>   (`ok=24 changed=2 failed=0`, restart handler applied).
+> - **Final verified state:** `systemctl is-active vault` → `active`; `vault status`
+>   (loopback env, as `vault`) → `Sealed: true`, `Initialized: false`, storage `raft`,
+>   version 2.2.3 (expected pre-§5); `:8200` answers TLS from the edge
+>   (`/v1/sys/health` JSON) and is dropped from other LAN hosts (UFW; curl timeout).
 
 ## 5. Init, unseal custody, and the seal/unseal rehearsal
 
@@ -538,7 +573,7 @@ per-§ **Execution record** blockquotes).
 - [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
-- [ ] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
+- [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [ ] §5 init done; 5 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
 - [ ] §7 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
