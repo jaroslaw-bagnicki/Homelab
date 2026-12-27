@@ -1,0 +1,9 @@
+---
+- name: Configure vault (secret store guest on pve2) base
+  hosts: vault
+  become: true
+  roles:
+    - common
+    - ca_trust
+    - security
+    - fluentbit
