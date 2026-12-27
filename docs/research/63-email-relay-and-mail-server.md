@@ -27,8 +27,8 @@ set. The operator decides what, if anything, becomes a decision record later.
 | Question | Research assessment |
 |---|---|
 | Track 1 — solve now? | **Yes.** An external transactional SMTP relay with credentials in AKV unblocks #218 and Bitwarden M2 with zero new always-on infrastructure |
-| Track 1 — recommended option | **Brevo free tier — selected by the operator for a POC (2026-12-26)**; the owner's Gmail is excluded by the operator. Amazon SES (eu-west-1) remains the documented scale-up alternative; Microsoft 365 basic auth excluded (retiring end of Dec 2026) |
-| Track 2 — viable on this homelab? | **LAN-only: yes** (learning workstream, local delivery + IMAP on `.internal`). **Internet-facing direct delivery: no** — no public IP after the cloudlab retirement, Cloudflare Tunnel cannot carry :25, residential :25 blocked + Spamhaus PBL |
+| Track 1 — recommended option | **Brevo free tier — selected by the operator for a POC (2026-12-26)**; the owner's Gmail is excluded by the operator. Amazon SES (eu-west-1) remains the documented scale-up alternative; Microsoft 365 basic auth excluded (default-disabled rollout begins end of Jan 2027, final removal H2 2027 TBD) |
+| Track 2 — viable on this homelab? | **LAN-only: yes** (learning workstream, local delivery + IMAP on `.internal`). **Internet-facing direct delivery: no** — no public IP after the cloudlab retirement, no public SMTP ingress via the Cloudflare Tunnel (see deployment modes), residential :25 blocked + Spamhaus PBL |
 | Can one server serve both tracks? | **Yes, but only as a smart-host client** of the external relay — it cannot replace the relay for internet delivery on this connection |
 | Sequencing | **Track 1 now** (decision needed now); **Track 2 later** as a separate workstream with its own issue + ADR; the external relay stays in the path either way |
 
@@ -51,7 +51,9 @@ Three live demands meet one gap — no outbound mail path exists anywhere in the
 
 Constraints that shape both tracks: the **cloudlab VPS is retired** (termination 2026-12-16) — there
 is **no public IP and no VPS**; the only public plane is a single **Cloudflare Tunnel** name on
-`edge`, and tunnels carry HTTP/HTTPS only; `edge` is a Wyse 3040 whose 8 GB eMMC must stay
+`edge`, and the tunnel's public ingress is HTTP/HTTPS only (its arbitrary-TCP mode requires an
+Access-authenticated `cloudflared` client on every connecting machine, which no MTA can run);
+`edge` is a Wyse 3040 whose 8 GB eMMC must stay
 write-light ([ADR 24](../decisions/24-edge-ingress-appliance.md)); `pve2` has **8 GB RAM total**,
 already carrying `auth` (3 GiB) + `pwdman` (1 GiB); the LAN namespace is `.internal`
 ([ADR 37](../decisions/37-lan-name-space-internal.md)) and LAN services are TLS-only
@@ -71,7 +73,7 @@ peaks well under 100/day**.
 | Option | App password in 2026 | Sending limit | Automated-mail ToS | Verdict |
 |---|---|---|---|---|
 | **Gmail consumer** (`smtp.gmail.com:587/465`) | Yes | ~500 recipients/day (Workspace: 2,000/day; SMTP-relay service 10,000/day) | **Prohibited** — Gmail Program Policies (updated Oct 2026) bar automated/bulk sending from consumer accounts; flag/suspension risk | Fallback only — ToS-grey, but zero signup if the owner already has the account |
-| **Microsoft 365** (`smtp.office365.com:587`) | **Basic auth disabled by default end of Dec 2026** for existing tenants; OAuth-only ahead (final removal announced H2 2027) | — | — | **Excluded** — password auth is dying; msmtp ≥ 1.8.24 supports XOAUTH2/OAUTHBEARER but token-refresh machinery does not fit an msmtprc-rendered-from-vars pattern |
+| **Microsoft 365** (`smtp.office365.com:587`) | **Basic auth default-disabled rollout begins end of Jan 2027** for existing tenants (gradual rollout; self-service exemptions for up to 50 mailboxes to 31 Mar 2027); OAuth-only ahead (final removal date TBD, expected H2 2027) | — | — | **Excluded** — password auth is being retired; msmtp ≥ 1.8.24 supports XOAUTH2/OAUTHBEARER but token-refresh machinery does not fit an msmtprc-rendered-from-vars pattern |
 | **Outlook.com consumer** | App passwords exist | Low daily limits (not verified in this research) | Grey (consumer) | Unverified — treat as fallback only |
 | **iCloud Mail** (`smtp.mail.me.com:587`) | App-specific password | ~1,000 messages/day | Grey (consumer) | Viable fallback if the owner is an iCloud user |
 | **Owner's domain provider** | Varies by provider | Varies | Varies | Verify per provider — often no app passwords and low limits |
@@ -143,17 +145,19 @@ can be committed.
 | **Hand-rolled** | Postfix (MTA) + Dovecot (IMAP/POP3, LDA) + Rspamd (+ ClamAV) + Roundcube/Snappymail | 1–2 GB | Roundcube, separate | All mature | Maximum learning value, maximum effort — every piece its own role |
 | **Mailcow** | Postfix + Dovecot + Rspamd + ClamAV + SOGo + admin UI, Docker | **6 GB + 1 GB swap default** | Yes | High | **Rejected on footprint** — pve2 has 8 GB total, already carrying `auth` (3 GiB) + `pwdman` (1 GiB) |
 | **Mail-in-a-Box** | Opinionated all-in-one, single-command Ubuntu install | 512 MB–1 GB | Yes | High | Conflicts with fleet architecture — takes over the whole host **including DNS** (Technitium lives on `edge`); not the LXC+Docker pattern |
-| **Stalwart** | Single Rust binary: SMTP + IMAP + JMAP + POP3 + CalDAV + CardDAV; **v1.2 (Nov 2026) adds Exchange protocols** (MAPI/HTTP, EWS, ActiveSync, Autodiscover) | ~1 GB | Yes | v1.0 Oct 2026 → v1.2 Nov 2026 — young, fast-moving | Lightweight candidate; **Outlook connects natively as if to an Exchange server**; can import from / relay via Microsoft 365 (OAuth2); watch maturity |
+| **Stalwart** | Single Rust binary: SMTP + IMAP + JMAP + POP3 + CalDAV + CardDAV; **v1.2 (Nov 2026) adds Exchange protocols** (MAPI/HTTP, EWS, ActiveSync, Autodiscover) | ~1 GB | Yes | v1.0 Oct 2026 → v1.2 Nov 2026 — young, fast-moving | Lightweight candidate; **classic Outlook for Windows connects via MAPI/HTTP** (new Outlook for Windows not supported); Outlook for Mac / Apple Mail via EWS; can import from / relay via Microsoft 365 (OAuth2); watch maturity |
 | **iRedMail** | Postfix + Dovecot +…, bare-metal/VM, LDAP/MySQL backends | 2–4 GB | Yes | High | Heavier, enterprise-shaped |
 | **docker-mailserver** | Postfix + Dovecot (+ optional Rspamd), file-based config, Docker | 512 MB–2 GB | No (Roundcube separate) | High | **Best fit with the fleet's LXC+Docker + Ansible pattern** |
 
-**Stalwart ↔ Outlook / Exchange (verified 2026-12-26):** Outlook connects to Stalwart natively —
-Autodiscover plus Exchange protocols (MAPI over HTTP, EWS, ActiveSync) since **v1.2 (Nov 2026)** —
-so mail, calendars and contacts behave as with an Exchange account; plain IMAP/POP3/SMTP also work.
-Stalwart can additionally import mailboxes from Exchange Online (Microsoft Graph) and relay outbound
-through Microsoft 365 over OAuth2. Caveats for this homelab: reaching the server from outside the
-LAN still needs a VPN (WireGuard/Tailscale) — the Cloudflare Tunnel cannot carry IMAP/SMTP — and
-internet *delivery* still smart-hosts via the Track-1 relay.
+**Stalwart ↔ Outlook / Exchange (verified 2026-12-26):** since **v1.2 (Nov 2026)** Stalwart speaks
+Exchange protocols (MAPI over HTTP, EWS, ActiveSync, Autodiscover). Per upstream docs this path
+works for **classic Outlook for Windows** (2016+, MAPI/HTTP) and **Outlook for Mac / Apple Mail**
+(EWS) — the **new Outlook for Windows does not support it** (no on-prem Exchange accounts, untested
+with Stalwart); plain IMAP/POP3/SMTP work for any client. Stalwart can additionally import mailboxes
+from Exchange Online (Microsoft Graph) and relay outbound through Microsoft 365 over OAuth2.
+Caveats for this homelab: reaching the server from outside the LAN still needs a VPN
+(WireGuard/Tailscale) — the Tunnel offers no public mail-protocol ingress (see deployment modes
+below) — and internet *delivery* still smart-hosts via the Track-1 relay.
 
 ### DNS and identity — what each mode needs
 
@@ -184,8 +188,11 @@ internet *delivery* still smart-hosts via the Track-1 relay.
 
 - **No public IP.** The cloudlab VPS was terminated 2026-12-16; the only public plane is a
   Cloudflare Tunnel name on `edge`.
-- **Cloudflare Tunnel cannot carry SMTP.** Tunnels proxy HTTP/HTTPS only — not :25/:587/:465 or
-  IMAP; Cloudflare Spectrum (arbitrary TCP) is Enterprise-only.
+- **Cloudflare Tunnel offers no public SMTP ingress.** Public listeners are HTTP/HTTPS only — not
+  :25/:587/:465 or IMAP. Arbitrary TCP exists only as `cloudflared access tcp`, an
+  Access-authenticated client-side proxy (browser SSO login on each connecting machine) that no
+  ordinary MTA can run, so it cannot serve as a public MX; Cloudflare Spectrum (arbitrary TCP
+  ingress) is Enterprise-only.
 - **Residential connection reality (2026):** ISPs block outbound :25 (Orange Poland blocks it on
   residential connections — community-reported, verify with the ISP); CGNAT removes PTR control;
   residential ranges sit on the **Spamhaus PBL**, so direct delivery from a home connection is
@@ -305,7 +312,7 @@ delivery on this connection, so it does not remove the Track-1 decision; it buil
 **Web sources (read 2026-12-26):**
 
 - Gmail limits: [tomba.io/blog/gmail-smtp-setup](https://tomba.io/blog/gmail-smtp-setup) · Gmail Program Policies: [support.google.com/mail/answer/16734397](https://support.google.com/mail/answer/16734397)
-- Microsoft 365 SMTP AUTH basic-auth retirement: [techcommunity.microsoft.com …/4489835](https://techcommunity.microsoft.com/blog/exchange/exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835) · […/4114750](https://techcommunity.microsoft.com/blog/exchange/exchange-online-to-retire-basic-auth-for-client-submission-smtp-auth/4114750)
+- Microsoft 365 SMTP AUTH basic-auth retirement (updated timeline): [techcommunity.microsoft.com …/4489835](https://techcommunity.microsoft.com/blog/Exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835) · […/4114750](https://techcommunity.microsoft.com/blog/exchange/exchange-online-to-retire-basic-auth-for-client-submission-smtp-auth/4114750)
 - iCloud Mail SMTP: [emailchaser.com/smtp-settings/icloud](https://www.emailchaser.com/smtp-settings/icloud)
 - Brevo: [brevo.com/products/transactional-email](https://www.brevo.com/products/transactional-email/) · [smtpcompared.com/reviews/brevo](https://smtpcompared.com/reviews/brevo/) · [captaindns.com Brevo DKIM guide](https://www.captaindns.com/en/blog/brevo-transactional-email-technical-guide)
 - SendGrid: [twilio.com email-api pricing](https://www.twilio.com/en-us/products/email-api/pricing) · [SendGrid EU data residency](https://www.twilio.com/docs/sendgrid/data-residency)
@@ -316,4 +323,4 @@ delivery on this connection, so it does not remove the Track-1 decision; it buil
 - Suite comparison: [opensourcegroups.com best open-source email servers](https://www.opensourcegroups.com/open-source-email/best-open-source-email-servers.php) · [ahasend.com 2026 comparison](https://ahasend.com/blog/choosing-self-hosted-mail-server-2026-ten-complete-servers-compared) · [thewebisfree.com Mail-in-a-Box vs Mailcow vs Stalwart](https://www.thewebisfree.com/mail-in-a-box-vs-mailcow-vs-stalwart/)
 - Stalwart ↔ Outlook/Exchange: [stalw.art/docs/email/exchange/outlook](https://stalw.art/docs/email/exchange/outlook/) · [stalw.art Exchange replacement blog](https://stalw.art/blog/microsoft-exchange-replacement/) · [stalw.art Microsoft 365 migration](https://stalw.art/docs/migration/sources/microsoft-365/)
 - Residential deliverability: [spamhaus.org PBL](https://www.spamhaus.org/blocklists/policy-blocklist/) · [dev.to deliverability checklist 2026](https://dev.to/paulogier/self-hosting-email-in-2026-the-deliverability-checklist-nobody-warns-you-about-5g48) · [vkttech.com home SMTP relay guide](https://vkttech.com/how-to-run-an-smtp-relay-home-server-in-2026/)
-- Cloudflare Tunnel vs SMTP: [community.cloudflare.com thread 371224](https://community.cloudflare.com/t/using-cloudflared-to-route-mail-traffic-ports-25-587-993/371224) · Orange PL :25 block (community-reported): [lowendtalk.com discussion 194827](https://lowendtalk.com/discussion/194827/looking-for-static-residential-proxy-with-port-25-open)
+- Cloudflare Tunnel vs SMTP: [community.cloudflare.com thread 371224](https://community.cloudflare.com/t/using-cloudflared-to-route-mail-traffic-ports-25-587-993/371224) · [Cloudflare arbitrary TCP via Access (client-side cloudflared)](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/non-http/cloudflared-authentication/arbitrary-tcp/) · Orange PL :25 block (community-reported): [lowendtalk.com discussion 194827](https://lowendtalk.com/discussion/194827/looking-for-static-residential-proxy-with-port-25-open)
