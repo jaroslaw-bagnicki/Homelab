@@ -11,7 +11,7 @@
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
 > secret is stored in this runbook — §9 uses a synthetic canary only.
 >
-> ⚠ **Status: ⏸ execution in progress — §1–§6 done 2026-12-27; §7–§10 await operator
+> ⚠ **Status: ⏸ execution in progress — §1–§7 done 2026-12-27; §8–§10 await operator
 > confirmation.** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
 > `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
@@ -462,20 +462,24 @@ in-guest UFW drops `:8200` (§3).
 >   day 18:13); direct `https://192.168.2.218:8200` from the LAN times out (in-guest UFW allows
 >   `:8200` from the edge only, §3).
 
-## 7. OIDC auth method against Authentik — operator login gate
+## 7. OIDC auth method against Authentik — operator login gate ✅ done 2026-12-27
 
 Same SSO pattern as runbooks 55/56/57. **The gate lives at the IdP**: the Authentik application
 is bound to a group, so non-members never receive a token Vault would accept.
 
 1. **Authentik side** — create an OAuth2/OIDC **provider + application** `vault`:
-   - Bound to the **`homelab-admins`** group (exists since runbook 56; a dedicated `vault-admins`
-     group is the alternative if the operator wants separation — pick one at execution).
+   - Bound to the **`homelab-admins`** group (blueprint 00 — the shared admin-gate group,
+     chosen per the 2026-12-22 one-group consolidation ruling, ADR 44 amendment; a dedicated
+     `vault-admins` group was the rejected alternative).
    - **Confidential client**, `authorization_code` flow only, **strict redirect URIs**:
      `https://vault.internal/ui/vault/auth/oidc/oidc/callback` (UI — the edge Caddy serves
      `vault.internal` on 443, §6) and `http://localhost:8250/oidc/callback` (CLI
      `vault login -method=oidc`).
-   - Signing key + scope mappings so `groups` is in the id_token (the runbook 57 §1 pattern —
-     verify the exact claim shape against the live provider at execution).
+   - Signing key + scope mappings (openid + profile + email) so `groups` is in the id_token —
+     **verified at execution against the image's shipped
+     `/blueprints/system/providers-oauth2.yaml`: the `groups` claim is emitted by the
+     `profile` scope mapping**, so the Vault role must request the `profile` scope
+     (`oidc_scopes`, step 3) or the login fails with `"groups" claim not found in token`.
    - Declare the provider/application as a **blueprint** in `blueprints/` so the app is
      reproducible from Git (runbook 57 §1 pattern).
 2. **Capture the client ID/secret and write them straight into Vault** — no intermediate
@@ -486,12 +490,18 @@ is bound to a group, so non-members never receive a token Vault would accept.
 3. **Vault side** (operator token):
 
    ```sh
-   vault auth enable oidc
+   vault auth enable oidc        # mount path must stay `oidc` — the UI callback URI depends on it
+
    vault write auth/oidc/config \
-     oidc_discovery_url="https://auth.internal/application/o/vault/.well-known/openid-configuration" \
-     oidc_client_id="[REDACTED]" \
-     oidc_client_secret="[REDACTED]" \
+     oidc_discovery_url="https://auth.internal/application/o/vault/" \
+     oidc_client_id="vault" \
+     oidc_client_secret="$(sudo cat /root/vault-oidc-client-secret)" \
      default_role="operator"
+   # oidc_discovery_url is the ISSUER, without the /.well-known suffix — Vault appends
+   # /.well-known/openid-configuration itself (official API docs: "without any .well-known
+   # component"). The full-URL form makes Vault fetch a doubled-suffix path and fail with
+   # the IdP's 404 page. The trailing slash matches Authentik's issuer exactly.
+   # The client secret transits the root-only 0600 file from step 2 — shred it after.
 
    # operator policy — broad read/write on the K/V, no root
    vault policy write operator - <<'EOF'
@@ -502,13 +512,24 @@ is bound to a group, so non-members never receive a token Vault would accept.
    path "sys/mounts" { capabilities = ["read"] }
    EOF
 
-   vault write auth/oidc/role/operator \
-     bound_audiences="[REDACTED-client-id]" \
-     allowed_redirect_uris="https://vault.internal/ui/vault/auth/oidc/oidc/callback,http://localhost:8250/oidc/callback" \
-     user_claim="sub" \
-     groups_claim="groups" \
-     bound_claims='{"groups":"homelab-admins"}' \
-     policies="operator"
+   # role — whole payload as JSON on stdin: the CLI key=value form carries strings only and
+   # bound_claims is a map (HTTP 400 "expected a map, got 'string'" otherwise) — this is the
+   # official docs pattern (developer.hashicorp.com/vault/docs/auth/jwt). Role writes replace,
+   # so every field must be present.
+   vault write auth/oidc/role/operator - <<'EOF'
+   {
+     "bound_audiences": "vault",
+     "allowed_redirect_uris": "https://vault.internal/ui/vault/auth/oidc/oidc/callback,http://localhost:8250/oidc/callback",
+     "user_claim": "preferred_username",
+     "groups_claim": "groups",
+     "oidc_scopes": "openid,profile,email",
+     "bound_claims": {"groups": ["homelab-admins"]},
+     "policies": "operator"
+   }
+   EOF
+   # user_claim=preferred_username: Authentik's sub is an opaque ID (cryptic UI display
+   # name); preferred_username rides the profile scope. oidc_scopes must include profile —
+   # see the step-1 note on the groups claim.
    ```
 
    (Confirm claim names/values and the UI endpoint paths against the live Authentik provider and
@@ -523,6 +544,38 @@ is bound to a group, so non-members never receive a token Vault would accept.
   MFA, returns with a working token; `vault login -method=oidc` works from the CLI.
 - **Non-member:** a user outside `homelab-admins` is **refused at the IdP** — the Authentik flow
   denies the application, no token is issued, Vault never sees a login.
+
+> **Execution record — 2026-12-27** · Authentik side API-driven from the devcontainer
+> (bootstrap token from AKV, memory only, never printed); Vault side run by the operator in
+> their `fleetadm@vault` session (root token never transited the session):
+>
+> - **Blueprint `04-vault-oidc.yml`** authored (homelab-admins expression-policy gate, the
+>   02/03 pattern), validated + imported via `POST /api/v3/managed/blueprints/{validate,import}/`
+>   as a multipart file upload (per the live OpenAPI schema — a JSON body is rejected with
+>   415): `success=True, imported=True`. Provider `vault` (client_id `vault`, confidential,
+>   `authorization_code` only, both strict redirects), application `HashiCorp Vault`, policy
+>   binding order 0 `failure_result: false`.
+> - **Client secret** (128 chars, auto-generated at import) read once via the API → root-only
+>   `0600` file `/root/vault-oidc-client-secret` on the guest (verified `root 600 128`) →
+>   consumed by the config write via `$(sudo cat …)` → shredded. Never printed, never on a
+>   command line, not in AKV (ADR 61). Discovery endpoint 200, issuer
+>   `https://auth.internal/application/o/vault/`.
+> - **Three runbook corrections proven at execution** (text fixed above): (1) `oidc_discovery_url`
+>   is the issuer without `/.well-known` — the authored full-URL form made Vault fetch a
+>   doubled-suffix path → Authentik 404 (`error checking oidc discovery URL`; the server log
+>   showed the IdP's themed 404 body); (2) `bound_claims` is a map — CLI key=value sends a
+>   string → HTTP 400 `expected a map, got 'string'`, the JSON-stdin form works; (3) `oidc_scopes`
+>   must include `profile` — with the default `openid`-only scope the login failed with
+>   `"groups" claim not found in token`. Also `user_claim=preferred_username` (sub is an opaque
+>   ID → cryptic UI display name).
+> - **Member gate PROVEN:** operator browser login at `https://vault.internal` (jarek + uTrust
+>   MFA) → Vault UI dashboard; Authentik events show `authorize_application` user=jarek
+>   client=vault (18:38–18:40) with `scope: openid profile email` and the exact UI callback
+>   redirect_uri.
+> - **Non-member gate PROVEN:** akadmin at the IdP → "Permission denied … Policy binding
+>   'Binding from HashiCorp Vault #0 to Policy vault-admins-members' returned result 'False'";
+>   events show akadmin `login` client=vault (18:44:26) with **no** `authorize_application` —
+>   denied at the policy stage, no code issued, Vault never saw the login.
 
 ## 8. Backup + rehearsed restore — the gate before any secret moves
 
@@ -636,7 +689,7 @@ per-§ **Execution record** blockquotes).
 - [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [x] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
-- [ ] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
+- [x] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
 - [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
 - [ ] §9 first AppRole + path-scoped policy created; canary read succeeds, cross-prefix read denied; synthetic data only
 - [ ] §10 initial root token revoked; break-glass (`generate-root`) documented; OIDC + AppRole still work
@@ -644,6 +697,12 @@ per-§ **Execution record** blockquotes).
 
 ## Follow-ups
 
+- **Codify the §7 Vault side as an Ansible role** — operator ruling 2026-12-27: a role that
+  gates on initialized+unsealed (unauthenticated status check), takes the privileged token
+  from an env var at runtime (never committed), reads the OIDC client secret from the
+  Authentik API, and writes config/policy/role idempotently; re-run proves idempotency.
+  Day-1 bootstrap stayed manual for root-token custody; day-2 config becomes automatable
+  once §9 AppRole exists and §10 revokes the root token.
 - **Migration off AKV** — [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269):
   dual-read per workload, bootstrap secrets first (CA provisioner password, CA root certificate —
   copied and fingerprint-validated, not rotated, per ADR 61 §6), rotate moved credentials, AKV
