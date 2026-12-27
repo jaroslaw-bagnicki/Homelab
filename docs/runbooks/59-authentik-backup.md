@@ -7,7 +7,7 @@
 > [ADR 49](../decisions/49-backup-3-2-1-strategy.md) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md).
 
-## 1. Install restic + prove the repo — EXIT GATE ✅ done 2026-12-27 — GATE PASSED
+## 1. Install restic + prove the repo ✅ done 2026-12-27 — GATE PASSED
 
 (moved from runbook 58 §4, operator decision 2026-12-27)
 
