@@ -21,8 +21,9 @@ a forcing function of the deployment-authority split ("Vault planned, AKV today"
 [research 46 §1.4](../research/46-identity-and-access-stack.md) compared Vault, Infisical and
 Bitwarden Secrets Manager, and [research 22](../research/22-infisical-for-homelab-secret-management.md)
 evaluated Infisical in depth. Operator requirements set on 2026-12-27: free or under $20/year,
-secret scopes, OIDC for operator access; workload identities nice-to-have. A primary
-driver, stated the same day: **drop the public-cloud dependency** — self-hosted is
+secret scopes, OIDC for operator access; workload identities nice-to-have. The primary
+driver predates them — [idea 14](../ideas/14-self-hosted-secret-store.md) (2026-10-25) was
+triggered by the goal of **dropping the public-cloud dependency**: self-hosted is
 preferred wherever it can be. Scope is
 machine/automation secrets only — the human password manager is settled separately
 ([ADR 58](58-bitwarden-lite-password-manager.md), [ADR 59](59-bitwarden-lite-implementation.md)).
