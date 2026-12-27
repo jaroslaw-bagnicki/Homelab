@@ -122,29 +122,25 @@ $env:B2_ACCOUNT_INFO = "$env:TEMP\b2-key-create.db"
 $null = b2 account authorize
 
 # 2. create the scoped key — output captured into a variable, never displayed
-$raw = b2 key create --bucket $BucketName "${BucketName}-backup" `
-  'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' 2>&1 | Out-String
-
-# 3. parse keyId + applicationKey (JSON if the CLI emits it, plain text otherwise)
-try { $k = $raw | ConvertFrom-Json; $keyId = $k.keyId; $appKey = $k.applicationKey } catch { $keyId = $null }
-if (-not $keyId) {
-  $keyId  = ([regex]::Match($raw, 'keyId"?\s*[:=]\s*"?([0-9a-f]+)"?')).Groups[1].Value
-  $appKey = ([regex]::Match($raw, 'applicationKey"?\s*[:=]\s*"?([A-Za-z0-9+/=]+)"?')).Groups[1].Value
+#    (your CLI prints JSON by default, same as b2 bucket get did)
+$k = b2 key create --bucket $BucketName "${BucketName}-backup" `
+  'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' | ConvertFrom-Json
+if (-not $k.applicationKeyId -or -not $k.applicationKey) {
+  throw 'Unexpected key create output - nothing was stored. Report the error, not the output.'
 }
-if (-not $keyId -or -not $appKey) { throw 'Could not parse create-key output; nothing was stored.' }
 
-# 4. straight into Key Vault — nothing is printed
+# 3. straight into Key Vault — nothing is printed
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" `
-  -SecretValue (ConvertTo-SecureString $keyId -AsPlainText -Force)
+  -SecretValue (ConvertTo-SecureString $k.applicationKeyId -AsPlainText -Force)
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" `
-  -SecretValue (ConvertTo-SecureString $appKey -AsPlainText -Force)
+  -SecretValue (ConvertTo-SecureString $k.applicationKey -AsPlainText -Force)
 
-# 5. restic repo password — operator-generated, masked prompt, straight to Key Vault
+# 4. restic repo password — operator-generated, masked prompt, straight to Key Vault
 $repoPwd = Read-Host 'restic repo password (operator-generated)' -AsSecureString
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" `
   -SecretValue $repoPwd
 
-# 6. delete the temp cache — the master key never persists on disk
+# 5. delete the temp cache — the master key never persists on disk
 Remove-Item $env:B2_ACCOUNT_INFO -ErrorAction SilentlyContinue
 Remove-Item Env:B2_ACCOUNT_INFO
 ```
