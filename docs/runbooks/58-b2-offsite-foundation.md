@@ -38,7 +38,7 @@ are **operator-only console actions** — credentials are never shared in chat �
 gates everything below.
 
 > **Execution record — 2026-12-27:** account created in the B2 console by the operator
-> (login `jarek`). Billing/payment-method confirmation still outstanding (checklist).
+> (login `jarek@bagnicki.net`). Billing/payment-method confirmation still outstanding (checklist).
 
 ## 2. Bucket creation 🟡 partially done 2026-12-27
 
@@ -55,12 +55,23 @@ runbook, not in ADRs, plans, or the issue.
 > encryption on (Backblaze-managed; the operator-owned-key layer is restic's client-side
 > encryption, ADR 49 amendment). Object Lock was enabled after creation (B2 allows
 > post-creation enablement).
+>
+> **Panel inspection — 2026-12-27 (operator screenshots):** bucket card confirms ID, endpoint,
+> Private, 0 files / 0 bytes, lifecycle "Keep all versions", encryption Enabled, Object Lock
+> Enabled. Bucket Settings dialog: Private selected, SSE-B2 default encryption. Lifecycle
+> Settings: "Keep all versions of the file (default)" — no auto-delete. CORS Rules: "Do not
+> share any files with any origin" (default). **Object Lock dialog: the "Default Retention
+> Policy for Bucket" field is EMPTY — no default retention days are set — and no
+> Governance/Compliance mode selector is visible in this panel.**
 
-**Still to verify under this step (operator decision 2026-12-27):** Object Lock
-**mode = Governance** and **default retention = 30 days** (ADR 50). Operator: bucket →
-Object Lock panel; confirm both settings here. If the mode is Compliance, stop — it cannot
-be relaxed; the bucket is empty so a recreate is cheap, but it is destructive and needs
-your explicit confirm. **§2 is complete only when both settings are confirmed.**
+**Still to verify under this step (operator decision 2026-12-27):** (1) **default retention
+= 30 days** — the Object Lock panel's retention field is currently **empty**; enter `30`
+and Save changes. (2) **mode = Governance** — no mode selector is visible in the Object
+Lock panel; if a Governance/Compliance option appears when setting the retention, choose
+**Governance** (Compliance cannot be relaxed). Operator: bucket →
+Object Lock panel. If the console offers no mode option, the mode gets verified via the
+API once the §3 key exists (it holds `readBuckets`). **§2 is complete only when both
+settings are confirmed.**
 
 ## 3. Create the scoped key and store the secrets ⏸
 
