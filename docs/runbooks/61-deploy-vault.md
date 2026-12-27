@@ -11,7 +11,7 @@
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
 > secret is stored in this runbook — §9 uses a synthetic canary only.
 >
-> ⚠ **Status: ⏸ execution in progress — §1 done 2026-12-27; §2–§10 await operator
+> ⚠ **Status: ⏸ execution in progress — §1–§5 done 2026-12-27; §6–§10 await operator
 > confirmation.** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
 > `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
@@ -26,9 +26,9 @@
 
 This runbook stands up the fleet's secret store per [ADR 61](../decisions/61-hashicorp-vault-secret-store.md):
 an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native systemd service with integrated
-(Raft) storage, initialized with Shamir unseal shares held per the §5 custody table, backed up by Raft
-snapshot with a **rehearsed restore proven before any secret moves**, fronted by `vault.internal`
-through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC, and the
+(Raft) storage, initialized with a Shamir unseal key held per the §5 custody table, fronted by
+`vault.internal` through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC,
+backed up by Raft snapshot with a **rehearsed restore proven before any secret moves**, and the
 first AppRole + path-scoped policy created and tested against a synthetic canary secret.
 
 ## Decisions recorded in this runbook
@@ -275,9 +275,9 @@ The role enforces:
   ```
 
 - **Guest certificate** — self-signed for `vault.internal` generated on the guest (the runbook 60
-  §5 pattern); the client-facing leg is the `step-ca` leaf at the edge Caddy (§7) and the
+  §5 pattern); the client-facing leg is the `step-ca` leaf at the edge Caddy (§6) and the
   edge → guest hop stays TLS with `tls_skip_verify` ([ADR 34](../decisions/34-lan-tls-only.md),
-  the `auth.internal` pattern). `api_addr` is the **external** name so OIDC redirects (§8)
+  the `auth.internal` pattern). `api_addr` is the **external** name so OIDC redirects (§7)
   and UI links are correct.
 - **systemd** — `vault.service` (enabled, `restart=on-failure`,
   `ExecStart=/opt/vault/bin/vault server -config=/opt/vault/config/vault.hcl`), running as the
@@ -357,7 +357,7 @@ later). Have the destinations ready **before** init — its output is shown exac
 |---|---|
 | Unseal share 1 | Two copies of the same share value: offline — the ADR 38 CA kit (IronKey/stick), **and** Bitwarden **cloud** vault secure note (self-hosted `pwdman` not yet fully set up); either copy alone unseals (threshold 1, operator ruling 2026-12-27) |
 | Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with a §5 share |
-| OIDC client secret (§8) | Written directly into Vault's encrypted storage at §8 — no intermediate store |
+| OIDC client secret (§7) | Written directly into Vault's encrypted storage at §7 — no intermediate store |
 | AppRole SecretIDs (§9) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
 
 **Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
@@ -425,46 +425,7 @@ lines visible in the guest's journald (`journalctl -u vault`).
 >   cluster name/ID identical across the restart (Raft persistence proven); service `active`
 >   + `enabled` at the end.
 
-## 6. Backup + rehearsed restore — the gate before any secret moves
-
-**Backup (standing):**
-
-```sh
-# on the guest — application-consistent Raft snapshot (online, barrier-encrypted)
-vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
-```
-
-- The snapshot file is encrypted with Vault's barrier key — safe to store anywhere, still treated
-  as sensitive. Ship it off-guest with **restic to `nas` + B2** — the restic repository and
-  credentials are owned by [runbook 58](58-b2-offsite-foundation.md)
-  ([ADR 49](../decisions/49-backup-3-2-1-strategy.md) / [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md));
-  re-use that repo and verify the copy landed off-guest:
-
-  ```sh
-  restic -r <repo-from-runbook-58> backup /opt/vault/backup --tag vault-raft
-  restic -r <repo-from-runbook-58> snapshots --tag vault-raft    # must list the snapshot off-guest
-  ```
-
-  The unseal share is kept apart from the backups (§5 custody) — a backup without the share
-  is useless, and the share without the backup is unrecoverable.
-- Second leg: Proxmox `vzdump` of LXC 218 (the [runbook 48](48-freeipa-backup-restore.md)
-  pattern) as the guest-level copy.
-
-**Restore drill (the exit gate — prove BEFORE #269 moves any real secret):**
-
-1. Create a **spare LXC** (temporary ID, e.g. 219 on `pve2` — destroyed after the drill).
-2. Install the **same pinned Vault version** with the same `vault.hcl` shape (§4).
-3. `vault operator init` the spare, unseal it, then
-   `vault operator raft snapshot restore -force /path/to/vault-<date>.snap`
-   (confirm exact flags against the pinned version's docs at execution).
-4. Seal, then unseal with the **original** §5 shares — the restored backend answers to the
-   original key shares, which is what proves the custody chain end-to-end.
-5. Verify: the §9 canary secret reads back; `vault status` healthy; OIDC login (§8) still works.
-
-**Verify:** the drill completed on the spare with the original shares; the spare is destroyed;
-the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate has passed.**
-
-## 7. Name + TLS on `edge`
+## 6. Name + TLS on `edge`
 
 Add the site to `caddy_workload_sites` in `ansible/host_vars/edge.yml` (the workload-owned
 extension list — the fleet `caddy_sites` list stays untouched):
@@ -486,7 +447,7 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml --diff
 answers with a `step-ca`-issued leaf (check the issuer in `curl -v`); from any other path the
 in-guest UFW drops `:8200` (§3).
 
-## 8. OIDC auth method against Authentik — operator login gate
+## 7. OIDC auth method against Authentik — operator login gate
 
 Same SSO pattern as runbooks 55/56/57. **The gate lives at the IdP**: the Authentik application
 is bound to a group, so non-members never receive a token Vault would accept.
@@ -496,7 +457,7 @@ is bound to a group, so non-members never receive a token Vault would accept.
      group is the alternative if the operator wants separation — pick one at execution).
    - **Confidential client**, `authorization_code` flow only, **strict redirect URIs**:
      `https://vault.internal/ui/vault/auth/oidc/oidc/callback` (UI — the edge Caddy serves
-     `vault.internal` on 443, §7) and `http://localhost:8250/oidc/callback` (CLI
+     `vault.internal` on 443, §6) and `http://localhost:8250/oidc/callback` (CLI
      `vault login -method=oidc`).
    - Signing key + scope mappings so `groups` is in the id_token (the runbook 57 §1 pattern —
      verify the exact claim shape against the live provider at execution).
@@ -548,6 +509,45 @@ is bound to a group, so non-members never receive a token Vault would accept.
 - **Non-member:** a user outside `homelab-admins` is **refused at the IdP** — the Authentik flow
   denies the application, no token is issued, Vault never sees a login.
 
+## 8. Backup + rehearsed restore — the gate before any secret moves
+
+**Backup (standing):**
+
+```sh
+# on the guest — application-consistent Raft snapshot (online, barrier-encrypted)
+vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
+```
+
+- The snapshot file is encrypted with Vault's barrier key — safe to store anywhere, still treated
+  as sensitive. Ship it off-guest with **restic to `nas` + B2** — the restic repository and
+  credentials are owned by [runbook 58](58-b2-offsite-foundation.md)
+  ([ADR 49](../decisions/49-backup-3-2-1-strategy.md) / [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md));
+  re-use that repo and verify the copy landed off-guest:
+
+  ```sh
+  restic -r <repo-from-runbook-58> backup /opt/vault/backup --tag vault-raft
+  restic -r <repo-from-runbook-58> snapshots --tag vault-raft    # must list the snapshot off-guest
+  ```
+
+  The unseal share is kept apart from the backups (§5 custody) — a backup without the share
+  is useless, and the share without the backup is unrecoverable.
+- Second leg: Proxmox `vzdump` of LXC 218 (the [runbook 48](48-freeipa-backup-restore.md)
+  pattern) as the guest-level copy.
+
+**Restore drill (the exit gate — prove BEFORE #269 moves any real secret):**
+
+1. Create a **spare LXC** (temporary ID, e.g. 219 on `pve2` — destroyed after the drill).
+2. Install the **same pinned Vault version** with the same `vault.hcl` shape (§4).
+3. `vault operator init` the spare, unseal it, then
+   `vault operator raft snapshot restore -force /path/to/vault-<date>.snap`
+   (confirm exact flags against the pinned version's docs at execution).
+4. Seal, then unseal with the **original** §5 share — the restored backend answers to the
+   original key, which is what proves the custody chain end-to-end.
+5. Verify: `vault status` healthy; OIDC login (§7) still works. (The §9 canary read-back is verified at §9 — AppRole now follows this drill; order amended 2026-12-27 by operator ruling.)
+
+**Verify:** the drill completed on the spare with the original share; the spare is destroyed;
+the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate has passed.**
+
 ## 9. First AppRole + path-scoped policy — tested against a synthetic canary
 
 One path prefix per workload (ADR 61 §4). The first AppRole proves the machine path with
@@ -591,14 +591,14 @@ role-id/secret-id exist only in the `0600` file and this repo carries placeholde
 
 ## 10. Root token revocation + break-glass
 
-Once §8 (OIDC operator login) and §9 (AppRole) are verified, the initial root token has done its
+Once §7 (OIDC operator login) and §9 (AppRole) are verified, the initial root token has done its
 job:
 
 ```sh
 vault token revoke -self     # run WITH the initial root token — revokes it
 ```
 
-- **Day-to-day operator access is OIDC only** (§8). No root token exists on any online system.
+- **Day-to-day operator access is OIDC only** (§7). No root token exists on any online system.
 - **Break-glass root recovery** — `vault operator generate-root` with a §5 share
   (plus the OTP dance), the ADR 38-style offline ceremony pattern. Documented here,
   exercised only in a drill — never stored.
@@ -620,9 +620,9 @@ per-§ **Execution record** blockquotes).
 - [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
-- [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
-- [ ] §7 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
-- [ ] §8 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
+- [ ] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
+- [ ] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
+- [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
 - [ ] §9 first AppRole + path-scoped policy created; canary read succeeds, cross-prefix read denied; synthetic data only
 - [ ] §10 initial root token revoked; break-glass (`generate-root`) documented; OIDC + AppRole still work
 - [ ] No credential, key share or token value committed anywhere in this repo
@@ -632,7 +632,7 @@ per-§ **Execution record** blockquotes).
 - **Migration off AKV** — [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269):
   dual-read per workload, bootstrap secrets first (CA provisioner password, CA root certificate —
   copied and fingerprint-validated, not rotated, per ADR 61 §6), rotate moved credentials, AKV
-  frozen read-only then decommissioned. Blocked on the §6 restore gate.
+  frozen read-only then decommissioned. Blocked on the §8 restore gate.
 - **BUSL-1.1 license watch** — re-check terms at every Vault upgrade (ADR 61 §5); OpenBao is the
   named fallback.
 - **TPM auto-unseal** — operator ruling 2026-12-27: manual day 1, TPM layered on later. When added:
