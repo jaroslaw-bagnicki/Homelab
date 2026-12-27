@@ -31,7 +31,7 @@ machine/automation secrets only — the human password manager is settled separa
    automation secrets.
 2. **Run it on the fleet** — unprivileged LXC on a Proxmox node, static IP per
    [ADR 31](31-static-address-scheme.md); a single node plus a rehearsed restore is acceptable for
-   the lab. Exact placement is an implementation choice for the migration issue (#268).
+   the lab. Exact placement is an implementation choice for the setup issue (#268).
 3. **Operator access via OIDC** against Authentik ([ADR 44](44-authentik-identity-provider.md))
    using Vault's native JWT/OIDC auth method — the same SSO pattern as fleet SSH certificates
    (runbook 57) and the Proxmox/Technitium consoles (runbooks 55/56).
@@ -43,7 +43,7 @@ machine/automation secrets only — the human password manager is settled separa
    re-evaluation — OpenBao remains the named fallback.
 6. **Migration follows idea 14's shape** — dual-read per workload, bootstrap secrets first (CA
    provisioner password, CA root), rotate everything that moved, AKV frozen read-only then
-   decommissioned. Tracked in #268.
+   decommissioned. Tracked in #268 (setup) and #269 (migration).
 
 ## Consequences
 
