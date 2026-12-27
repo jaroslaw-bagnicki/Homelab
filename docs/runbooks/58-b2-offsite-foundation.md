@@ -107,27 +107,22 @@ credentials appear in the script. Capability list confirmed at execution:
 # §3 — create the bucket-scoped B2 key via the official B2 CLI, store secrets in Key Vault.
 # Run on the operator workstation, in the terminal where you already ran
 # b2 account authorize. Requires: pip install b2, Az PowerShell (Connect-AzAccount done).
+# Every command is a single line — paste the whole block at once, no line continuations.
 $VaultName  = 'homelab-bysxdb-kv'
 $BucketName = 'homelab-restic-bysxdb'
 
 # 1. create the scoped key — output captured into a variable, never displayed
 #    (your CLI prints JSON by default, same as b2 bucket get did)
-$k = b2 key create --bucket $BucketName "${BucketName}-backup" `
-  'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' | ConvertFrom-Json
-if (-not $k.applicationKeyId -or -not $k.applicationKey) {
-  throw 'Unexpected key create output - nothing was stored. Report the error, not the output.'
-}
+$k = b2 key create --bucket $BucketName "${BucketName}-backup" 'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' | ConvertFrom-Json
+if (-not $k.applicationKeyId -or -not $k.applicationKey) { throw 'Unexpected key create output - nothing was stored. Report the error, not the output.' }
 
 # 2. straight into Key Vault — nothing is printed
-Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" `
-  -SecretValue (ConvertTo-SecureString $k.applicationKeyId -AsPlainText -Force)
-Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" `
-  -SecretValue (ConvertTo-SecureString $k.applicationKey -AsPlainText -Force)
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -SecretValue (ConvertTo-SecureString $k.applicationKeyId -AsPlainText -Force)
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -SecretValue (ConvertTo-SecureString $k.applicationKey -AsPlainText -Force)
 
 # 3. restic repo password — operator-generated, masked prompt, straight to Key Vault
 $repoPwd = Read-Host 'restic repo password (operator-generated)' -AsSecureString
-Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" `
-  -SecretValue $repoPwd
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -SecretValue $repoPwd
 ```
 
 Capability mapping (Backblaze S3-compatible API docs): ListObjectsV2→`listFiles`,
