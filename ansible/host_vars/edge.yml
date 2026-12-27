@@ -66,6 +66,12 @@ caddy_workload_sites:
   - name: bitwarden.internal
     upstream: "https://192.168.2.217:8443"
     tls_skip_verify: true
+  # HashiCorp Vault (ADR 61 / #268) — LXC 218 `vault` on pve2, .218.
+  # HTTPS upstream; tls_skip_verify on the backend leg (the client-facing leg is
+  # the edge's own step-ca leaf; ADR 34, the auth.internal pattern).
+  - name: vault.internal
+    upstream: "https://192.168.2.218:8200"
+    tls_skip_verify: true
 
 netdata_role: child
 netdata_stream_target: "192.168.2.201:19996"
