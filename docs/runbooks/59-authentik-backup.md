@@ -36,7 +36,7 @@ Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key"
 $env:AWS_ACCESS_KEY_ID     = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -AsPlainText
 $env:AWS_SECRET_ACCESS_KEY = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -AsPlainText
 $env:RESTIC_PASSWORD       = Get-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -AsPlainText
-$env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}"
+$env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}/gate"
 
 # test payload with known content
 $src = "$env:TEMP\m1-gate-src"
@@ -66,8 +66,8 @@ Retention per ADR 02 amendment: `restic forget --keep-daily 30 --keep-monthly 12
 Lock note: pruned packs are not reclaimable by B2 for up to 30 days after prune.
 
 **Gate passes when init + backup + restore (with content verification) all succeed from the
-LAN workstation.** M2 (#247) unblocks. The gate repo is generic — bucket root, no
-workload-specific prefix; workload repos (like Authentik's in §2) are set up in their own
+LAN workstation.** M2 (#247) unblocks. The gate repo is generic — its own prefix (`gate/`),
+never the bucket root; workload repos (like Authentik's in §2) are set up in their own
 sections.
 
 > **Execution record — 2026-12-27 (executed by the agent on the operator's workstation,
@@ -84,7 +84,8 @@ sections.
 > (`Get-ChildItem` needs `-Force`). **§1 complete — M2 (#247) unblocked.**
 >
 > **Note — 2026-12-27:** the executed gate ran with the `authentik/` prefix (pre-correction
-> script), so the repo it created is the §2 repo — see Repo status there.
+> script), so the repo it created is the §2 repo — see Repo status there. The script above now
+> uses the `gate/` prefix so future runs never write repo files to the bucket root.
 
 ## 2. Backup pair, restore rehearsal, rebuild gate  ⏸ needs confirmation
 

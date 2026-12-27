@@ -158,13 +158,13 @@ Detect first (runbook 53 pattern: list-first, Az PowerShell only, never print va
 (runbook 15's OpenCode path).
 
 Migration path per container (operator decision 2026-12-27: non-restic backups migrate to
-B2 first; decommissioning is §5):
+B2 first; decommissioning is §5; corrected 2026-12-27 — **plain folder copy, not a restic repo**):
 
 1. Download the container's content to a root-only local staging directory.
-2. `restic backup <staging dir> --tag blob-migration --tag <container>` into the gate repo
-   (runbook 59 §1) — restic encrypts client-side with the operator-owned key (ADR 49 amendment).
-3. Verify: `restic restore latest --tag blob-migration --target <verify dir>`, compare
-   checksums against the staging dir — only a verified copy counts as migrated.
+2. Upload the files as **plain files** under a container-named prefix (e.g. `opencode-backups/`)
+   via `b2 file upload <bucket> <localPath> <prefix>/<name>` — a folder copy, no restic repo.
+3. Verify: download the uploaded files back and compare SHA256 checksums against the staging
+   dir — only a verified copy counts as migrated.
 
 > **Execution record — 2026-12-27 (agent, per operator instruction "drop backups and migrate
 > only opencode-backups"):**
@@ -172,10 +172,15 @@ B2 first; decommissioning is §5):
 >   containers `backups` (2 blobs) + `opencode-backups` (2 blobs, 51.86 MB). Blob soft-delete
 >   **not enabled** — deletions are permanent.
 > - **Migrated `opencode-backups`** (source untouched): both tar.gz downloaded to staging,
->   SHA256 recorded; fresh generic repo initialized at bucket root (repo `3467d6869a`, same KV
->   password); snapshot `072b9464` (tags `blob-migration` + `opencode-backups`, 51.860 MiB);
+>   SHA256 recorded; snapshot `072b9464` (tags `blob-migration` + `opencode-backups`, 51.860 MiB);
 >   restore + per-file SHA256 verify — **both checksums match**
->   (`91125226…A3B3`, `607E5C60…C840`). **§4 complete.**
+>   (`91125226…A3B3`, `607E5C60…C840`).
+> - **Correction — 2026-12-27 (operator decision: folder copy, not a second repo):** the
+>   bucket-root repo `3467d6869a` was created in error. Both tar.gz were restored from snapshot
+>   `072b9464` (checksums re-verified) and uploaded as **plain files** under `opencode-backups/`
+>   via `b2 file upload`; download-back SHA256 verify — **both match**. The root repo files
+>   remain locked by Object Lock compliance until ~2026-01-26 and can be deleted after that.
+>   **§4 complete.**
 
 ## 5. Decommissioning of the Storage Account ✅ done 2026-12-27
 
