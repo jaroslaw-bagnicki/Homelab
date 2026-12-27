@@ -45,8 +45,10 @@ machine/automation secrets only — the human password manager is settled separa
    terms are re-checked at every Vault upgrade; a change that breaks lab use triggers
    re-evaluation — OpenBao remains the named fallback.
 6. **Migration follows idea 14's shape** — dual-read per workload, bootstrap secrets first (CA
-   provisioner password, CA root), rotate everything that moved, AKV frozen read-only then
-   decommissioned. Tracked in #268 (setup) and #269 (migration).
+   provisioner password, CA root), rotate moved credentials and keys, AKV frozen read-only then
+   decommissioned. The CA root **certificate** is copied into Vault and fingerprint-validated, not
+   rotated — it is public and [ADR 38](38-private-ca-hierarchy-and-custody.md) keeps the same
+   certificate while only key custody changes. Tracked in #268 (setup) and #269 (migration).
 
 ## Consequences
 
@@ -59,12 +61,13 @@ machine/automation secrets only — the human password manager is settled separa
   are mandatory, not optional (idea 14 risks).
 - A BUSL-1.1 license watch becomes a standing chore at upgrades; the four-year MPL-2.0 conversion
   limits exposure per release.
-- Vault's UI (React rewrite in the 2.x line) currently ahead of OpenBao's eases occasional
-  operator work.
+- Vault's UI (React rewrite in the 2.x line) is currently ahead of OpenBao's, which eases
+  occasional operator work.
 - AKV decommission removes the Bicep vault resource, the service principal and the `AZURE_*`
   gates — only after every consumer has moved.
-- Open question carried from idea 14: whether the CA root stays in AKV even after everything else
-  moves.
+- The CA root certificate moves to Vault with the other bootstrap secrets (settled 2026-12-27
+  during review of this ADR), so full AKV decommission stands; the root key remains offline per
+  [ADR 38](38-private-ca-hierarchy-and-custody.md).
 
 ### Alternatives Considered
 
