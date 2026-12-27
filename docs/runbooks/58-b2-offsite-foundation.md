@@ -82,6 +82,11 @@ Requires Az PowerShell (`Connect-AzAccount` done beforehand). Uses the B2 Native
 directly — the master key stays in memory only (no env vars, no arguments, no files, no
 CLI cache). Capability list confirmed at execution:
 
+> **Secret store (operator decision 2026-12-27):** proceed with **Azure Key Vault
+> `homelab-bysxdb-kv`** for now. ADR 61 (accepted 2026-12-27, after PR #267 merged) makes
+> HashiCorp Vault the replacement store — setup #268, migration #269; AKV stays live until
+> consumers move, so these secrets become #269 migration consumers.
+
 - the master key is entered via **masked prompt** (`Read-Host -AsSecureString`) — never in
   env vars, command arguments, files, or chat;
 - `b2_create_key` restricts the key to bucket `homelab-restic-bysxdb`, capabilities
