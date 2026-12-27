@@ -45,28 +45,32 @@ $env:AWS_SECRET_ACCESS_KEY = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b
 $env:RESTIC_PASSWORD       = Get-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -AsPlainText
 $env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}/gate"
 
-# test payload with known content
-$src = "$env:TEMP\m1-gate-src"
-New-Item -ItemType Directory -Force $src | Out-Null
-"homelab M1 gate proof" | Set-Content "$src\proof.txt"
+try {
+  # test payload with known content
+  $src = "$env:TEMP\m1-gate-src"
+  New-Item -ItemType Directory -Force $src | Out-Null
+  "homelab M1 gate proof" | Set-Content "$src\proof.txt"
 
-# the proof
-restic init
-restic backup $src --tag m1-gate
-restic restore latest --target "$env:TEMP\m1-gate-restore"
-restic snapshots
+  # the proof
+  restic init
+  restic backup $src --tag m1-gate
+  Remove-Item "$env:TEMP\m1-gate-restore" -Recurse -Force -ErrorAction SilentlyContinue
+  restic restore latest --target "$env:TEMP\m1-gate-restore"
+  restic snapshots
 
-# verify the restored file matches the source byte-for-byte — the hash comparison is
-# the gate (restic restore may exit 1 on Windows over a directory-timestamp metadata
-# error while all content restores fine; -Force is required because restic preserves
-# the Hidden attribute on restored directories)
-$hash = (Get-FileHash "$src\proof.txt").Hash
-$restored = Get-ChildItem "$env:TEMP\m1-gate-restore" -Recurse -Force -Filter proof.txt | Select-Object -First 1
-if (-not $restored -or (Get-FileHash $restored.FullName).Hash -ne $hash) { throw 'RESTORE MISMATCH - gate FAILED' }
-'RESTORE OK - hashes match'
-
-# cleanup — credentials leave the session
-Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:RESTIC_PASSWORD, Env:RESTIC_REPOSITORY
+  # verify the restored file matches the source byte-for-byte — the hash comparison is
+  # the gate (restic restore may exit 1 on Windows over a directory-timestamp metadata
+  # error while all content restores fine; -Force is required because restic preserves
+  # the Hidden attribute on restored directories; target cleared above so a failed
+  # restore cannot false-match a stale proof.txt)
+  $hash = (Get-FileHash "$src\proof.txt").Hash
+  $restored = Get-ChildItem "$env:TEMP\m1-gate-restore" -Recurse -Force -Filter proof.txt | Select-Object -First 1
+  if (-not $restored -or (Get-FileHash $restored.FullName).Hash -ne $hash) { throw 'RESTORE MISMATCH - gate FAILED' }
+  'RESTORE OK - hashes match'
+} finally {
+  # cleanup — credentials leave the session even on failure (CR remark)
+  Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:RESTIC_PASSWORD, Env:RESTIC_REPOSITORY
+}
 ```
 
 Retention per ADR 02 amendment: `restic forget --keep-daily 30 --keep-monthly 12`. Object
@@ -107,7 +111,7 @@ superseded by ADR 50.
 > **already exists** at the `authentik/` prefix — repo ID `9c1b842453`, initialized 2026-12-27
 > during the §1 gate execution (pre-correction script, then in runbook 58). `restic init` is a no-op; the repo
 > is valid and usable as-is. Object Lock compliance mode (30 days) blocks removal before
-> ~2026-01-26. Repo password: KV `homelab-bysxdb-kv` → secret `restic-homelab-restic-bysxdb-repo-key`.
+> ~2027-01-26. Repo password: KV `homelab-bysxdb-kv` → secret `restic-homelab-restic-bysxdb-repo-key`.
 > S3 credentials: same vault → secrets `b2-homelab-restic-bysxdb-key-id` +
 > `b2-homelab-restic-bysxdb-application-key` (key `00323ba1124cb3c0000000009`, bucket-restricted;
 > capabilities include `listBuckets` + `listAllBucketNames`, required by the S3 API for
@@ -134,7 +138,7 @@ pwsh -NoProfile -Command "\$s = Get-AzKeyVaultSecret -VaultName homelab-bysxdb-k
 # 3. back up the pair, apply retention, then shred the local copies
 restic backup /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt \
   --tag authentik --tag identity-pair
-restic forget --tag authentik --keep-daily 7 --keep-weekly 4 --prune
+restic forget --tag authentik --keep-daily 30 --keep-monthly 12 --prune
 shred -u /secure/tmp/authentik-pg.sql /secure/tmp/authentik-secret-key.txt
 restic snapshots --tag authentik
 ```

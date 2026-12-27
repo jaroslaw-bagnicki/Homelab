@@ -14,7 +14,8 @@
 >
 > **Scope.** This runbook covers #241's M1 scope per plan 02 (the sequencing authority).
 > Issue #241 item 5 ("execute runbook 59") belongs to **M2 (#247)** and is out of scope
-> here — blocked until the restic gate in [runbook 59](59-authentik-backup.md) §1 passes.
+> here — the restic gate in [runbook 59](59-authentik-backup.md) §1 **passed 2026-12-27**, so
+> M2 is unblocked; only M2's Authentik backup work remains.
 
 ## What
 
@@ -30,8 +31,8 @@ This runbook executes **M1 — the off-site foundation**, the first milestone: n
 dependency. M1 delivers the B2 account and bucket with Object Lock, a least-privilege
 application key, and secrets in Key Vault. The restic proof (install + repo init + backup +
 restore — the exit gate) lives in [runbook 59](59-authentik-backup.md) §1, moved there per
-operator decision 2026-12-27. M2 (the Authentik pair, runbook 59) stays blocked until that
-gate passes. The Azure Blob POC is retired within M1 — backup files migrated (§4, done),
+operator decision 2026-12-27. M2 (the Authentik pair, runbook 59) is unblocked — the gate
+passed 2026-12-27; only M2's Authentik backup work remains. The Azure Blob POC is retired within M1 — backup files migrated (§4, done),
 account decommissioned (§5, done); OpenCode Blob path retired (dormant — K3s migration separate).
 
 ## 1. Backblaze account ✅ done 2026-12-27
@@ -41,7 +42,7 @@ are **operator-only console actions** — credentials are never shared in chat �
 gates everything below.
 
 > **Execution record — 2026-12-27:** account created in the B2 console by the operator
-> (login `jarek@bagnicki.net`). Billing/payment-method confirmed by the operator 2026-12-27.
+> (login `jarek@example.com` — real domain sanitized per repo security rules). Billing/payment-method confirmed by the operator 2026-12-27.
 
 ## 2. Bucket creation ✅ done 2026-12-27
 
@@ -179,7 +180,7 @@ B2 first; decommissioning is §5; corrected 2026-12-27 — **plain folder copy, 
 >   bucket-root repo `3467d6869a` was created in error. Both tar.gz were restored from snapshot
 >   `072b9464` (checksums re-verified) and uploaded as **plain files** under `opencode-backups/`
 >   via `b2 file upload`; download-back SHA256 verify — **both match**. The root repo files
->   remain locked by Object Lock compliance until ~2026-01-26 and can be deleted after that.
+>   remain locked by Object Lock compliance until ~2027-01-26 and can be deleted after that.
 >   **§4 complete.**
 
 ## 5. Decommissioning of the Storage Account ✅ done 2026-12-27
