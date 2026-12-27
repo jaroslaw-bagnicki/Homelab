@@ -48,7 +48,6 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 - [ ] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`).
 - [ ] Ansible collections installed; SSH identity loaded in `ssh-agent`.
 - [ ] AKV reachable from the controller (`Az` signed in) — §8 stages the OIDC client secret.
-- [ ] Offline custody media ready (§5): ADR 38 CA kit + Bitwarden `pwdman`.
 - [ ] Spare LXC identified for the §6 restore drill.
 
 ---
@@ -232,18 +231,9 @@ answers TLS from the edge only.
 
 ## 5. Init, unseal custody, and the seal/unseal rehearsal
 
-**Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
-
-```sh
-vault operator init -key-shares=5 -key-threshold=3
-```
-
-The output is **five unseal key shares and the initial root token — the most sensitive material
-in the lab. Never print it into a shared session, never commit it, never store it in AKV**
-(AKV is being decommissioned). Placeholders in this repo: `[REDACTED]` / `YOUR_TOKEN_HERE`.
-
-**Custody proposal (operator confirms at execution)** — no two shares in the same place, and the
-quorum (3 of 5) must survive the loss of `pve2`:
+**Custody first** (operator confirms at execution) — no two shares in the same place, and the
+quorum (3 of 5) must survive the loss of `pve2`. Have the destinations ready **before** init —
+its output is shown exactly once:
 
 | Material | Custody |
 |---|---|
@@ -253,6 +243,16 @@ quorum (3 of 5) must survive the loss of `pve2`:
 | Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with the offline shares |
 | OIDC client secret (§8) | AKV during setup (existing pattern); moves into Vault under a bootstrap prefix at #269 |
 | AppRole SecretIDs (§9) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
+
+**Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
+
+```sh
+vault operator init -key-shares=5 -key-threshold=3
+```
+
+The output is **five unseal key shares and the initial root token — the most sensitive material
+in the lab. Never print it into a shared session, never commit it, never store it in AKV**
+(AKV is being decommissioned). Placeholders in this repo: `[REDACTED]` / `YOUR_TOKEN_HERE`.
 
 **Post-init baseline** (with the initial root token):
 
