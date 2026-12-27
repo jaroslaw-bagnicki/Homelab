@@ -1,7 +1,7 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
-> ⚠ **Status: partially executed 2026-12-27 — §1–§3 done in the operator's console;
-> §4–§5 ⏸ pending, executed one section at a time with operator confirmation.**
+> ⚠ **Status: partially executed 2026-12-27 — §1–§4 done (§4 exit gate PASSED);
+> §5 ⏸ pending, executed one section at a time with operator confirmation.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (rewritten 2026-12-22) ·
@@ -93,9 +93,11 @@ credentials appear in the script. Capability list confirmed at execution:
 - uses your **existing authorized CLI session** (you ran `b2 account authorize` earlier) —
   no credentials in the script, none in env vars, arguments, files, or chat;
 - `b2 key create --bucket` restricts the key to `homelab-restic-bysxdb`, capabilities
-  exactly: `readBuckets`, `listFiles`, `readFiles`, `writeFiles`, `deleteFiles` — no
-  `bypassGovernance`, no `write*Retentions`/`write*LegalHolds`, no `writeBuckets`, no
-  `shareFiles`;
+  exactly: `listBuckets`, `listAllBucketNames`, `readBuckets`, `listFiles`, `readFiles`,
+  `writeFiles`, `deleteFiles` — no `bypassGovernance`, no `write*Retentions`/
+  `write*LegalHolds`, no `writeBuckets`, no `shareFiles`, no `deleteBuckets`
+  (`listBuckets` + `listAllBucketNames` added at §4 execution: the S3-compatible API
+  requires both for bucket-restricted keys — Head Bucket / SDK compatibility);
 - the create-key output is **captured into a variable, never displayed**; the keyID +
   application key go **directly into Key Vault** via Az PowerShell;
 - secret names derive from `$BucketName`: `b2-<bucket>-key-id`,
@@ -113,7 +115,7 @@ $BucketName = 'homelab-restic-bysxdb'
 
 # 1. create the scoped key — output captured into a variable, never displayed
 #    (your CLI prints one line: "<appKeyId> <appKeyValue>", space-separated)
-$out = b2 key create --bucket $BucketName "${BucketName}-backup" 'readBuckets,listFiles,readFiles,writeFiles,deleteFiles'
+$out = b2 key create --bucket $BucketName "${BucketName}-backup" 'listBuckets,listAllBucketNames,readBuckets,listFiles,readFiles,writeFiles,deleteFiles'
 $keyId, $appKey = $out -split ' '
 if (-not $keyId -or -not $appKey) { throw 'Unexpected key create output - nothing was stored. Report the error, not the output.' }
 
@@ -123,8 +125,9 @@ Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-k
 ```
 
 Capability mapping (Backblaze S3-compatible API docs): ListObjectsV2→`listFiles`,
-GetObject→`readFiles`, PutObject→`writeFiles`, DeleteObject→`deleteFiles` (needed for
-`forget --prune`), bucket checks→`readBuckets`.
+GetObject/HeadObject→`readFiles`, PutObject→`writeFiles`, DeleteObject→`deleteFiles`
+(needed for `forget --prune`), Head Bucket/List Buckets→`listBuckets` (+ `listAllBucketNames`
+for bucket-restricted keys — required for SDK compatibility), Get Bucket Location→`readBuckets`.
 
 Master key custody: keep the master application key secret offline (safe / password
 manager), never on a machine that runs backups. Do not use "Generate New Master Application
@@ -134,18 +137,25 @@ Key" in the console — it cancels the existing master key.
 > `b2 key create --bucket` with exactly the capability list above (operator's console,
 > existing authorized CLI session; output captured, never displayed). Both secrets stored
 > in Key Vault `homelab-bysxdb-kv`: `b2-homelab-restic-bysxdb-key-id` and
-> `b2-homelab-restic-bysxdb-application-key`. **§3 complete.**
+> `b2-homelab-restic-bysxdb-application-key`.
+>
+> **Amendment — 2026-12-27 (found at §4 execution):** the first key (`00323ba1124cb3c0000000006`,
+> without `listBuckets`/`listAllBucketNames`) got 403 Access Denied from restic's S3 calls —
+> the S3 API requires both for bucket-restricted keys. Key replaced with
+> `00323ba1124cb3c0000000009` (corrected capability list above; created and verified via the
+> b2 CLI, pair stored in KV as new secret versions, old key deleted). Orphan keys
+> `...0002`–`...0005` from repeated console pastes were deleted the same day; only `...0009`
+> exists. **§3 complete.**
 
-## 4. Install restic + prove the repo — EXIT GATE ⏸
+## 4. Install restic + prove the repo — EXIT GATE ✅ done 2026-12-27 — GATE PASSED
 
 restic has never been used in the homelab, so install it first on the LAN workstation
-(official binary from restic.net / github.com/restic/restic/releases for Windows x64;
-verify with `restic version`). This also satisfies runbook 59's "restic installed"
-precondition for M2.
+(`winget install --id restic.restic` — official binary, puts restic on PATH; verify with
+`restic version`). This also satisfies runbook 59's "restic installed" precondition for M2.
 
 Then, in one PowerShell session on that workstation — the repo password is generated
-here (masked prompt, stored in Key Vault), the B2 credentials looked up from Key Vault at
-execution time, nothing printed:
+here (CSPRNG, stored in Key Vault, never printed), the B2 credentials looked up from Key
+Vault at execution time, nothing printed:
 
 ```powershell
 # §4 — restic proof from the LAN workstation. One PowerShell session, start to finish.
@@ -153,9 +163,12 @@ execution time, nothing printed:
 $VaultName  = 'homelab-bysxdb-kv'
 $BucketName = 'homelab-restic-bysxdb'
 
-# repo password — generated here, at init: masked prompt, straight to Key Vault
-$repoPwd = Read-Host 'restic repo password (operator-generated)' -AsSecureString
-Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -SecretValue $repoPwd
+# repo password — generated here (operator instruction 2026-12-27): 32 bytes from the
+# CSPRNG, base64, stored straight to Key Vault; the value is never printed
+$bytes  = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+$pwd    = [Convert]::ToBase64String($bytes)
+$secure = ConvertTo-SecureString $pwd -AsPlainText -Force
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -SecretValue $secure
 
 # credentials from Key Vault into env vars — never printed
 $env:AWS_ACCESS_KEY_ID     = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -AsPlainText
@@ -174,9 +187,12 @@ restic backup $src --tag m1-gate
 restic restore latest --target "$env:TEMP\m1-gate-restore"
 restic snapshots
 
-# verify the restored file matches the source byte-for-byte
+# verify the restored file matches the source byte-for-byte — the hash comparison is
+# the gate (restic restore may exit 1 on Windows over a directory-timestamp metadata
+# error while all content restores fine; -Force is required because restic preserves
+# the Hidden attribute on restored directories)
 $hash = (Get-FileHash "$src\proof.txt").Hash
-$restored = Get-ChildItem "$env:TEMP\m1-gate-restore" -Recurse -Filter proof.txt | Select-Object -First 1
+$restored = Get-ChildItem "$env:TEMP\m1-gate-restore" -Recurse -Force -Filter proof.txt | Select-Object -First 1
 if (-not $restored -or (Get-FileHash $restored.FullName).Hash -ne $hash) { throw 'RESTORE MISMATCH - gate FAILED' }
 'RESTORE OK - hashes match'
 
@@ -190,6 +206,19 @@ Lock note: pruned packs are not reclaimable by B2 for up to 30 days after prune.
 **Gate passes when init + backup + restore (with content verification) all succeed from the
 LAN workstation.** M2 (#247) unblocks; runbook 59's `restic init` becomes a no-op (its
 idempotent guard).
+
+> **Execution record — 2026-12-27 (executed by the agent on the operator's workstation,
+> per operator instruction):** restic 0.20.0 installed via winget. Repo password generated
+> by CSPRNG script and stored in KV (`restic-homelab-restic-bysxdb-repo-key`, version
+> `6532f8d552084090a42c3075b4b4e68c`) — value never printed. **GATE PASSED:** `restic init`
+> created repository `9c1b842453` at
+> `s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/authentik`; backup snapshots
+> `ad11e90b` + `7fe936fd` (tag `m1-gate`, 23 B test file); restore content-verified —
+> SHA256 `6EC322A55863B3C826903846B8D77A8FBD5DDD555CCD30ADF937D58E6D46B4C3` identical
+> source vs restored. Two Windows quirks found and worked around: restic restore exits 1
+> on a directory-timestamp metadata error while all content restores (gate on the hash,
+> not the exit code), and restored directories keep the Hidden attribute
+> (`Get-ChildItem` needs `-Force`). **§4 complete — M2 (#247) unblocked.**
 
 ## 5. Azure Blob POC retirement ⏸ DESTRUCTIVE — explicit confirm per artifact
 
@@ -219,8 +248,8 @@ untouched — retirement waits.
 - [x] Object Lock mode resolved under §2: compliance accepted via ADR 50 amendment 2026-12-27 (retention 30 days confirmed)
 - [x] Scoped key created with exactly the §3 capability list (no `bypassGovernance`) (§3, 2026-12-27)
 - [x] Both B2 secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key (§3, 2026-12-27)
-- [ ] restic installed on the LAN workstation; repo password generated + stored in Key Vault (§4)
-- [ ] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (§4)**
+- [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (§4, 2026-12-27)
+- [x] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (§4, 2026-12-27 — GATE PASSED)**
 - [ ] Azure Blob POC retired (explicit confirm, §5)
 
 ## References
