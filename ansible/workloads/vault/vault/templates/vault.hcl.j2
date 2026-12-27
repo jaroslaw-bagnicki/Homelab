@@ -1,0 +1,25 @@
+# Rendered by the vault workload role (ADR 61, runbook 61 §4) — integrated Raft
+# storage, one TLS listener, UI enabled. disable_mlock is required for integrated
+# Raft storage and pairs with the guest's no-swap policy (runbook 61 §1): secret
+# material never pages to disk.
+
+storage "raft" {
+  path    = "{{ vault_data_dir }}"
+  node_id = "vault"
+}
+
+listener "tcp" {
+  address         = "0.0.0.0:8200"
+  cluster_address = "127.0.0.1:8201"
+  tls_cert_file   = "{{ vault_config_dir }}/vault.crt"
+  tls_key_file    = "{{ vault_config_dir }}/vault.key"
+}
+
+api_addr      = "https://{{ vault_domain }}"
+# Vault 2.x requires top-level cluster_addr for Raft (verified on 2.2.3 via
+# `vault operator diagnose`); the 1.x listener-level cluster_address alone no
+# longer satisfies it. Loopback is fine for a single-node lab.
+cluster_addr  = "{{ vault_cluster_addr }}"
+disable_mlock = true
+ui            = true
+log_level     = "Info"
