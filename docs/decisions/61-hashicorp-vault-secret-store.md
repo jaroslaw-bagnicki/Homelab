@@ -21,14 +21,16 @@ a forcing function of the deployment-authority split ("Vault planned, AKV today"
 [research 46 §1.4](../research/46-identity-and-access-stack.md) compared Vault, Infisical and
 Bitwarden Secrets Manager, and [research 22](../research/22-infisical-for-homelab-secret-management.md)
 evaluated Infisical in depth. Operator requirements set on 2026-12-27: free or under $20/year,
-secret scopes, OIDC for operator access; workload identities nice-to-have. Scope is
+secret scopes, OIDC for operator access; workload identities nice-to-have. A primary
+driver, stated the same day: **drop the public-cloud dependency** — self-hosted is
+preferred wherever it can be. Scope is
 machine/automation secrets only — the human password manager is settled separately
 ([ADR 58](58-bitwarden-lite-password-manager.md), [ADR 59](59-bitwarden-lite-implementation.md)).
 
 ## Decision
 
 1. **Adopt self-hosted HashiCorp Vault** as the fleet secret store replacing Azure Key Vault for
-   automation secrets.
+   automation secrets — driven by the goal of removing the lab's public-cloud dependency.
 2. **Run it on the fleet** — unprivileged LXC on a Proxmox node, static IP per
    [ADR 31](31-static-address-scheme.md); a single node plus a rehearsed restore is acceptable for
    the lab. Exact placement is an implementation choice for the setup issue (#268).
@@ -49,6 +51,9 @@ machine/automation secrets only — the human password manager is settled separa
 
 - Playbook runs no longer depend on Azure, a service principal or a WAN path; secrets are readable
   on the LAN alone.
+- Self-hostability becomes a standing filter for future candidates — SaaS-only secret stores are
+  excluded by this driver. BUSL-1.1 itself adds no cloud dependency: Vault runs entirely on the
+  fleet; the license watch concerns terms, not connectivity.
 - The store becomes a hard dependency of every playbook — unseal, backup and a rehearsed restore
   are mandatory, not optional (idea 14 risks).
 - A BUSL-1.1 license watch becomes a standing chore at upgrades; the four-year MPL-2.0 conversion
