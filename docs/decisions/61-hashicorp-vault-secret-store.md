@@ -79,7 +79,3 @@ machine/automation secrets only — the human password manager is settled separa
   credentials, no cheap OIDC for operators. Rejected.
 - **Stay on Azure Key Vault** — zero migration and off-site durability, but keeps the cloud
   dependency this workstream exists to remove. Rejected.
-
----
-
-> **Remember:** Register this ADR in `docs/decisions/README.md` (newest row at top)
