@@ -57,60 +57,44 @@ explicit confirm.
 Operator: console → Application Keys → delete keyID `00323ba1124cb3c0000000001` (verify the
 ID matches first), then remove its Bitwarden entry.
 
-## 3. Create the scoped key via the B2 API ⏸
+## 3. Create the scoped key via the B2 CLI ⏸
 
 Script below — reviewed with you before execution; you run it on the workstation.
-Capability list confirmed at execution:
+Requires Python + `pip install b2` (official Backblaze CLI) and Az PowerShell
+(`Connect-AzAccount` done beforehand). Capability list confirmed at execution:
 
-- master application key read from an environment variable or prompt — never printed,
-  never in chat;
-- `b2_authorize_account` + `b2_create_key`, bucket `homelab-restic-bysxdb`, capabilities
+- the master key is entered at the **CLI's own masked prompt** (`b2 authorize-account`
+  with no arguments prompts) — never in env vars, command arguments, files, or chat;
+- `b2 create-key --bucket` restricts the key to `homelab-restic-bysxdb`, capabilities
   exactly: `readBuckets`, `listFiles`, `readFiles`, `writeFiles`, `deleteFiles` — no
   `bypassGovernance`, no `write*Retentions`/`write*LegalHolds`, no `writeBuckets`, no
   `shareFiles`;
-- the resulting keyID + application key written **directly into Key Vault** (§4) via Az
-  PowerShell — secrets path is prompt → Key Vault only, never chat/files/commits.
+- the `--json` output is **captured into a variable, never displayed**, and the resulting
+  keyID + application key are written **directly into Key Vault** (§4) via Az PowerShell —
+  secrets path is prompt → variable → Key Vault only, never chat/files/commits.
 
 ```powershell
-# §3 — create the bucket-scoped B2 key, store it in Key Vault. Run on the operator
-# workstation. Credentials come from the environment only — never printed, never written
-# to disk, never committed. Requires Az PowerShell (Connect-AzAccount done beforehand).
+# §3 — create the bucket-scoped B2 key via the official B2 CLI, store it in Key Vault.
+# Run on the operator workstation. The CLI prompts for the master key with masked input —
+# no credentials in env vars, arguments, files, or chat. Requires: pip install b2,
+# Az PowerShell (Connect-AzAccount done beforehand).
 param(
   [string]$VaultName  = 'homelab-bysxdb-kv',
   [string]$BucketName = 'homelab-restic-bysxdb'
 )
 
-if (-not $env:B2_MASTER_KEY_ID -or -not $env:B2_MASTER_APPLICATION_KEY) {
-  throw 'Set $env:B2_MASTER_KEY_ID and $env:B2_MASTER_APPLICATION_KEY first (offline master key).'
-}
+# 1. authorize — the CLI prompts for keyID + application key (masked input)
+b2 authorize-account
 
-$basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(
-  "${env:B2_MASTER_KEY_ID}:${env:B2_MASTER_APPLICATION_KEY}"))
-$auth = Invoke-RestMethod -Method Post `
-  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_authorize_account' `
-  -Headers @{ Authorization = "Basic $basic" }
-$h = @{ Authorization = $auth.authorizationToken; 'Content-Type' = 'application/json' }
+# 2. create the scoped key; --json output is captured into a variable, never displayed
+$key = b2 create-key --bucket $BucketName 'homelab-restic-bysxdb-backup' `
+  'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' --json | ConvertFrom-Json
 
-$bucket = (Invoke-RestMethod -Method Post `
-  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_list_buckets' -Headers $h `
-  -Body (@{ accountId = $auth.accountId; bucketName = $BucketName } | ConvertTo-Json)).buckets[0]
-
-$key = Invoke-RestMethod -Method Post `
-  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_create_key' -Headers $h `
-  -Body (@{
-    accountId    = $auth.accountId
-    keyName      = 'homelab-restic-bysxdb-backup'
-    bucketId     = $bucket.bucketId
-    capabilities = @('readBuckets', 'listFiles', 'readFiles', 'writeFiles', 'deleteFiles')
-  } | ConvertTo-Json)
-
-# straight into Key Vault — the application key is never printed
+# 3. straight into Key Vault — the application key is never printed
 Set-AzKeyVaultSecret -VaultName $VaultName -Name 'b2-homelab-restic-bysxdb-key-id' `
   -SecretValue (ConvertTo-SecureString $key.keyId -AsPlainText -Force)
 Set-AzKeyVaultSecret -VaultName $VaultName -Name 'b2-homelab-restic-bysxdb-application-key' `
   -SecretValue (ConvertTo-SecureString $key.applicationKey -AsPlainText -Force)
-
-Remove-Item Env:B2_MASTER_APPLICATION_KEY -ErrorAction SilentlyContinue
 ```
 
 Capability mapping (Backblaze S3-compatible API docs): ListObjectsV2→`listFiles`,
