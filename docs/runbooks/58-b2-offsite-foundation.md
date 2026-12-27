@@ -102,13 +102,13 @@ $BucketName = 'homelab-restic-bysxdb'
 b2 authorize-account
 
 # 2. create the scoped key; --json output is captured into a variable, never displayed
-$key = b2 create-key --bucket $BucketName 'homelab-restic-bysxdb-backup' `
+$key = b2 create-key --bucket $BucketName "${BucketName}-backup" `
   'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' --json | ConvertFrom-Json
 
 # 3. straight into Key Vault — the application key is never printed
-Set-AzKeyVaultSecret -VaultName $VaultName -Name 'b2-homelab-restic-bysxdb-key-id' `
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" `
   -SecretValue (ConvertTo-SecureString $key.keyId -AsPlainText -Force)
-Set-AzKeyVaultSecret -VaultName $VaultName -Name 'b2-homelab-restic-bysxdb-application-key' `
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" `
   -SecretValue (ConvertTo-SecureString $key.applicationKey -AsPlainText -Force)
 ```
 
@@ -118,9 +118,10 @@ GetObject→`readFiles`, PutObject→`writeFiles`, DeleteObject→`deleteFiles` 
 
 ## 6. Secrets in Key Vault `homelab-bysxdb-kv` ⏸
 
-Az PowerShell only (`az` CLI banned in this repo). Names to confirm at execution:
-`b2-homelab-restic-bysxdb-key-id`, `b2-homelab-restic-bysxdb-application-key`, plus the
-restic repo password (**operator-generated**, `restic-homelab-restic-bysxdb-repo-key`).
+Az PowerShell only (`az` CLI banned in this repo). Secret names **derive from the bucket
+name** (set once as `$BucketName` in §5 — a bucket rename changes one line, everything
+follows): `b2-<bucket>-key-id`, `b2-<bucket>-application-key`, plus the restic repo
+password (**operator-generated**, `restic-<bucket>-repo-key`).
 Never printed, never committed; looked up at execution time only.
 
 Master key custody: you keep the master application key secret offline (safe / password
