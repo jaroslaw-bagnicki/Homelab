@@ -327,15 +327,17 @@ answers TLS from the edge only.
 
 ## 5. Init, unseal custody, and the seal/unseal rehearsal
 
-**Custody first** (operator confirms at execution) — no two shares in the same place, and the
-quorum (3 of 5) must survive the loss of `pve2`. Have the destinations ready **before** init —
-its output is shown exactly once:
+**Custody first** (operator confirms at execution) — each share in a different place, so the
+quorum (2 of 3) survives the loss of any one place (`pve2` itself holds no shares). Amended
+2026-12-27 by operator ruling during execution: **3 shares, threshold 2** (the authored
+5-shares/threshold-3 table grouped shares per place and contradicted this prose). Have the
+destinations ready **before** init — its output is shown exactly once:
 
 | Material | Custody |
 |---|---|
-| Unseal shares 1–2 | Offline — the ADR 38 CA kit (IronKey/stick), beside the root-key custody |
-| Unseal shares 3–4 | Bitwarden `pwdman` secure notes ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) |
-| Unseal share 5 | Sealed envelope, off-site |
+| Unseal share 1 | Offline — the ADR 38 CA kit (IronKey/stick), beside the root-key custody |
+| Unseal share 2 | Bitwarden `pwdman` secure notes ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) |
+| Unseal share 3 | Sealed envelope, off-site |
 | Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with the offline shares |
 | OIDC client secret (§8) | Written directly into Vault's encrypted storage at §8 — no intermediate store |
 | AppRole SecretIDs (§9) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
@@ -343,10 +345,10 @@ its output is shown exactly once:
 **Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
 
 ```sh
-vault operator init -key-shares=5 -key-threshold=3
+vault operator init -key-shares=3 -key-threshold=2
 ```
 
-The output is **five unseal key shares and the initial root token — the most sensitive material
+The output is **three unseal key shares and the initial root token — the most sensitive material
 in the lab. Never print it into a shared session, never commit it, never store it in AKV**
 (AKV is being decommissioned). Placeholders in this repo: `[REDACTED]` / `YOUR_TOKEN_HERE`.
 
@@ -361,9 +363,8 @@ vault audit enable file file_path=stdout        # who read what → journald →
 
 ```sh
 # after any guest/host reboot the service is up but SEALED — an operator unseals:
-vault operator unseal <share-1>     # enter shares one at a time, threshold 3
+vault operator unseal <share-1>     # enter shares one at a time, threshold 2
 vault operator unseal <share-2>
-vault operator unseal <share-3>
 vault status                        # Sealed: false
 ```
 
@@ -373,7 +374,7 @@ vault status                        # Sealed: false
 vault operator seal                 # seal with the operator token
 vault status                        # Sealed: true; reads refused
 sudo systemctl restart vault        # service restarts — comes up sealed
-vault operator unseal <share-1> …   # re-unseal with 3 shares
+vault operator unseal <share-1> …   # re-unseal with 2 shares
 vault status                        # Sealed: false; a canary read works
 ```
 
@@ -574,7 +575,7 @@ per-§ **Execution record** blockquotes).
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
-- [ ] §5 init done; 5 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
+- [ ] §5 init done; 3 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
 - [ ] §7 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [ ] §8 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
