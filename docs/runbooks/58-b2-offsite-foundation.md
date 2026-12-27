@@ -63,15 +63,17 @@ runbook, not in ADRs, plans, or the issue.
 > share any files with any origin" (default). **Object Lock dialog: the "Default Retention
 > Policy for Bucket" field is EMPTY — no default retention days are set — and no
 > Governance/Compliance mode selector is visible in this panel.**
+>
+> **Update — 2026-12-27 (operator screenshot):** bucket card now shows **"Object Lock:
+> Default 30 Days"** — default retention 30 days **confirmed**. Mode (Governance/Compliance)
+> is still not displayed anywhere in the console.
 
-**Still to verify under this step (operator decision 2026-12-27):** (1) **default retention
-= 30 days** — the Object Lock panel's retention field is currently **empty**; enter `30`
-and Save changes. (2) **mode = Governance** — no mode selector is visible in the Object
-Lock panel; if a Governance/Compliance option appears when setting the retention, choose
-**Governance** (Compliance cannot be relaxed). Operator: bucket →
-Object Lock panel. If the console offers no mode option, the mode gets verified via the
-API once the §3 key exists (it holds `readBuckets`). **§2 is complete only when both
-settings are confirmed.**
+**Still to verify under this step:** **mode = Governance** (ADR 50). Default retention
+30 days is **confirmed** (bucket card shows "Object Lock: Default 30 Days", 2026-12-27).
+No Governance/Compliance mode indicator is visible in the console; if a mode option
+appears anywhere, it must read **Governance** (Compliance cannot be relaxed). Otherwise
+the mode gets verified via the API once the §3 key exists (it holds `readBuckets`).
+**§2 is complete only when the mode is confirmed.**
 
 ## 3. Create the scoped key and store the secrets ⏸
 
@@ -210,7 +212,7 @@ untouched — retirement waits.
 ## Verification Checklist
 
 - [ ] Billing confirmed on the B2 account (§1)
-- [ ] Object Lock verified under §2: mode Governance + default retention 30 days
+- [ ] Object Lock mode = Governance confirmed under §2 (default retention 30 days confirmed on bucket card 2026-12-27)
 - [ ] Scoped key created with exactly the §3 capability list (no `bypassGovernance`)
 - [ ] All three secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key, repo password (§3)
 - [ ] restic installed on the LAN workstation (§4)
