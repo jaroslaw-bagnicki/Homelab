@@ -174,7 +174,7 @@ Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key"
 $env:AWS_ACCESS_KEY_ID     = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -AsPlainText
 $env:AWS_SECRET_ACCESS_KEY = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -AsPlainText
 $env:RESTIC_PASSWORD       = Get-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -AsPlainText
-$env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}/authentik"
+$env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}"
 
 # test payload with known content
 $src = "$env:TEMP\m1-gate-src"
@@ -204,8 +204,10 @@ Retention per ADR 02 amendment: `restic forget --keep-daily 30 --keep-monthly 12
 Lock note: pruned packs are not reclaimable by B2 for up to 30 days after prune.
 
 **Gate passes when init + backup + restore (with content verification) all succeed from the
-LAN workstation.** M2 (#247) unblocks; runbook 59's `restic init` becomes a no-op (its
-idempotent guard).
+LAN workstation.** M2 (#247) unblocks. The gate repo is generic — bucket root, no
+workload-specific prefix. The Authentik repo setup (its own `restic init` at the
+`authentik/` prefix) belongs to **runbook 59, authored at M2** — not to this runbook
+(operator decision 2026-12-27).
 
 > **Execution record — 2026-12-27 (executed by the agent on the operator's workstation,
 > per operator instruction):** restic 0.20.0 installed via winget. Repo password generated
@@ -219,6 +221,14 @@ idempotent guard).
 > on a directory-timestamp metadata error while all content restores (gate on the hash,
 > not the exit code), and restored directories keep the Hidden attribute
 > (`Get-ChildItem` needs `-Force`). **§4 complete — M2 (#247) unblocked.**
+>
+> **Boundary correction — 2026-12-27 (operator decision):** the executed gate ran with the
+> `authentik/` prefix (pre-correction script), so a restic repo already exists at
+> `authentik/` in the bucket (repo `9c1b842453`, password in KV). Object Lock compliance
+> mode prevents removing it before the 30-day retention expires. The §4 script now uses the
+> bucket root for the generic gate; **runbook 59 (authored at M2) must account for the
+> pre-existing `authentik/` repo** — its `restic init` there is a no-op and the repo is
+> valid and usable as-is.
 
 ## 5. Azure Blob POC retirement ⏸ DESTRUCTIVE — explicit confirm per artifact
 
