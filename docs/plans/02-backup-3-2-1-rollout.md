@@ -81,9 +81,10 @@ blocks.
   retention** (ADR 50); concrete name/endpoint in
   [runbook 58](../runbooks/58-b2-offsite-foundation.md) — bucket names are transient,
   runbooks only.
-- Bucket-scoped application key: `listKeys`, `readFiles`, `writeFiles`, `deleteFiles` — **no
-  `bypassGovernance`** (that stays with the offline master key; its custody is the real ransomware
-  guard).
+- Bucket-scoped application key, least privilege, **no `bypassGovernance`** (that stays with
+  the offline master key; its custody is the real ransomware guard) — exact capability list
+  in [runbook 58](../runbooks/58-b2-offsite-foundation.md) §3 (execution-time detail,
+  runbooks only).
 - Secrets in Azure Key Vault `homelab-bysxdb-kv`: the B2 S3 credentials + the restic repo key —
   looked up at execution, never printed.
 - **Retire the Azure Blob POC** per [runbook 58](../runbooks/58-b2-offsite-foundation.md) §5:
