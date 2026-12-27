@@ -97,10 +97,6 @@ pct start 218
 > (`fleetadm@192.168.2.202`) with a fresh step-ca `automation` certificate (pinned agent
 > socket `/tmp/fleet-automation.sock`):
 >
-> - **ID discrepancy resolved before any host change:** the delegation task named LXC 251 /
->   `.251`; the operator ruled the runbook value authoritative — **LXC 218 / `.218`** (`25x`
->   reserved for VMs per the 2026-12-27 ruling recorded in issue #268). All checks below ran
->   read-only until that ruling and the §1 go-ahead arrived.
 > - Pre-flight detection on `pve2` (re-run immediately before create): `pct list` shows only
 >   `217 pwdman` + `250 auth` running, `qm list` empty, `pct config 218` →
 >   "Configuration file 'nodes/pve2/lxc/218.conf' does not exist" — no `218`; `.218`
