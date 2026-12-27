@@ -15,15 +15,21 @@
 
 ## What
 
-End-to-end M1 of plan 02 / #241: B2 account, bucket with Object Lock, a bucket-scoped
-application key, secrets in Azure Key Vault, **restic installed** (never used in the homelab
-so far) with a repo initialized and backup + restore proven from a LAN workstation — the
-exit gate; M2 (#247, runbook 59) stays blocked until it passes — the Azure Blob POC retired
-(§6, destructive), tracker/docs aligned (§7), and milestone closeout (§8).
+[plan 02](../plans/02-backup-3-2-1-rollout.md) is the sequencing plan for the lab's 3-2-1
+backup rule ([ADR 49](../decisions/49-backup-3-2-1-strategy.md)): three copies of the data —
+live on the node, a local copy on the NAS, an off-site copy in Backblaze B2
+([ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)) — rolled out in a fixed milestone
+order, so the destructive TrueNAS cutover (M3) never starts without a restore-proven
+off-site safety net. Each milestone names an exit gate; later milestones stay blocked until
+earlier gates pass.
 
-Bucket name: `homelab-restic` is globally taken on B2 (names are unique across all
-customers), so the bucket is **`homelab-restic-bysxdb`** — `bysxdb` suffix per the Key Vault
-naming convention.
+This runbook executes **M1 — the off-site foundation**, the first milestone: no hardware
+dependency, and the cheapest end-to-end proof that restic → B2 works before anything
+destructive begins. M1 delivers the B2 account and bucket with Object Lock, a least-privilege
+application key, secrets in Key Vault, restic installed on a LAN workstation, and a repo
+with backup + restore proven from that workstation — the exit gate. M2 (the Authentik pair,
+runbook 59) stays blocked until the gate passes. The Azure Blob POC is retired within M1
+(§6, destructive).
 
 ## Current state (facts, 2026-12-27)
 
