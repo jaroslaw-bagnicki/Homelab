@@ -1,13 +1,13 @@
 # Authentik backup pair, restore rehearsal, rebuild gate
 
-> ⚠ **Provenance.** §1 moved from runbook 58 on 2026-12-27 (operator decision) — **executed,
-> GATE PASSED**. §2 moved verbatim from runbook 54 §10 (via the short-lived runbook 55) on
+> ⚠ **Provenance.** §1 moved from runbook 58 on 2026-12-27 (operator decision) — **executed**.
+> §2 moved verbatim from runbook 54 §10 (via the short-lived runbook 55) on
 > 2026-12-20 — **authored, NOT executed**, every step ⏸ operator confirmation. Decisions:
 > [ADR 44](../decisions/44-authentik-identity-provider.md) item 7 ·
 > [ADR 49](../decisions/49-backup-3-2-1-strategy.md) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md).
 
-## 1. Install restic + prove the repo ✅ done 2026-12-27 — GATE PASSED
+## 1. Install restic + prove the repo ✅ done 2026-12-27
 
 (moved from runbook 58 §4, operator decision 2026-12-27)
 
@@ -73,7 +73,7 @@ sections.
 > **Execution record — 2026-12-27 (executed by the agent on the operator's workstation,
 > per operator instruction):** restic 0.20.0 installed via winget. Repo password generated
 > by CSPRNG script and stored in KV (`restic-homelab-restic-bysxdb-repo-key`, version
-> `6532f8d552084090a42c3075b4b4e68c`) — value never printed. **GATE PASSED:** `restic init`
+> `6532f8d552084090a42c3075b4b4e68c`) — value never printed. `restic init`
 > created repository `9c1b842453` at
 > `s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/authentik`; backup snapshots
 > `ad11e90b` + `7fe936fd` (tag `m1-gate`, 23 B test file); restore content-verified —
@@ -148,7 +148,7 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-- [x] restic installed; repo password in KV; gate init + backup + restore content-verified (§1, 2026-12-27 — GATE PASSED)
+- [x] restic installed; repo password in KV; gate init + backup + restore content-verified (§1, 2026-12-27)
 - [ ] Backup pair taken to B2; restore rehearsal done; rebuild gate proven; RTO recorded (§2)
 
 ## Follow-ups
