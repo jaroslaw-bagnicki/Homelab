@@ -111,7 +111,7 @@ pct list; qm list
 
 pct create 218 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
   --hostname vault --unprivileged 1 --features nesting=1 \
-  --cores 1 --memory 1024 --swap 1024 \
+  --cores 1 --memory 1024 --swap 0 \
   --rootfs local-lvm:8 \
   --net0 name=eth0,bridge=vmbr0,ip=192.168.2.218/24,gw=192.168.2.1 \
   --onboot 1
@@ -125,6 +125,9 @@ pct start 218
   needs (runbook 60 §1).
 - **Sizing** — 1 core / 1 GiB, consistent with the `pwdman` precedent (runbook 60 §1); Vault's
   Raft backend is small. Raise later with `pct set 218 --memory …` if measurements demand it.
+- **No swap (`--swap 0`)** — HashiCorp's [production hardening](https://developer.hashicorp.com/vault/docs/concepts/production-hardening)
+  requires that secret material never pages to disk; with `disable_mlock = true` (§4, required for
+  integrated Raft storage) swap must stay off.
 - **Address `.218`** — per the operator ruling in Decisions §1: `25x` (`.250–.254`) is reserved
   for VMs; `.218` is a free `21x` address, VMID = last octet (ADR 31).
 - **`--rootfs local-lvm:8`** — `pve2` is ext4/LVM-thin (runbook 42); the zfspool migration (#191)
@@ -228,8 +231,10 @@ The role enforces:
   upgrade** (ADR 61 §5): BUSL-1.1 terms are re-read before any version bump; a change that
   breaks lab use triggers re-evaluation — OpenBao remains the named fallback.
 - **Dedicated system user `vault`**; layout `/opt/vault/{data,config,backup}` (data owned by
-  `vault`, config root-owned). `disable_mlock = true` — the LXC restricts `mlock`, standard for
-  containers.
+  `vault`, config root-owned) — HashiCorp production hardening: dedicated unprivileged service
+  account, Vault the only main process on the guest. `disable_mlock = true` — required with
+  integrated Raft storage (BoltDB mmap); paired with no swap (§1) so secret material never
+  pages to disk.
 - **`vault.hcl`** — integrated Raft storage, one TLS listener, UI enabled:
 
   ```hcl
@@ -538,6 +543,8 @@ Authored, NOT executed — every box stays unchecked until the execution run rec
   [runbook 37 — internal access stack](37-deploy-internal-access-stack.md)
 - Upstream: [Vault documentation](https://developer.hashicorp.com/vault/docs) ·
   [Vault install](https://developer.hashicorp.com/vault/install) ·
+  [Production hardening](https://developer.hashicorp.com/vault/docs/concepts/production-hardening)
+  (dedicated host, bare metal > VM > container, no swap, unprivileged service account) ·
   [OIDC auth method](https://developer.hashicorp.com/vault/docs/auth/jwt) ·
   [AppRole auth method](https://developer.hashicorp.com/vault/docs/auth/approle) ·
   [Integrated storage snapshots](https://developer.hashicorp.com/vault/docs/commands/operator/raft)
