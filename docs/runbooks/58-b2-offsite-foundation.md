@@ -112,13 +112,14 @@ $VaultName  = 'homelab-bysxdb-kv'
 $BucketName = 'homelab-restic-bysxdb'
 
 # 1. create the scoped key — output captured into a variable, never displayed
-#    (your CLI prints JSON by default, same as b2 bucket get did)
-$k = b2 key create --bucket $BucketName "${BucketName}-backup" 'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' | ConvertFrom-Json
-if (-not $k.applicationKeyId -or -not $k.applicationKey) { throw 'Unexpected key create output - nothing was stored. Report the error, not the output.' }
+#    (your CLI prints one line: "<appKeyId> <appKeyValue>", space-separated)
+$out = b2 key create --bucket $BucketName "${BucketName}-backup" 'readBuckets,listFiles,readFiles,writeFiles,deleteFiles'
+$keyId, $appKey = $out -split ' '
+if (-not $keyId -or -not $appKey) { throw 'Unexpected key create output - nothing was stored. Report the error, not the output.' }
 
 # 2. straight into Key Vault — nothing is printed
-Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -SecretValue (ConvertTo-SecureString $k.applicationKeyId -AsPlainText -Force)
-Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -SecretValue (ConvertTo-SecureString $k.applicationKey -AsPlainText -Force)
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -SecretValue (ConvertTo-SecureString $keyId -AsPlainText -Force)
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -SecretValue (ConvertTo-SecureString $appKey -AsPlainText -Force)
 
 # 3. restic repo password — operator-generated, masked prompt, straight to Key Vault
 $repoPwd = Read-Host 'restic repo password (operator-generated)' -AsSecureString
