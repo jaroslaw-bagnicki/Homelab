@@ -153,7 +153,7 @@ CA trust until §3 configures it; drop the key and return to certificates after 
 >   loaded for §3's first Ansible run and is dropped after §3 per the note above (re-import
 >   if the 1 h lifetime expires first).
 
-## 3. Ansible base provision
+## 3. Ansible base provision ✅ done 2026-12-27
 
 Enroll the guest in `ansible/inventory.ini` (`[proxmox_guests]`, host `vault`,
 `192.168.2.218`) with `ansible/host_vars/vault.yml`, then from the repo root on a LAN
@@ -201,6 +201,32 @@ Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the wo
 
 **Verify:** playbook run clean; `ssh fleetadm@192.168.2.218 'sudo ufw status'` shows `22/tcp`
 ALLOW from `192.168.2.0/24` and `8200/tcp` ALLOW from `192.168.2.240` only; fluent-bit active.
+
+> **Execution record — 2026-12-27** · executed from the VS Code devcontainer
+> (`docker exec -u vscode funny_goodall`); the branch tree was staged at `/tmp/vault-exec`
+> (the Vibe worktree is not bind-mounted into the container), `AZURE_*` controller principal
+> staged from AKV (values never printed); `ansible-lint` on the new playbook passed
+> (0 failures, production profile) before the run:
+>
+> - **First run hit the documented allow-list wall** at
+>   `security : Sign the host public key on the controller` (`ok=69 changed=31 failed=1`):
+>   step-ca refused `dns name "vault" not allowed` — the live CA SSH host allow-list
+>   predated the guest (same wall runbook 54 §3 hit for `auth`, runbook 60 §3 for `pwdman`).
+> - **Fix (operator-confirmed):** re-ran `ansible/workloads/step-ca/step-ca-playbook.yml`
+>   on `ca` over the `automation` certificate (`ok=81 changed=3 failed=0`) — the allow-list
+>   is generated from inventory groups (`step_ca_ssh_hosts` in `host_vars/ca.yml`), so the
+>   live policy now lists `vault` + `192.168.2.218` (verified in
+>   `/etc/step-ca/config/ca.json`; retired `nas`/`.209` correctly absent). No step-ca
+>   restart was needed — the provisioner settings were already active.
+> - **Re-run clean:** `ok=85 changed=22 failed=0` — host certificate signed and installed
+>   (`/etc/ssh/ssh_host_ed25519_key-cert.pub`); sshd hardening drop-in
+>   (`PasswordAuthentication no`, `TrustedUserCAKeys`, `AuthorizedPrincipalsFile`); UFW
+>   active with `22/tcp` ALLOW from `192.168.2.0/24`, `8200/tcp` ALLOW from `192.168.2.240`
+>   only, `80/tcp` DENY; fail2ban active (sshd jail); fluent-bit active.
+> - **Identity returned to certificates:** the break-glass fleet key was used for the first
+>   connections only and dropped after the run; `ssh fleetadm@192.168.2.218
+>   'sudo -n whoami'` → `root` over the step-ca `automation` certificate (strict host key
+>   checking); fleet-wide cert path re-verified on `pve2` and `ca`.
 
 ## 4. Install Vault — the `vault` workload recipe
 
@@ -511,7 +537,7 @@ per-§ **Execution record** blockquotes).
 
 - [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
-- [ ] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
+- [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [ ] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [ ] §5 init done; 5 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
