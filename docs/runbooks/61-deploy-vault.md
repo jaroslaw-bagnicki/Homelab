@@ -47,7 +47,6 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 
 - [ ] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`).
 - [ ] Ansible collections installed; SSH identity loaded in `ssh-agent`.
-- [ ] AKV reachable from the controller (`Az` signed in) — §8 stages the OIDC client secret.
 
 ---
 
@@ -240,7 +239,7 @@ its output is shown exactly once:
 | Unseal shares 3–4 | Bitwarden `pwdman` secure notes ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) |
 | Unseal share 5 | Sealed envelope, off-site |
 | Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with the offline shares |
-| OIDC client secret (§8) | AKV during setup (existing pattern); moves into Vault under a bootstrap prefix at #269 |
+| OIDC client secret (§8) | Written directly into Vault's encrypted storage at §8 — no intermediate store |
 | AppRole SecretIDs (§9) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
 
 **Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
@@ -360,9 +359,11 @@ is bound to a group, so non-members never receive a token Vault would accept.
      verify the exact claim shape against the live provider at execution).
    - Declare the provider/application as a **blueprint** in `blueprints/` so the app is
      reproducible from Git (runbook 57 §1 pattern).
-2. **Stage the client ID/secret** in AKV `homelab-bysxdb-kv` (proposed names:
-   `authentik-vault-client-id`, `authentik-vault-client-secret`) via masked prompts — values
-   never printed, never committed. They move into Vault itself at #269.
+2. **Capture the client ID/secret and write them straight into Vault** — no intermediate
+   store: AKV is being decommissioned and takes no new secrets (ADR 61). In the same
+   session, create the provider, then write the config (step 3) with the secret transiting
+   a root-only `0600` temp file, shredded after — never on a command line, never in shell
+   history, never printed. Once written, the secret lives in Vault's own encrypted storage.
 3. **Vault side** (operator token):
 
    ```sh
