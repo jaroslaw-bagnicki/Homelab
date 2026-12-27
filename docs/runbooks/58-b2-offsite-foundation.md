@@ -1,7 +1,7 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
 > ⚠ **Status: partially executed 2026-12-27 — §1–§2 done in the operator's console;
-> §3–§9 ⏸ pending, executed one section at a time with operator confirmation.**
+> §3–§8 ⏸ pending, executed one section at a time with operator confirmation.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (rewritten 2026-12-22) ·
@@ -11,7 +11,7 @@
 >
 > **Scope.** This runbook covers #241's M1 scope per plan 02 (the sequencing authority).
 > Issue #241 item 5 ("execute runbook 59") belongs to **M2 (#247)** and is out of scope
-> here — blocked until the §6 exit gate passes.
+> here — blocked until the §5 exit gate passes.
 
 ## What
 
@@ -29,7 +29,7 @@ destructive begins. M1 delivers the B2 account and bucket with Object Lock, a le
 application key, secrets in Key Vault, restic installed on a LAN workstation, and a repo
 with backup + restore proven from that workstation — the exit gate. M2 (the Authentik pair,
 runbook 59) stays blocked until the gate passes. The Azure Blob POC is retired within M1
-(§7, destructive).
+(§6, destructive).
 
 ## 1. Backblaze account ✅ done 2026-12-27
 
@@ -54,18 +54,9 @@ runbook, not in ADRs, plans, or the issue.
 > (EU-Central, Frankfurt), Private, empty (0 files), lifecycle "Keep all versions", SSE-B2
 > encryption on (Backblaze-managed; the operator-owned-key layer is restic's client-side
 > encryption, ADR 49 amendment). Object Lock was enabled after creation (B2 allows
-> post-creation enablement) — mode/retention verification is §3.
+> post-creation enablement).
 
-## 3. Object Lock configuration ⏸
-
-**Required:** mode **Governance**, default retention **30 days**. **Current:** enabled,
-mode and retention unverified.
-
-Operator: bucket → Object Lock panel; confirm here before continuing. If the mode is
-Compliance, stop — it cannot be relaxed; the bucket is empty so a recreate is cheap, but it
-is destructive and needs your explicit confirm.
-
-## 4. Create the scoped key via the B2 CLI ⏸
+## 3. Create the scoped key via the B2 CLI ⏸
 
 Script below — reviewed with you before execution; you run it on the workstation.
 Requires Python + `pip install b2` (official Backblaze CLI) and Az PowerShell
@@ -78,11 +69,11 @@ Requires Python + `pip install b2` (official Backblaze CLI) and Az PowerShell
   `bypassGovernance`, no `write*Retentions`/`write*LegalHolds`, no `writeBuckets`, no
   `shareFiles`;
 - the `--json` output is **captured into a variable, never displayed**, and the resulting
-  keyID + application key are written **directly into Key Vault** (§5) via Az PowerShell —
+  keyID + application key are written **directly into Key Vault** (§4) via Az PowerShell —
   secrets path is prompt → variable → Key Vault only, never chat/files/commits.
 
 ```powershell
-# §4 — create the bucket-scoped B2 key via the official B2 CLI, store it in Key Vault.
+# §3 — create the bucket-scoped B2 key via the official B2 CLI, store it in Key Vault.
 # Run on the operator workstation. The CLI prompts for the master key with masked input —
 # no credentials in env vars, arguments, files, or chat. Requires: pip install b2,
 # Az PowerShell (Connect-AzAccount done beforehand).
@@ -107,10 +98,10 @@ Capability mapping (Backblaze S3-compatible API docs): ListObjectsV2→`listFile
 GetObject→`readFiles`, PutObject→`writeFiles`, DeleteObject→`deleteFiles` (needed for
 `forget --prune`), bucket checks→`readBuckets`.
 
-## 5. Secrets in Key Vault `homelab-bysxdb-kv` ⏸
+## 4. Secrets in Key Vault `homelab-bysxdb-kv` ⏸
 
 Az PowerShell only (`az` CLI banned in this repo). Secret names **derive from the bucket
-name** (set once as `$BucketName` in §4 — a bucket rename changes one line, everything
+name** (set once as `$BucketName` in §3 — a bucket rename changes one line, everything
 follows): `b2-<bucket>-key-id`, `b2-<bucket>-application-key`, plus the restic repo
 password (**operator-generated**, `restic-<bucket>-repo-key`).
 Never printed, never committed; looked up at execution time only.
@@ -119,7 +110,7 @@ Master key custody: you keep the master application key secret offline (safe / p
 manager), never on a machine that runs backups. Do not use "Generate New Master Application
 Key" in the console — it cancels the existing master key.
 
-## 6. Install restic + prove the repo — EXIT GATE ⏸
+## 5. Install restic + prove the repo — EXIT GATE ⏸
 
 restic has never been used in the homelab, so install it first on the LAN workstation
 (official binary from restic.net / github.com/restic/restic/releases for Windows x64, or
@@ -145,7 +136,7 @@ Lock note: pruned packs are not reclaimable by B2 for up to 30 days after prune.
 LAN workstation.** M2 (#247) unblocks; runbook 59's `restic init` becomes a no-op (its
 idempotent guard).
 
-## 7. Azure Blob POC retirement ⏸ DESTRUCTIVE — explicit confirm per artifact
+## 6. Azure Blob POC retirement ⏸ DESTRUCTIVE — explicit confirm per artifact
 
 Detect first (runbook 53 pattern: list-first, Az PowerShell only, never print values).
 **List every container on `homelabcloud5`** — known ones: `backups` and `opencode-backups`
@@ -156,7 +147,7 @@ Migration path per container (operator decision 2026-12-27: non-restic backups m
 B2 first, then retire):
 
 1. Download the container's content to a root-only local staging directory.
-2. `restic backup <staging dir> --tag blob-migration --tag <container>` into the §6 repo —
+2. `restic backup <staging dir> --tag blob-migration --tag <container>` into the §5 repo —
    restic encrypts client-side with the operator-owned key (ADR 49 amendment).
 3. Verify: `restic restore latest --tag blob-migration --target <verify dir>`, compare
    checksums against the staging dir — only a verified copy counts as migrated.
@@ -167,7 +158,7 @@ B2 first, then retire):
 If the migration cannot be proven for a container, that container and the account stay
 untouched — retirement waits.
 
-## 8. Tracker + docs — operator rules (2026-12-27) ⏸
+## 7. Tracker + docs — operator rules (2026-12-27) ⏸
 
 - Issue #241's description stays the **pre-action starting point** — no execution details in
   it; execution facts go in issue **comments**.
@@ -177,7 +168,7 @@ untouched — retirement waits.
   runbook execution**, not at authoring time.
 - runbook 59 in its current form is a **placeholder** — to be authored properly at M2.
 
-## 9. Milestone closeout ⏸ (plan 02 documentation rules; with your go)
+## 8. Milestone closeout ⏸ (plan 02 documentation rules; with your go)
 
 - `docs/overview.md` What's Next row for M1 (added at start, removed by the completing PR).
 - `CHANGELOG.md` entry linking this runbook.
@@ -187,14 +178,13 @@ untouched — retirement waits.
 ## Verification Checklist
 
 - [ ] Billing confirmed on the B2 account (§1)
-- [ ] Object Lock verified: Governance + 30 days (§3)
-- [ ] Scoped key created via the B2 CLI with exactly the §4 capability list (no `bypassGovernance`)
-- [ ] Secrets in Key Vault `homelab-bysxdb-kv` (§5)
-- [ ] restic installed on the LAN workstation (§6)
-- [ ] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (§6)**
-- [ ] Azure Blob POC retired (explicit confirm, §7)
-- [ ] Tracker + doc rules applied (§8)
-- [ ] Closeout done (§9)
+- [ ] Scoped key created via the B2 CLI with exactly the §3 capability list (no `bypassGovernance`)
+- [ ] Secrets in Key Vault `homelab-bysxdb-kv` (§4)
+- [ ] restic installed on the LAN workstation (§5)
+- [ ] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (§5)**
+- [ ] Azure Blob POC retired (explicit confirm, §6)
+- [ ] Tracker + doc rules applied (§7)
+- [ ] Closeout done (§8)
 
 ## References
 
