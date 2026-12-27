@@ -11,10 +11,11 @@
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
 > secret is stored in this runbook — §9 uses a synthetic canary only.
 >
-> ⚠ **Status: ⏸ authored, NOT executed.** No step has been run against live hosts; deployment
-> happens after CR per AGENTS.md. Nothing below is marked done, and `docs/overview.md` /
-> `docs/hardware.md` are intentionally **not** updated — the workload does not exist yet (they are
-> updated in the execution PR per AGENTS.md).
+> ⚠ **Status: ⏸ execution in progress — §1 done 2026-12-27; §2–§10 await operator
+> confirmation.** Each executed § carries an **Execution record** blockquote; live execution
+> runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
+> `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
+> execution PR (per AGENTS.md and this runbook's Follow-ups).
 >
 > ⚠ **Decisions settled 2026-12-27** — short summary per point in
 > [Decisions recorded in this runbook](#decisions-recorded-in-this-runbook): **placement**
@@ -45,12 +46,12 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 
 ## Prerequisites
 
-- [ ] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`).
-- [ ] Ansible collections installed; SSH identity loaded in `ssh-agent`.
+- [x] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`). ✅ verified 2026-12-27
+- [x] Ansible collections installed; SSH identity loaded in `ssh-agent`. ✅ verified 2026-12-27 (fresh step-ca `automation` certificate, pinned socket)
 
 ---
 
-## 1. Create LXC 218 `vault` on `pve2`
+## 1. Create LXC 218 `vault` on `pve2` ✅ done 2026-12-27
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -90,6 +91,30 @@ pct start 218
 
 **Verify:** `pct status 218` → running; `pct config 218` shows the flags above;
 `systemctl --failed` inside is empty; `192.168.2.218:22` reachable from the controller.
+
+> **Execution record — 2026-12-27** · executed from the VS Code devcontainer on the LAN
+> workstation (`docker exec -u vscode funny_goodall`), driving `pve2` over SSH
+> (`fleetadm@192.168.2.202`) with a fresh step-ca `automation` certificate (pinned agent
+> socket `/tmp/fleet-automation.sock`):
+>
+> - **ID discrepancy resolved before any host change:** the delegation task named LXC 251 /
+>   `.251`; the operator ruled the runbook value authoritative — **LXC 218 / `.218`** (`25x`
+>   reserved for VMs per the 2026-12-27 ruling recorded in issue #268). All checks below ran
+>   read-only until that ruling and the §1 go-ahead arrived.
+> - Pre-flight detection on `pve2` (re-run immediately before create): `pct list` shows only
+>   `217 pwdman` + `250 auth` running, `qm list` empty, `pct config 218` →
+>   "Configuration file 'nodes/pve2/lxc/218.conf' does not exist" — no `218`; `.218`
+>   unreachable (ping/ARP, only router `.227` "host unreachable" replies); template
+>   `debian-13-standard_13.6-1_amd64.tar.zst` (123.93 MB) already in `local:vztmpl`;
+>   `local-lvm` ~42.7 GiB available. **Deviation:** `pveam update` skipped — template already
+>   present (runbook 60 §1 precedent).
+> - `pct create 218 …` + `pct start 218` → `status: running`; `pct config 218` matches the
+>   flags above exactly (1 core, 1024 MB RAM, `swap: 0`, `features: nesting=1`,
+>   `unprivileged: 1`, `rootfs: local-lvm:vm-218-disk-0,size=8G`,
+>   `net0: …,bridge=vmbr0,gw=192.168.2.1,ip=192.168.2.218/24`, `onboot: 1`,
+>   `hostname: vault`); `systemctl --failed` inside empty (0 units); hostname inside `vault`;
+>   SSH banner `SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4` answered on `192.168.2.218:22`
+>   from the controller; `.218` answers ping from the LAN workstation (2/2, ~5 ms).
 
 ## 2. `fleetadm` bootstrap
 
@@ -469,9 +494,10 @@ canary AppRole read both still succeed.
 
 ## Verification Checklist
 
-Authored, NOT executed — every box stays unchecked until the execution run records it.
+Execution in progress — a box is ticked only when its § execution record lands (see the
+per-§ **Execution record** blockquotes).
 
-- [ ] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
+- [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
 - [ ] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [ ] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [ ] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
