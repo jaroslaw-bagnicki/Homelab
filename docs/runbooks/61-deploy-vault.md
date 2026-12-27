@@ -20,7 +20,8 @@
 > [Decisions recorded in this runbook](#decisions-recorded-in-this-runbook): **placement**
 > (LXC 218 on `pve2` — node agreed, address corrected per operator ruling), **provisioning style**
 > (⚠ OPEN — native systemd vs Docker container, comparison in point 2 of that section), **unseal**
-> (manual Shamir shares in offline custody; TPM auto-unseal deferred per
+> (manual Shamir shares in offline custody — operator ruling 2026-12-27: manual day 1, TPM
+> auto-unseal layered on later without re-init, per
 > [research 46 §1.5](../research/46-identity-and-access-stack.md)).
 
 ## What
@@ -62,16 +63,18 @@ operator review at CR**.
 §1–§4 below are written for the **native-systemd variant** and are adjusted to the operator's
 pick before execution.
 
-### 3. Unseal — manual Shamir in offline custody; TPM auto-unseal deferred
+### 3. Unseal — manual Shamir in offline custody; TPM auto-unseal later (operator ruling 2026-12-27)
 
 - **The decision is how Vault is unsealed after every boot/restart:** manual — an operator enters
   3 of 5 Shamir shares from offline custody each time; automatic — TPM-bound unattended unseal.
-- **Manual picked:** Vault CE has no native TPM/KMS auto-unseal
-  ([research 46 §1.5](../research/46-identity-and-access-stack.md) — Enterprise feature per the
-  source thread, flagged unverified); TPM unseal would mean third-party helper plugins on the most
-  sensitive guest. ADR 61 accepts single node + rehearsed restore; idea 14 mandates offline
-  custody of the unseal material.
-- TPM auto-unseal stays a named future option — `pve2`'s discrete Nuvoton TPM would be the anchor.
+- **Manual picked for day 1** (operator ruling 2026-12-27): Vault CE has no native TPM/KMS
+  auto-unseal ([research 46 §1.5](../research/46-identity-and-access-stack.md) — Enterprise-only;
+  CE's native options are cloud KMS or Transit, both rejected here); TPM unseal on CE means an
+  external helper (tpm2-tools + boot unit + LXC TPM passthrough) on the most sensitive guest, and
+  both unseal paths would need rehearsing from day 1. ADR 61 accepts single node + rehearsed
+  restore; idea 14 mandates offline custody of the unseal material.
+- **TPM auto-unseal stays a named follow-up, layerable later WITHOUT re-initializing Vault** — it
+  only automates entry of the same Shamir shares; `pve2`'s discrete Nuvoton TPM would be the anchor.
 
 ## Prerequisites
 
@@ -516,8 +519,11 @@ Authored, NOT executed — every box stays unchecked until the execution run rec
   frozen read-only then decommissioned. Blocked on the §6 restore gate.
 - **BUSL-1.1 license watch** — re-check terms at every Vault upgrade (ADR 61 §5); OpenBao is the
   named fallback.
-- **TPM auto-unseal** — deferred decision (§Decisions 3); revisit if a maintained helper proves
-  out; `pve2`'s discrete Nuvoton TPM would be the anchor.
+- **TPM auto-unseal** — operator ruling 2026-12-27: manual day 1, TPM layered on later. When added:
+  external helper only (Vault CE has no native TPM seal) — tpm2-tools + boot unit + TPM passthrough
+  into the LXC (runbook 35 §1 measured pitfalls), offline Shamir shares retained as break-glass,
+  both paths rehearsed; **no re-init needed** (it automates entry of the same shares);
+  `pve2`'s discrete Nuvoton TPM is the anchor.
 - **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` land in the execution
   PR (AGENTS.md: state docs update with the workload, not before).
 - **HA / second node** — out of scope for the lab per ADR 61 (single node + rehearsed restore);
