@@ -70,10 +70,11 @@ runbook, not in ADRs, plans, or the issue.
 
 **Still to verify under this step:** **mode = Governance** (ADR 50). Default retention
 30 days is **confirmed** (bucket card shows "Object Lock: Default 30 Days", 2026-12-27).
-No Governance/Compliance mode indicator is visible in the console; if a mode option
-appears anywhere, it must read **Governance** (Compliance cannot be relaxed). Otherwise
-the mode gets verified via the API once the §3 key exists (it holds `readBuckets`).
-**§2 is complete only when the mode is confirmed.**
+No mode indicator is visible in the console. The mode read requires the
+`readBucketRetentions` capability — which the §3 scoped key does **not** hold — so the
+check is done with the master key via the B2 CLI using a temporary `B2_ACCOUNT_INFO`
+cache file (deleted immediately after); result recorded here. **§2 is complete only
+when the mode is confirmed.**
 
 ## 3. Create the scoped key and store the secrets ⏸
 
