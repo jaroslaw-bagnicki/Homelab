@@ -1,10 +1,10 @@
 # Backup Strategy — Restic to Local SATA + Azure Blob
 
 **Date:** 2026-05-24  
-**Last amended:** 2026-06-13 · 2026-11-11  
+**Last amended:** 2026-06-13 · 2026-11-11 · 2026-12-22  
 **Status:** Partially superseded by [ADR 50](50-backblaze-b2-offsite-backup.md) — the Azure Blob
-off-site target is replaced by Backblaze B2; Restic tool, retention and the local-disk plan are  
-unchanged
+off-site target is replaced by Backblaze B2; Restic tool and the local-disk plan are unchanged;
+retention tiers amended 2026-12-22 (see Decision)
 
 ---
 
@@ -34,6 +34,8 @@ Rejected alternatives:
 - **Borg** — equivalent to Restic in features but lacks a first-party Azure Blob backend; requires rclone as an intermediary. Restic's native Azure Blob backend is simpler
 
 Retention policy: daily snapshots kept for 7 days, weekly for 4 weeks, monthly for 6 months.
+
+> 2026‑12‑22: retention tiers amended — **daily ×30 + monthly ×12** (restic-side `--keep-daily 30 --keep-monthly 12`), replacing the daily ×7 / weekly ×4 / monthly ×6 above. Operator decision during #241 M1 planning; recorded here because this ADR owns the retention policy. [ADR 49](49-backup-3-2-1-strategy.md) defers to this amendment.
 
 ## Consequences
 
