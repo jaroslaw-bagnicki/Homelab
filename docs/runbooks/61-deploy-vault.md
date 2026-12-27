@@ -32,37 +32,15 @@ first AppRole + path-scoped policy created and tested against a synthetic canary
 
 ## Decisions recorded in this runbook
 
-All three implementation choices the issue left open are settled (operator rulings 2026-12-27) —
-short summary per point.
+All three choices the issue left open are settled (operator rulings 2026-12-27):
 
-### 1. Placement — LXC 218 `vault` (`.218`) on `pve2`
-
-`pve2` (operator agreed): `pve1`'s 8 GB is committed to the smart-home guests plus `vtstack`/`ca`.
-Address `.218` per operator ruling: `25x` (`.250–.254`) is reserved for VMs (Authentik LXC 250's
-`.250` was a mistake); `.218` is a free `21x` address, VMID = last octet
-([ADR 31](../decisions/31-static-address-scheme.md)), with `pwdman` (LXC 217 on `pve2` at `.217`)
-as precedent. LXC kept over a PVE VM — ADR 61 specifies unprivileged LXC, and the single-operator
-threat model makes the VM's isolation gain marginal on an 8 GB node. Concentration risk (IdP +
-store + `pwdman` on `pve2`) accepted, mitigated by §5 custody, §10 break-glass, §6 restore gate.
-
-### 2. Provisioning style — native systemd service, Ansible-managed
-
-Settled 2026-12-27: the step-ca pattern ([runbook 35](35-deploy-step-ca.md)) — single static binary
-as a systemd unit, base chain `common → ca_trust → security → fluentbit` (no `docker_host`),
-workload recipe at `ansible/workloads/vault/`. Aligns with HashiCorp's
-[production hardening](https://developer.hashicorp.com/vault/docs/concepts/production-hardening)
-(dedicated host, bare metal > VM > container) and ADR 60 §3; in-LXC UFW is the real `:8200`
-boundary. §1–§4 below implement this design.
-
-### 3. Unseal — manual Shamir day 1, TPM auto-unseal layered on later
-
-Settled 2026-12-27. The decision is how Vault is unsealed after every boot/restart: manual —
-operator enters 3 of 5 Shamir shares from offline custody; automatic — TPM-bound unattended.
-Manual picked for day 1: Vault CE has no native TPM auto-unseal
-([research 46 §1.5](../research/46-identity-and-access-stack.md) — Enterprise-only), so TPM unseal
-means an external helper plus LXC TPM passthrough with both paths rehearsed. TPM auto-unseal stays
-a named follow-up, layerable later **without re-initializing Vault** (it automates entry of the
-same shares); `pve2`'s discrete Nuvoton TPM is the anchor.
+1. **Placement** — LXC 218 `vault` (`.218`) on `pve2`: `pve1` is committed to the smart-home
+   guests; `25x` is reserved for VMs (operator ruling), so `.218` takes a free `21x` address.
+2. **Provisioning** — native systemd service, Ansible-managed (step-ca pattern,
+   [runbook 35](35-deploy-step-ca.md)): single static binary on a dedicated guest, per HashiCorp
+   production hardening.
+3. **Unseal** — manual Shamir shares in offline custody day 1 (Vault CE has no native TPM
+   auto-unseal); TPM auto-unseal layered on later without re-initializing Vault.
 
 ## Prerequisites
 
