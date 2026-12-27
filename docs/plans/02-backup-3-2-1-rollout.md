@@ -86,7 +86,7 @@ blocks.
   guard).
 - Secrets in Azure Key Vault `homelab-bysxdb-kv`: the B2 S3 credentials + the restic repo key —
   looked up at execution, never printed.
-- **Retire the Azure Blob POC** per [runbook 58](../runbooks/58-b2-offsite-foundation.md) §8:
+- **Retire the Azure Blob POC** per [runbook 58](../runbooks/58-b2-offsite-foundation.md) §7:
   migrate the non-restic backups (every container on `homelabcloud5`, incl. `backups` and
   `opencode-backups`) to B2 first — restic-encrypted and verified — then retire each container,
   the Arc managed-identity RBAC assignment, and the account `homelabcloud5` itself, each on an
@@ -94,7 +94,7 @@ blocks.
   B2 if still in use, else mark retired.
 - Exit gate: `restic init` + a backup + a restore proven from a LAN workstation against the B2
   stream repo runbook 59 uses — concrete repo path in
-  [runbook 58](../runbooks/58-b2-offsite-foundation.md) §7.
+  [runbook 58](../runbooks/58-b2-offsite-foundation.md) §6.
 
 ## M2 — First protected workload — the Authentik pair (runbook 59, #226 M7)
 
