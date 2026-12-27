@@ -2,6 +2,7 @@
 
 **Date:** 2026-11-11  
 **Status:** Accepted  
+**Amended:** 2026-12-22 — copy topology settled (`nas`/TrueNAS as B2's only client, with an emergency direct-B2 bypass) and encryption hard requirement. See the amendment at the end. Retention policy is owned by ADR 02 (amended there 2026-12-22).  
 **Companion:** [ADR 50](50-backblaze-b2-offsite-backup.md) (the off-site vendor choice, which
 supersedes ADR 02's Azure Blob target)
 
@@ -32,8 +33,7 @@ Adopt the **3‑2‑1 rule** as the lab's backup policy:
 | **2 media** | backups on 2 different media types | local disk (node SSD / NAS HDD mirror) vs cloud object storage |
 | **1 off-site** | one copy immune to site loss (fire/theft/ransomware) | one cloud bucket, EU region, Object Lock enabled — vendor per [ADR 50](50-backblaze-b2-offsite-backup.md) |
 
-Tooling and retention are unchanged from ADR 02: **Restic** (encrypted, deduplicated) for host/file
-data with daily ×7 / weekly ×4 / monthly ×6; **`vzdump`** → NAS for Proxmox guests, the NAS copy then
+Tooling and retention are per ADR 02 (retention tiers amended there 2026-12-22) — **Restic** (encrypted, deduplicated) for host/file data; **`vzdump`** → NAS for Proxmox guests, the NAS copy then
 replicated to the off-site bucket as copy 3; Longhorn → NFS on `nas` for k3s volumes once #199 lands;
 `ipa-backup` and the Authentik dump pair land on the NAS. Logs stay out of backup scope by design
 (#123 — 30‑day VictoriaLogs retention).
@@ -61,7 +61,24 @@ remain per-runbook, e.g. runbook 27 Rescuezilla images to the NAS).
 
 - **Keep ADR 02's implicit posture (cloud = the only backup)** — rejected: with the NAS now existing,
   a single cloud copy violates 3‑2‑1 and makes every restore dependent on internet egress.
-- **3‑3‑1 (two off-site clouds)** — rejected for now at lab scale (doubles cost and credential surface);
-  revisit above ~1 TB dataset (see ADR 50 alternatives).
 - **2‑1‑0 (local mirror only)** — rejected: no fire/theft/ransomware protection; this was the rejected
   "local-only" alternative in ADR 02 already.
+
+### Amendment — 2026-12-22 — copy topology settled, emergency bypass, encryption requirement
+
+Operator decision during #241 M1 planning. Settles the repo-topology question plan 02 parked as a
+deferred decision, and adds hard requirements:
+
+- **Steady state: `nas` (TrueNAS) is B2's only client.** Workloads back up to TrueNAS (copy 2);
+  TrueNAS replicates off-site to B2 (copy 3) — the `vzdump` row in Decision already reads this way.
+  No workload talks to B2 directly once TrueNAS exists; B2 is the site-loss copy, restored through
+  the NAS. This supersedes the direct dual-write reading of idea 20's host-config row and plan 02's
+  M4/M5 "write to both targets" wording.
+- **Emergency bypass:** direct backup to B2 and direct restore from B2 remain available and
+  documented for homelab-down / TrueNAS-down cases. Restic repos are self-contained (binary + repo
+  password + repo), so the bypass needs no new infrastructure — a documented DR procedure,
+  credentials reachable off-site (Key Vault), and an offline copy of the repo passwords (same
+  custody pattern as the B2 master key).
+- **Encryption hard requirement:** all B2 backups are encrypted client-side by restic with a key
+  owned by the operator — the repo password is operator-generated and stored only in Azure Key
+  Vault; B2 never sees plaintext.
