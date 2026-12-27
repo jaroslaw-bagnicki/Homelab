@@ -45,26 +45,20 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 
 ## Prerequisites
 
-- [x] ADR 61 merged — [PR #270](https://github.com/jaroslaw-bagnicki/Homelab/pull/270).
-- [x] `pve2` base-provisioned — Proxmox VE + `fleetadm` ([runbook 42](42-pve2-proxmox-node.md)).
-- [x] Authentik IdP live on LXC 250 `auth` ([runbook 54](54-deploy-authentik.md)) — the OIDC
-      provider §8 binds to.
-- [x] Edge internal access stack live — Technitium `*.internal` wildcard + Caddy
-      ([runbook 37](37-deploy-internal-access-stack.md)).
-- [x] `homelab-admins` group exists in Authentik (runbook 56) — the proposed §8 binding group.
-- [ ] Slot free — `pct list` / `qm list` on `pve2` show no `218`; `.218` unused (detect first,
-      §1). A Debian 13 LXC template available on `pve2` (`pveam`).
-- [ ] Ansible collections installed (`ansible-galaxy collection install -r ansible/requirements.yml`).
-- [ ] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
-- [ ] Companion Ansible artifacts authored and merged **before execution** (operator policy — the
-      runbook 60 / #260 pattern): `ansible/playbooks/playbook-vault.yml`,
-      `ansible/host_vars/vault.yml`, `ansible/workloads/vault/`. This runbook describes them; the
-      artifacts land in the execution PR.
-- [ ] AKV `homelab-bysxdb-kv` reachable from the controller with `Az` signed in — §8 stages the
-      OIDC client secret from AKV (AKV stays live until #269 completes).
-- [ ] Offline custody media ready for §5 — the ADR 38 CA kit (IronKey/stick) and Bitwarden
-      `pwdman` ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)).
-- [ ] Spare LXC capacity identified for the §6 restore drill (a temporary guest, destroyed after).
+Settled facts: ADR 61 merged ([PR #270](https://github.com/jaroslaw-bagnicki/Homelab/pull/270)) ·
+`pve2` base-provisioned ([runbook 42](42-pve2-proxmox-node.md)) · Authentik live on LXC 250 `auth`
+([runbook 54](54-deploy-authentik.md)) · edge stack live ([runbook 37](37-deploy-internal-access-stack.md)) ·
+`homelab-admins` group exists (runbook 56).
+
+Before execution:
+
+- [ ] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`).
+- [ ] Ansible collections installed; SSH identity loaded in `ssh-agent`.
+- [ ] Companion artifacts merged (execution PR, runbook 60/#260 pattern): `playbook-vault.yml`,
+      `host_vars/vault.yml`, `ansible/workloads/vault/`.
+- [ ] AKV reachable from the controller (`Az` signed in) — §8 stages the OIDC client secret.
+- [ ] Offline custody media ready (§5): ADR 38 CA kit + Bitwarden `pwdman`.
+- [ ] Spare LXC identified for the §6 restore drill.
 
 ---
 
