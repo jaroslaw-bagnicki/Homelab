@@ -1,10 +1,10 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
-> ⚠ **Status: partially executed 2026-12-27 — §1–§4 done; §5 (decommissioning) in progress:
-> containers, orphaned RBAC assignment and storage account `homelabcloud5` all deleted;
-> only the OpenCode path re-point/retire decision (runbook 15 / ADR 17) remains.
-> The restic gate proof (executed 2026-12-27, GATE PASSED) lives in
-> [runbook 59](59-authentik-backup.md) §1 — moved there per operator decision 2026-12-27.**
+> ⚠ **Status: fully executed 2026-12-27 — §1–§5 done.** §4 backup-files migration complete +
+> verified; §5 decommissioning complete (containers, orphaned RBAC assignment and account
+> `homelabcloud5` deleted; OpenCode Blob path retired — runbook 15 / ADR 17 dormant, OpenCode
+> moving to K3s). The restic gate proof lives in [runbook 59](59-authentik-backup.md) §1
+> (moved there per operator decision 2026-12-27).
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (rewritten 2026-12-22) ·
@@ -32,7 +32,7 @@ application key, and secrets in Key Vault. The restic proof (install + repo init
 restore — the exit gate) lives in [runbook 59](59-authentik-backup.md) §1, moved there per
 operator decision 2026-12-27. M2 (the Authentik pair, runbook 59) stays blocked until that
 gate passes. The Azure Blob POC is retired within M1 — backup files migrated (§4, done),
-account decommissioning pending (§5, destructive).
+account decommissioned (§5, done); OpenCode Blob path retired (dormant — K3s migration separate).
 
 ## 1. Backblaze account ✅ done 2026-12-27
 
@@ -177,7 +177,7 @@ B2 first; decommissioning is §5):
 >   restore + per-file SHA256 verify — **both checksums match**
 >   (`91125226…A3B3`, `607E5C60…C840`). **§4 complete.**
 
-## 5. Decommissioning of the Storage Account ⏸ in progress 2026-12-27 — DESTRUCTIVE, explicit confirm per artifact
+## 5. Decommissioning of the Storage Account ✅ done 2026-12-27
 
 All deletions below are permanent (blob soft-delete is **not enabled** on `homelabcloud5`).
 Each step needs its own explicit confirm. If the §4 migration cannot be proven for a
@@ -204,8 +204,9 @@ container, that container and the account stay untouched — decommissioning wai
 >   crashed with a null-reference error in Az.Storage 8.0.0 (twice) — deletion completed via
 >   the ARM-level `Remove-AzResource` fallback; verified gone, no storage accounts remain in
 >   `homelab-rg`.
-> - **Step 4 pending:** OpenCode path re-point/retire (runbook 15 / ADR 17 — operator decision
->   whether the path is still in use).
+> - **Step 4 done (decision):** OpenCode path **not re-pointed to B2** — runbook 15 / ADR 17 is
+>   dormant; OpenCode is being migrated to K3s (separate effort, outside this runbook). The
+>   OpenCode Azure Blob path is marked retired. **§5 complete — runbook 58 fully executed.**
 
 ## Verification Checklist
 
@@ -216,7 +217,7 @@ container, that container and the account stay untouched — decommissioning wai
 - [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (runbook 59 §1, 2026-12-27)
 - [x] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
 - [x] Existing backup files migrated to B2 + checksum-verified (§4, 2026-12-27)
-- [ ] Storage account decommissioned (§5 in progress 2026-12-27: containers, orphaned RBAC assignment and account `homelabcloud5` all deleted; only the OpenCode path re-point/retire decision pending; `backups` already dropped)
+- [x] Storage account decommissioned (§5, 2026-12-27: containers, orphaned RBAC assignment and account `homelabcloud5` deleted; OpenCode Blob path retired — dormant, K3s migration separate; `backups` dropped during §4)
 
 ## References
 
