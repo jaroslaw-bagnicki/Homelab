@@ -81,74 +81,72 @@ deletion/modification, not reads, so emergency restore is unaffected. **§2 comp
 ## 3. Create the scoped key and store the secrets ⏸
 
 Script below — reviewed with you before execution; you run it on the workstation.
-Requires Az PowerShell (`Connect-AzAccount` done beforehand). Uses the B2 Native API
-directly — the master key stays in memory only (no env vars, no arguments, no files, no
-CLI cache). Capability list confirmed at execution:
+Requires Python + `pip install b2` (official Backblaze CLI) and Az PowerShell
+(`Connect-AzAccount` done beforehand). Uses the CLI — the master key is entered at its
+masked prompt and its cache is a temp file deleted below. Capability list confirmed at
+execution:
 
 > **Secret store (operator decision 2026-12-27):** proceed with **Azure Key Vault
 > `homelab-bysxdb-kv`** for now. ADR 61 (accepted 2026-12-27, after PR #267 merged) makes
 > HashiCorp Vault the replacement store — setup #268, migration #269; AKV stays live until
 > consumers move, so these secrets become #269 migration consumers.
 
-- the master key is entered via **masked prompt** (`Read-Host -AsSecureString`) — never in
-  env vars, command arguments, files, or chat;
-- `b2_create_key` restricts the key to bucket `homelab-restic-bysxdb`, capabilities
+- the master key is entered at the **CLI's own masked prompt** (`b2 account authorize`
+  with no arguments, output suppressed) — never in env vars, command arguments, files, or
+  chat;
+- the CLI cache is pointed at a **temporary `B2_ACCOUNT_INFO` file, deleted immediately
+  after** — the master key never persists on disk;
+- `b2 key create --bucket` restricts the key to `homelab-restic-bysxdb`, capabilities
   exactly: `readBuckets`, `listFiles`, `readFiles`, `writeFiles`, `deleteFiles` — no
   `bypassGovernance`, no `write*Retentions`/`write*LegalHolds`, no `writeBuckets`, no
   `shareFiles`;
-- API responses are parsed from the **documented JSON contract**; the keyID +
+- the create-key output is **captured into a variable, never displayed**; the keyID +
   application key go **directly into Key Vault** via Az PowerShell;
 - the restic repo password is **operator-generated**, prompted masked, and stored the same
   way — secret names derive from `$BucketName`: `b2-<bucket>-key-id`,
   `b2-<bucket>-application-key`, `restic-<bucket>-repo-key`;
-- secrets path is prompt → memory → Key Vault only, never chat/files/commits.
+- secrets path is prompt → variable → Key Vault only, never chat/files/commits.
 
 ```powershell
-# §3 — create the bucket-scoped B2 key via the B2 Native API, store secrets in Key Vault.
-# Run on the operator workstation. The master key is prompted masked and held in memory
-# only — no env vars, no arguments, no files, no CLI cache. Requires Az PowerShell
-# (Connect-AzAccount done beforehand).
+# §3 — create the bucket-scoped B2 key via the official B2 CLI, store secrets in Key Vault.
+# Run on the operator workstation. Requires: pip install b2, Az PowerShell
+# (Connect-AzAccount done beforehand). The CLI prompts for the master key with masked
+# input; its cache is a temp file deleted at the end.
 $VaultName  = 'homelab-bysxdb-kv'
 $BucketName = 'homelab-restic-bysxdb'
 
-# 1. master key — masked prompt, in memory only
-$masterId  = Read-Host 'B2 master keyID'
-$masterKey = [System.Net.NetworkCredential]::new('', (Read-Host 'B2 master application key' -AsSecureString)).Password
+# temp cache so the master key never persists on disk
+$env:B2_ACCOUNT_INFO = "$env:TEMP\b2-key-create.db"
 
-# 2. authorize — the token stays in memory; subsequent calls use the returned apiUrl
-#    (B2 requirement: never call the generic endpoint after authorize)
-$basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${masterId}:${masterKey}"))
-$auth = Invoke-RestMethod -Method Post `
-  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_authorize_account' `
-  -Headers @{ Authorization = "Basic $basic" }
-$masterKey = $null
-$h = @{ Authorization = $auth.authorizationToken; 'Content-Type' = 'application/json' }
+# 1. authorize — masked prompt; output suppressed so the key is never displayed
+$null = b2 account authorize
 
-# 3. resolve the bucket ID
-$bucket = (Invoke-RestMethod -Method Post `
-  -Uri "$($auth.apiUrl)/b2api/v2/b2_list_buckets" -Headers $h `
-  -Body (@{ accountId = $auth.accountId; bucketName = $BucketName } | ConvertTo-Json)).buckets[0]
+# 2. create the scoped key — output captured into a variable, never displayed
+$raw = b2 key create --bucket $BucketName "${BucketName}-backup" `
+  'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' 2>&1 | Out-String
 
-# 4. create the scoped key — documented JSON response contract
-$key = Invoke-RestMethod -Method Post `
-  -Uri "$($auth.apiUrl)/b2api/v2/b2_create_key" -Headers $h `
-  -Body (@{
-    accountId    = $auth.accountId
-    keyName      = "${BucketName}-backup"
-    bucketId     = $bucket.bucketId
-    capabilities = @('readBuckets', 'listFiles', 'readFiles', 'writeFiles', 'deleteFiles')
-  } | ConvertTo-Json)
+# 3. parse keyId + applicationKey (JSON if the CLI emits it, plain text otherwise)
+try { $k = $raw | ConvertFrom-Json; $keyId = $k.keyId; $appKey = $k.applicationKey } catch { $keyId = $null }
+if (-not $keyId) {
+  $keyId  = ([regex]::Match($raw, 'keyId"?\s*[:=]\s*"?([0-9a-f]+)"?')).Groups[1].Value
+  $appKey = ([regex]::Match($raw, 'applicationKey"?\s*[:=]\s*"?([A-Za-z0-9+/=]+)"?')).Groups[1].Value
+}
+if (-not $keyId -or -not $appKey) { throw 'Could not parse create-key output; nothing was stored.' }
 
-# 5. straight into Key Vault — nothing is printed
+# 4. straight into Key Vault — nothing is printed
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" `
-  -SecretValue (ConvertTo-SecureString $key.keyId -AsPlainText -Force)
+  -SecretValue (ConvertTo-SecureString $keyId -AsPlainText -Force)
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" `
-  -SecretValue (ConvertTo-SecureString $key.applicationKey -AsPlainText -Force)
+  -SecretValue (ConvertTo-SecureString $appKey -AsPlainText -Force)
 
-# 6. restic repo password — operator-generated, masked prompt, straight to Key Vault
+# 5. restic repo password — operator-generated, masked prompt, straight to Key Vault
 $repoPwd = Read-Host 'restic repo password (operator-generated)' -AsSecureString
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" `
   -SecretValue $repoPwd
+
+# 6. delete the temp cache — the master key never persists on disk
+Remove-Item $env:B2_ACCOUNT_INFO -ErrorAction SilentlyContinue
+Remove-Item Env:B2_ACCOUNT_INFO
 ```
 
 Capability mapping (Backblaze S3-compatible API docs): ListObjectsV2→`listFiles`,
