@@ -26,7 +26,7 @@
 ## What
 
 This runbook stands up the fleet's secret store per [ADR 61](../decisions/61-hashicorp-vault-secret-store.md):
-an unprivileged Debian 13 LXC on `pve2` running Vault as a native systemd service with integrated
+an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native systemd service with integrated
 (Raft) storage, initialized with Shamir unseal shares held in offline custody, backed up by Raft
 snapshot with a **rehearsed restore proven before any secret moves**, fronted by `vault.internal`
 through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC, and the
