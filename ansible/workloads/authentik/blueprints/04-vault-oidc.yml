@@ -1,0 +1,89 @@
+# HashiCorp Vault OIDC application (ADR 61 / #268; runbook 61 §7).
+# Login gate lives at the IdP: only members of the shared homelab-admins group
+# (blueprint 00) may complete the OIDC flow — expression policy + binding below,
+# same pattern as the Proxmox/Technitium apps (02/03). Vault-side authorization
+# (the operator policy) lives in Vault, not here.
+#
+# Redirect URIs verified against the live Vault 2.2.3 UI bundle at execution
+# (2026-12-27): the UI route is /auth/*auth_path/oidc/callback and the UI builds
+# redirect_uri as origin + urlFor("oidc-callback", {auth_path: <mount>}) — with the
+# default mount path `oidc` (vault auth enable oidc) the UI callback is exactly
+# https://vault.internal/ui/vault/auth/oidc/oidc/callback. The CLI
+# (vault login -method=oidc) uses its built-in http://localhost:8250/oidc/callback.
+# Both are strict-mode entries; the Vault role's allowed_redirect_uris must list
+# the same two.
+#
+# Claim shape (verified on the pinned Authentik 2026.11.1 at execution): sub via
+# the managed scope-openid mapping, groups via the managed scope-profile mapping,
+# claims in id_token (include_claims_in_id_token) — the same shape proven live by
+# the runbook 56/57 executions on this release. The Vault role reads
+# user_claim="sub", groups_claim="groups".
+#
+# client_secret is deliberately NOT in Git and NOT in AKV (ADR 61 — AKV takes no
+# new secrets): authentik auto-generates one at import; it is read once via the
+# API at execution and written straight into Vault's oidc config through a
+# root-only 0600 temp file on the vault guest, shredded after — never printed,
+# never on a command line, never in shell history. Recovery: read-back from the
+# Authentik API. client_id is the literal "vault". Issuer URL:
+# https://auth.internal/application/o/vault/.
+version: 1
+metadata:
+  name: homelab-vault-oidc
+  labels:
+    homelab: "true"
+entries:
+  - model: authentik_policies_expression.expressionpolicy
+    id: vault-admins-members
+    identifiers:
+      name: vault-admins-members
+    attrs:
+      name: vault-admins-members
+      expression: |
+        return request.user.groups.filter(name="homelab-admins").exists()
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: vault-provider
+    identifiers:
+      name: vault
+    attrs:
+      name: vault
+      client_type: confidential
+      client_id: vault
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      grant_types:
+        - authorization_code
+      redirect_uris:
+        - matching_mode: strict
+          url: https://vault.internal/ui/vault/auth/oidc/oidc/callback
+          redirect_uri_type: authorization
+        - matching_mode: strict
+          url: http://localhost:8250/oidc/callback
+          redirect_uri_type: authorization
+      include_claims_in_id_token: true
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+
+  - model: authentik_core.application
+    id: vault-app
+    identifiers:
+      slug: vault
+    attrs:
+      name: HashiCorp Vault
+      slug: vault
+      provider: !KeyOf vault-provider
+
+  - model: authentik_policies.policybinding
+    id: vault-app-binding
+    identifiers:
+      policy: !KeyOf vault-admins-members
+      target: !KeyOf vault-app
+    attrs:
+      policy: !KeyOf vault-admins-members
+      target: !KeyOf vault-app
+      order: 0
+      enabled: true
+      failure_result: false
