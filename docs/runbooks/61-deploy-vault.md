@@ -123,8 +123,7 @@ usermod -aG sudo fleetadm
 echo "fleetadm ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/fleetadm
 chmod 440 /etc/sudoers.d/fleetadm
 mkdir -p /home/fleetadm/.ssh && chmod 700 /home/fleetadm/.ssh
-# install the fleet public key from ansible/roles/common/files/ssh/fleetadm.pub
-# with the no-port-forwarding,no-agent-forwarding,no-X11-forwarding options
+printf "no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKAucOXvwvHvSn11uzG49QFvJPxodbOjPEWkvdS9vCVG fleetadm@homelab\n" > /home/fleetadm/.ssh/authorized_keys
 chmod 600 /home/fleetadm/.ssh/authorized_keys
 chown -R fleetadm:fleetadm /home/fleetadm/.ssh
 passwd -l fleetadm
@@ -218,7 +217,7 @@ The role enforces:
     tls_cert_file   = "/opt/vault/config/vault.crt"
     tls_key_file    = "/opt/vault/config/vault.key"
   }
-  api_addr     = "https://vault.internal:8200"
+  api_addr     = "https://vault.internal"
   disable_mlock = true
   ui           = true
   log_level    = "Info"
@@ -233,14 +232,22 @@ The role enforces:
   `ExecStart=/opt/vault/bin/vault server -config=/opt/vault/config/vault.hcl`), running as the
   `vault` user. The service starts **sealed** after every boot — that is the manual-unseal
   operating reality (§5), not a fault.
+- **Local CLI environment** — the guest certificate is self-signed for `vault.internal`, so
+  guest-local commands (§5–§10) need explicit settings (loopback only):
+
+  ```sh
+  export VAULT_ADDR=https://127.0.0.1:8200
+  export VAULT_SKIP_VERIFY=true   # loopback only — LAN clients use https://vault.internal
+                                   # via edge, validated against the fleet root (§3 ca_trust)
+  ```
 
 **Verify:** `ssh fleetadm@192.168.2.218 'systemctl is-active vault'` → active;
-`sudo -u vault vault status` → `Sealed: true` (expected before §5); `:8200` answers TLS from the
-edge only.
+`sudo -u vault vault status` (with the env above) → `Sealed: true` (expected before §5); `:8200`
+answers TLS from the edge only.
 
 ## 5. Init, unseal custody, and the seal/unseal rehearsal
 
-**Init** (on the guest, as the `vault` user, once):
+**Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
 
 ```sh
 vault operator init -key-shares=5 -key-threshold=3
@@ -302,11 +309,18 @@ vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
 ```
 
 - The snapshot file is encrypted with Vault's barrier key — safe to store anywhere, still treated
-  as sensitive. Ship it off-guest with **restic to `nas` + B2** per
-  [ADR 49](../decisions/49-backup-3-2-1-strategy.md) / [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md)
-  (foundation: [runbook 58](58-b2-offsite-foundation.md)); unseal shares travel separately
-  (offline custody, §5) — a backup without the shares is useless, and the shares without the
-  backup are unrecoverable.
+  as sensitive. Ship it off-guest with **restic to `nas` + B2** — the restic repository and
+  credentials are owned by [runbook 58](58-b2-offsite-foundation.md)
+  ([ADR 49](../decisions/49-backup-3-2-1-strategy.md) / [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md));
+  re-use that repo and verify the copy landed off-guest:
+
+  ```sh
+  restic -r <repo-from-runbook-58> backup /opt/vault/backup --tag vault-raft
+  restic -r <repo-from-runbook-58> snapshots --tag vault-raft    # must list the snapshot off-guest
+  ```
+
+  Unseal shares travel separately (offline custody, §5) — a backup without the shares is
+  useless, and the shares without the backup are unrecoverable.
 - Second leg: Proxmox `vzdump` of LXC 218 (the [runbook 48](48-freeipa-backup-restore.md)
   pattern) as the guest-level copy.
 
@@ -342,7 +356,7 @@ Technitium's `*.internal` wildcard already points at `edge` — **no DNS change*
 ansible-playbook ansible/playbooks/playbook-caddy.yml --diff
 ```
 
-**Verify:** from a fleet machine (trusts the fleet root): `curl -v https://vault.internal:8200/v1/sys/health`
+**Verify:** from a fleet machine (trusts the fleet root): `curl -v https://vault.internal/v1/sys/health`
 answers with a `step-ca`-issued leaf (check the issuer in `curl -v`); from any other path the
 in-guest UFW drops `:8200` (§3).
 
@@ -355,8 +369,9 @@ is bound to a group, so non-members never receive a token Vault would accept.
    - Bound to the **`homelab-admins`** group (exists since runbook 56; a dedicated `vault-admins`
      group is the alternative if the operator wants separation — pick one at execution).
    - **Confidential client**, `authorization_code` flow only, **strict redirect URIs**:
-     `https://vault.internal:8200/ui/vault/auth/oidc/oidc/callback` (UI) and
-     `http://localhost:8250/oidc/callback` (CLI `vault login -method=oidc`).
+     `https://vault.internal/ui/vault/auth/oidc/oidc/callback` (UI — the edge Caddy serves
+     `vault.internal` on 443, §7) and `http://localhost:8250/oidc/callback` (CLI
+     `vault login -method=oidc`).
    - Signing key + scope mappings so `groups` is in the id_token (the runbook 57 §1 pattern —
      verify the exact claim shape against the live provider at execution).
    - Declare the provider/application as a **blueprint** in `blueprints/` so the app is
@@ -379,25 +394,28 @@ is bound to a group, so non-members never receive a token Vault would accept.
    path "secret/data/*" { capabilities = ["read", "list", "create", "update"] }
    path "secret/metadata/*" { capabilities = ["read", "list", "delete"] }
    path "auth/token/renew-self" { capabilities = ["update"] }
+   path "auth/token/lookup-self" { capabilities = ["read"] }   # Vault UI calls this after OIDC login
    path "sys/mounts" { capabilities = ["read"] }
    EOF
 
    vault write auth/oidc/role/operator \
      bound_audiences="[REDACTED-client-id]" \
-     allowed_redirect_uris="https://vault.internal:8200/ui/vault/auth/oidc/oidc/callback,http://localhost:8250/oidc/callback" \
+     allowed_redirect_uris="https://vault.internal/ui/vault/auth/oidc/oidc/callback,http://localhost:8250/oidc/callback" \
      user_claim="sub" \
      groups_claim="groups" \
      bound_claims='{"groups":"homelab-admins"}' \
-     policies="operator" \
-     verbose_oidc_logging="true"
+     policies="operator"
    ```
 
-   (Confirm claim names/values against the live Authentik provider at execution — a mismatch is
-   a silent denial, the runbook 57 §1 finding.)
+   (Confirm claim names/values and the UI endpoint paths against the live Authentik provider and
+   the pinned Vault version at execution — a mismatch is a silent denial, the runbook 57 §1
+   finding. `verbose_oidc_logging` stays **off** (default): enable only temporarily for
+   diagnosis, then disable — journald ships to VictoriaLogs (§3), so OIDC claims must not
+   linger in the log pipeline.)
 
 **Verify — both directions, the runbook 55/56/57 gate pattern:**
 
-- **Member:** operator login at `https://vault.internal:8200` redirects to Authentik, completes
+- **Member:** operator login at `https://vault.internal` redirects to Authentik, completes
   MFA, returns with a working token; `vault login -method=oidc` works from the CLI.
 - **Non-member:** a user outside `homelab-admins` is **refused at the IdP** — the Authentik flow
   denies the application, no token is issued, Vault never sees a login.
@@ -425,11 +443,13 @@ vault write auth/approle/role/canary \
 # synthetic canary (operator token) — NO real credential
 vault kv put secret/canary/smoke value="synthetic-canary-not-a-real-secret"
 
-# machine read test
+# machine read test — assert BOTH the allowed read and the cross-prefix denial
 ROLE_ID=$(vault read -field=role_id auth/approle/role/canary/role-id)
 SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/canary/secret-id)
-vault write auth/approle/login role_id="$ROLE_ID" secret_id="$SECRET_ID"
-# → token reads secret/data/canary/smoke ✅ and is DENIED on secret/data/other/* ✅
+TOKEN=$(vault write -field=token auth/approle/login role_id="$ROLE_ID" secret_id="$SECRET_ID")
+
+VAULT_TOKEN="$TOKEN" vault kv get secret/canary/smoke   # ✅ allowed — must succeed
+VAULT_TOKEN="$TOKEN" vault kv get secret/other/x       # ❌ denied — must fail "permission denied"
 ```
 
 - **Custody:** `ROLE_ID`/`SECRET_ID` are rendered to a root-only `0600` env file on the consuming
@@ -472,7 +492,7 @@ Authored, NOT executed — every box stays unchecked until the execution run rec
 - [ ] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [ ] §5 init done; 5 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
-- [ ] §7 `https://vault.internal:8200` serves with a `step-ca` leaf via the edge Caddy
+- [ ] §7 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [ ] §8 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
 - [ ] §9 first AppRole + path-scoped policy created; canary read succeeds, cross-prefix read denied; synthetic data only
 - [ ] §10 initial root token revoked; break-glass (`generate-root`) documented; OIDC + AppRole still work
