@@ -6,6 +6,13 @@
 > [ADR 44](../decisions/44-authentik-identity-provider.md) item 7 ·
 > [ADR 49](../decisions/49-backup-3-2-1-strategy.md) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md).
+>
+> **Bucket decision — 2026-12-27 (operator):** a **fresh B2 bucket** will be created for this
+> runbook. All bucket-specific values below (`homelab-restic-bysxdb`, the `authentik/` repo
+> `9c1b842453` status, the KV secret names) describe the **current** bucket — §1's execution
+> record stays as history, but everything forward-looking must be re-pointed to the fresh
+> bucket at execution: bucket name, region, endpoint, Object Lock settings, plus a new scoped
+> key and KV secrets per the runbook 58 §3 pattern.
 
 ## 1. Install restic + prove the repo ✅ done 2026-12-27
 
