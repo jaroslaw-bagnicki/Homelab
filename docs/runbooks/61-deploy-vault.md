@@ -16,53 +16,12 @@
 > `docs/hardware.md` are intentionally **not** updated — the workload does not exist yet (they are
 > updated in the execution PR per AGENTS.md).
 >
-> ⚠ **Choices for operator review at CR.** The issue left three implementation choices open;
-> this runbook picks one of each — **placement** (LXC 251 on `pve2`), **provisioning style**
-> (native systemd, Ansible-managed — the step-ca pattern of [runbook 35](35-deploy-step-ca.md),
-> not LXC+Docker), **unseal** (manual Shamir shares in offline custody; TPM auto-unseal deferred
-> per [research 46 §1.5](../research/46-identity-and-access-stack.md)). Rationale in **Why** below.
-
-## Why
-
-The issue left three implementation choices open; this runbook picks one of each, with the
-rationale recorded here for operator review at CR.
-
-**Placement — LXC 251 `vault` (`.251`) on `pve2`.** `pve1` has no memory headroom: its 8 GB
-carries LXC 214 `vtstack` + LXC 215 `ca` today, and the planned smart-home guests (VM 210 HA OS,
-LXC 211 Mosquitto, LXC 212 Zigbee2MQTT) are pinned to `pve1` by the Zigbee coordinator USB
-([ADR 25](../decisions/25-home-assistant-thin-client.md)). The issue's premise needs correcting:
-ADR 55's FreeIPA withdrawal freed **`pve2`** capacity, not `pve1` — VM 250 `ipa` ran and was
-destroyed on `pve2` ([runbook 52](52-retire-freeipa-domain.md)); FreeIPA never ran on `pve1`.
-`pve2` carries LXC 250 `auth` (3 GiB) + LXC 217 `pwdman` (1 GiB) on the i5-7500 with headroom to
-spare, `.251` is the first free address in its `25x` guest block
-([ADR 31](../decisions/31-static-address-scheme.md) — VMID = last octet), and its discrete
-Nuvoton NPCT TPM 2.0 is the stronger anchor (vs `pve1`'s Intel PTT firmware TPM, which a BIOS
-update can wipe — [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md)). The accepted
-concentration risk — IdP (`auth`), secret store (`vault`) and password manager (`pwdman`) all on
-`pve2` — is mitigated by offline unseal-share custody (§5), the break-glass root-recovery path
-(§10) and the §6 restore gate; **operator to confirm at CR**.
-
-**Provisioning style — native systemd service, Ansible-managed (the step-ca pattern).** Vault is
-a single static Go binary — nothing to containerize. Native systemd removes the Docker-in-LXC
-layer (`nesting`/`keyctl`/`fuse`) and the Docker-published-port bypass class of findings (DNAT
-beats in-LXC UFW — [runbook 33 §5](33-deploy-victorialogs.md), runbook 60 §5); in-LXC UFW is the
-real boundary for a native service. [ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md)
-§3 keeps host-integrated workloads Ansible-managed by design, and its container control plane is
-deferred and not yet deployed — a Docker-deployed Vault would have no GitOps control plane to land
-on today. step-ca already runs this way ([runbook 35](35-deploy-step-ca.md)): base via the
-per-host playbook chain `common` → `ca_trust` → `security` → `fluentbit` (no `docker_host`), the
-workload as a self-contained recipe at `ansible/workloads/vault/`, journald shipped by the
-existing `fluentbit` role.
-
-**Unseal — manual Shamir shares in offline custody; TPM auto-unseal deferred.**
-[Research 46 §1.5](../research/46-identity-and-access-stack.md) records that Vault CE has no
-native TPM/cloud-KMS auto-unseal (Enterprise feature per the source thread — flagged *unverified*
-in research 46 §6); TPM unseal means third-party helper plugins on the most sensitive component in
-the lab. ADR 61 accepts a single node + rehearsed restore, and
-[idea 14](../ideas/14-self-hosted-secret-store.md) mandates a sealed offline copy of the unseal
-material — manual Shamir shares satisfy both with no new tooling, consistent with ADR 38's
-offline-custody pattern. TPM auto-unseal stays a named future option (`pve2`'s discrete TPM would
-be the anchor) — recorded so the deferral is a decision, not an oversight.
+> ⚠ **Decisions for operator review at CR.** The issue left three choices open; this runbook picks
+> one of each and records the rationale in [Decisions recorded in this runbook](#decisions-recorded-in-this-runbook):
+> **placement** (LXC 251 on `pve2`), **provisioning style** (native systemd, Ansible-managed — the
+> step-ca pattern of [runbook 35](35-deploy-step-ca.md), not LXC+Docker), **unseal** (manual Shamir
+> shares in offline custody; TPM auto-unseal deferred per
+> [research 46 §1.5](../research/46-identity-and-access-stack.md)).
 
 ## What
 
@@ -72,6 +31,61 @@ an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native 
 snapshot with a **rehearsed restore proven before any secret moves**, fronted by `vault.internal`
 through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC, and the
 first AppRole + path-scoped policy created and tested against a synthetic canary secret.
+
+## Decisions recorded in this runbook
+
+The issue left these open as implementation choices. Each is picked here with its rationale —
+**flagged for operator review at CR** (see the PR description).
+
+### 1. Placement — LXC 251 `vault` (`.251`) on `pve2`
+
+- **`pve1` has no memory headroom.** Its 8 GB carries LXC 214 `vtstack` + LXC 215 `ca` today, and
+  the planned smart-home guests (VM 210 HA OS, LXC 211 Mosquitto, LXC 212 Zigbee2MQTT) are pinned
+  to `pve1` by the Zigbee coordinator USB ([ADR 25](../decisions/25-home-assistant-thin-client.md);
+  `docs/overview.md` records `pve1`'s memory as committed to the Home Assistant guests).
+- **Correction of the issue's premise:** ADR 55's FreeIPA withdrawal freed **`pve2`** capacity, not
+  `pve1` — VM 250 `ipa` ran and was destroyed on `pve2` ([runbook 52](52-retire-freeipa-domain.md));
+  its `.250` slot was reused by `auth`. FreeIPA never ran on `pve1` (the LXC 217 `ipapilot` pilot
+  was probably never created).
+- **`pve2` has room:** LXC 250 `auth` (3 GiB) + LXC 217 `pwdman` (1 GiB) on the i5-7500 leave
+  headroom for a 1 GiB guest; `.251` is the first free address in `pve2`'s `25x` guest block
+  ([ADR 31](../decisions/31-static-address-scheme.md) — VMID = last octet).
+- **`pve2`'s discrete Nuvoton NPCT TPM 2.0** is the stronger anchor (vs `pve1`'s Intel PTT firmware
+  TPM, which a BIOS update can wipe — [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md)),
+  relevant to the unseal story and any future TPM-bound option.
+- **Accepted concentration risk:** the IdP (`auth`), the machine secret store (`vault`) and the
+  human password manager (`pwdman`) all sit on `pve2`. Accepted for the lab per ADR 61's "single
+  node + rehearsed restore"; mitigated by offline unseal-share custody (§5), the break-glass
+  root-recovery path (§10) and the §6 restore gate. **Operator to confirm at CR.**
+
+### 2. Provisioning style — native systemd service, Ansible-managed (the step-ca pattern)
+
+- **Vault is a single static Go binary** — nothing to containerize. Native systemd removes the
+  Docker-in-LXC layer (`nesting`/`keyctl`/`fuse`) and the whole Docker-published-port bypass class
+  of findings (DNAT beats in-LXC UFW — [runbook 33 §5](33-deploy-victorialogs.md), runbook 60 §5);
+  in-LXC UFW is the real boundary for a native service.
+- **[ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md) §3 keeps host-integrated
+  workloads Ansible-managed by design**, and its container control plane (Komodo vs Arcane vs
+  Portainer CE) is deferred and not yet deployed — a Docker-deployed Vault would have no GitOps
+  control plane to land on today. step-ca already runs this way ([runbook 35](35-deploy-step-ca.md)).
+- **Shape:** base via the per-host playbook chain `common` → `ca_trust` → `security` → `fluentbit`
+  (no `docker_host`); the workload itself as a self-contained recipe at `ansible/workloads/vault/`
+  per the standing convention. Journald logs ship via the existing `fluentbit` role — no Docker
+  json-file needed.
+
+### 3. Unseal — manual Shamir shares in offline custody; TPM auto-unseal deferred
+
+- [Research 46 §1.5](../research/46-identity-and-access-stack.md) records that **Vault CE has no
+  native TPM/cloud-KMS auto-unseal** (Enterprise feature per the source thread — flagged
+  *unverified* in research 46 §6); TPM unseal means third-party helper plugins
+  (`vault-tpm-unseal` & co.) on the most sensitive component in the lab.
+- ADR 61 accepts a single node + rehearsed restore, and
+  [idea 14](../ideas/14-self-hosted-secret-store.md) mandates a sealed offline copy of the unseal
+  material — manual Shamir shares in offline custody satisfy both with no new tooling, consistent
+  with ADR 38's offline-custody pattern (IronKey).
+- **TPM auto-unseal stays a named future option** — revisit if a maintained helper proves out;
+  `pve2`'s discrete TPM would be the anchor. Recorded here so the deferral is a decision, not an
+  oversight.
 
 ## Prerequisites
 
@@ -509,7 +523,7 @@ Authored, NOT executed — every box stays unchecked until the execution run rec
   frozen read-only then decommissioned. Blocked on the §6 restore gate.
 - **BUSL-1.1 license watch** — re-check terms at every Vault upgrade (ADR 61 §5); OpenBao is the
   named fallback.
-- **TPM auto-unseal** — deferred decision (see Why); revisit if a maintained helper proves
+- **TPM auto-unseal** — deferred decision (§Decisions 3); revisit if a maintained helper proves
   out; `pve2`'s discrete Nuvoton TPM would be the anchor.
 - **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` land in the execution
   PR (AGENTS.md: state docs update with the workload, not before).
