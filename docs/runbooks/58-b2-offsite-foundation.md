@@ -1,8 +1,8 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
-> ⚠ **Status: partially executed 2026-12-27 — §1–§3 done; §4 (Azure Blob retirement) in
-> progress: `backups` dropped, `opencode-backups` migrated + verified; remaining deletions
-> pending explicit confirm. The restic gate proof (executed 2026-12-27, GATE PASSED) lives in
+> ⚠ **Status: partially executed 2026-12-27 — §1–§4 done (§4 backup-files migration
+> complete + verified); §5 (storage account decommissioning) ⏸ pending explicit confirms.
+> The restic gate proof (executed 2026-12-27, GATE PASSED) lives in
 > [runbook 59](59-authentik-backup.md) §1 — moved there per operator decision 2026-12-27.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
@@ -30,7 +30,8 @@ dependency. M1 delivers the B2 account and bucket with Object Lock, a least-priv
 application key, and secrets in Key Vault. The restic proof (install + repo init + backup +
 restore — the exit gate) lives in [runbook 59](59-authentik-backup.md) §1, moved there per
 operator decision 2026-12-27. M2 (the Authentik pair, runbook 59) stays blocked until that
-gate passes. The Azure Blob POC is retired within M1 (§4, destructive).
+gate passes. The Azure Blob POC is retired within M1 — backup files migrated (§4, done),
+account decommissioning pending (§5, destructive).
 
 ## 1. Backblaze account ✅ done 2026-12-27
 
@@ -149,43 +150,47 @@ Key" in the console — it cancels the existing master key.
 > `...0002`–`...0005` from repeated console pastes were deleted the same day; only `...0009`
 > exists. **§3 complete.**
 
-## 4. Azure Blob POC retirement ⏸ in progress 2026-12-27 — DESTRUCTIVE, explicit confirm per artifact
+## 4. Existing backup files migration ✅ done 2026-12-27
 
 Detect first (runbook 53 pattern: list-first, Az PowerShell only, never print values).
 **List every container on `homelabcloud5`** — known ones: `backups` and `opencode-backups`
-(runbook 15's OpenCode path). Each container is handled individually, with its own explicit
-confirm, before the account is touched.
+(runbook 15's OpenCode path).
 
 Migration path per container (operator decision 2026-12-27: non-restic backups migrate to
-B2 first, then retire):
+B2 first; decommissioning is §5):
 
 1. Download the container's content to a root-only local staging directory.
 2. `restic backup <staging dir> --tag blob-migration --tag <container>` into the gate repo
    (runbook 59 §1) — restic encrypts client-side with the operator-owned key (ADR 49 amendment).
 3. Verify: `restic restore latest --tag blob-migration --target <verify dir>`, compare
    checksums against the staging dir — only a verified copy counts as migrated.
-4. Only then, on your explicit confirm: delete the container, then the Arc managed-identity
-   RBAC assignment, then the account `homelabcloud5` itself (separate explicit confirm).
-5. runbook 15 / ADR 17: re-point the OpenCode path to B2 if still in use, else mark retired.
-
-If the migration cannot be proven for a container, that container and the account stay
-untouched — retirement waits.
 
 > **Execution record — 2026-12-27 (agent, per operator instruction "drop backups and migrate
 > only opencode-backups"):**
 > - **Detect:** account `homelabcloud5` (RG `homelab-rg`, polandcentral, StorageV2/LRS);
 >   containers `backups` (2 blobs) + `opencode-backups` (2 blobs, 51.86 MB). Blob soft-delete
 >   **not enabled** — deletions are permanent.
-> - **Dropped `backups`** (permanent): it held only an unused restic repo skeleton
->   (`config` 155 B + one `keys/` file 445 B, June 2026, no data). Container gone, verified.
 > - **Migrated `opencode-backups`** (source untouched): both tar.gz downloaded to staging,
 >   SHA256 recorded; fresh generic repo initialized at bucket root (repo `3467d6869a`, same KV
 >   password); snapshot `072b9464` (tags `blob-migration` + `opencode-backups`, 51.860 MiB);
 >   restore + per-file SHA256 verify — **both checksums match**
->   (`91125226…A3B3`, `607E5C60…C840`).
-> - **Still pending — each needs a separate explicit confirm:** delete `opencode-backups`
->   container → Arc managed-identity RBAC assignment → account `homelabcloud5` itself;
->   runbook 15 / ADR 17 OpenCode path re-point.
+>   (`91125226…A3B3`, `607E5C60…C840`). **§4 complete.**
+
+## 5. Decommissioning of the Storage Account ⏸ DESTRUCTIVE — explicit confirm per artifact
+
+All deletions below are permanent (blob soft-delete is **not enabled** on `homelabcloud5`).
+Each step needs its own explicit confirm. If the §4 migration cannot be proven for a
+container, that container and the account stay untouched — decommissioning waits.
+
+1. Delete the `opencode-backups` container (migration verified in §4).
+2. Delete the Arc managed-identity RBAC assignment.
+3. Delete the account `homelabcloud5` itself (separate explicit confirm).
+4. runbook 15 / ADR 17: re-point the OpenCode path to B2 if still in use, else mark retired.
+
+> **Execution record — 2026-12-27:** container `backups` already dropped during §4 per
+> operator instruction ("drop backups and migrate only opencode-backups") — it held only an
+> unused restic repo skeleton (`config` 155 B + one `keys/` file 445 B, June 2026, no data);
+> permanent (no soft-delete). Container gone, verified. Steps 1–4 above **pending**.
 
 ## Verification Checklist
 
@@ -195,7 +200,8 @@ untouched — retirement waits.
 - [x] Both B2 secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key (§3, 2026-12-27)
 - [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (runbook 59 §1, 2026-12-27)
 - [x] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
-- [ ] Azure Blob POC retired (§4 in progress 2026-12-27: `backups` dropped, `opencode-backups` migrated + verified; container/RBAC/account deletions pending explicit confirm)
+- [x] Existing backup files migrated to B2 + checksum-verified (§4, 2026-12-27)
+- [ ] Storage account decommissioned (§5 — `opencode-backups` container, RBAC assignment, account deletions pending explicit confirm; `backups` already dropped)
 
 ## References
 
