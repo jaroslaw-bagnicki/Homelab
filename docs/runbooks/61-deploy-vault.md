@@ -26,7 +26,7 @@
 
 This runbook stands up the fleet's secret store per [ADR 61](../decisions/61-hashicorp-vault-secret-store.md):
 an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native systemd service with integrated
-(Raft) storage, initialized with Shamir unseal shares held in offline custody, backed up by Raft
+(Raft) storage, initialized with a Shamir unseal share held in Bitwarden custody, backed up by Raft
 snapshot with a **rehearsed restore proven before any secret moves**, fronted by `vault.internal`
 through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC, and the
 first AppRole + path-scoped policy created and tested against a synthetic canary secret.
@@ -41,8 +41,9 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 2. **Provisioning** — native systemd service, Ansible-managed (step-ca pattern,
    [runbook 35](35-deploy-step-ca.md)): single static binary on a dedicated guest, per HashiCorp
    production hardening.
-3. **Unseal** — manual Shamir shares in offline custody day 1 (Vault CE has no native TPM
-   auto-unseal); TPM auto-unseal layered on later without re-initializing Vault.
+3. **Unseal** — manual Shamir day 1 (Vault CE has no native TPM
+   auto-unseal); share custody per the §5 table (operator ruling 2026-12-27: single share in
+   Bitwarden); TPM auto-unseal layered on later without re-initializing Vault.
 
 ## Prerequisites
 
@@ -327,28 +328,26 @@ answers TLS from the edge only.
 
 ## 5. Init, unseal custody, and the seal/unseal rehearsal
 
-**Custody first** (operator confirms at execution) — each share in a different place, so the
-quorum (2 of 3) survives the loss of any one place (`pve2` itself holds no shares). Amended
-2026-12-27 by operator ruling during execution: **3 shares, threshold 2** (the authored
-5-shares/threshold-3 table grouped shares per place and contradicted this prose). Have the
-destinations ready **before** init — its output is shown exactly once:
+**Custody first** (operator confirms at execution). Amended 2026-12-27 by operator ruling
+during execution: **a single unseal share, threshold 1, stored in Bitwarden** — accepted for
+homelab scope (the share and the Vault data share the `pve2` loss/theft domain; `vault operator
+rekey` can expand to more shares later). Have the destination ready **before** init — its
+output is shown exactly once:
 
 | Material | Custody |
 |---|---|
-| Unseal share 1 | Offline — the ADR 38 CA kit (IronKey/stick), beside the root-key custody |
-| Unseal share 2 | Bitwarden `pwdman` secure notes ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) |
-| Unseal share 3 | Sealed envelope, off-site |
-| Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with the offline shares |
+| Unseal share 1 | Bitwarden `pwdman` secure notes ([ADR 58](../decisions/58-bitwarden-lite-password-manager.md)) — single share, threshold 1 (operator ruling 2026-12-27) |
+| Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with the §5 share |
 | OIDC client secret (§8) | Written directly into Vault's encrypted storage at §8 — no intermediate store |
 | AppRole SecretIDs (§9) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
 
 **Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
 
 ```sh
-vault operator init -key-shares=3 -key-threshold=2
+vault operator init -key-shares=1 -key-threshold=1
 ```
 
-The output is **three unseal key shares and the initial root token — the most sensitive material
+The output is **the unseal key share and the initial root token — the most sensitive material
 in the lab. Never print it into a shared session, never commit it, never store it in AKV**
 (AKV is being decommissioned). Placeholders in this repo: `[REDACTED]` / `YOUR_TOKEN_HERE`.
 
@@ -363,8 +362,7 @@ vault audit enable file file_path=stdout        # who read what → journald →
 
 ```sh
 # after any guest/host reboot the service is up but SEALED — an operator unseals:
-vault operator unseal <share-1>     # enter shares one at a time, threshold 2
-vault operator unseal <share-2>
+vault operator unseal <share-1>     # the single share, threshold 1
 vault status                        # Sealed: false
 ```
 
@@ -374,7 +372,7 @@ vault status                        # Sealed: false
 vault operator seal                 # seal with the operator token
 vault status                        # Sealed: true; reads refused
 sudo systemctl restart vault        # service restarts — comes up sealed
-vault operator unseal <share-1> …   # re-unseal with 2 shares
+vault operator unseal <share-1> …   # re-unseal with the share
 vault status                        # Sealed: false; a canary read works
 ```
 
@@ -401,8 +399,8 @@ vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
   restic -r <repo-from-runbook-58> snapshots --tag vault-raft    # must list the snapshot off-guest
   ```
 
-  Unseal shares travel separately (offline custody, §5) — a backup without the shares is
-  useless, and the shares without the backup are unrecoverable.
+  The unseal share travels separately (its own custody, §5) — a backup without the share is
+  useless, and the share without the backup is unrecoverable.
 - Second leg: Proxmox `vzdump` of LXC 218 (the [runbook 48](48-freeipa-backup-restore.md)
   pattern) as the guest-level copy.
 
@@ -555,8 +553,8 @@ vault token revoke -self     # run WITH the initial root token — revokes it
 ```
 
 - **Day-to-day operator access is OIDC only** (§8). No root token exists on any online system.
-- **Break-glass root recovery** — `vault operator generate-root` with a quorum of the offline
-  §5 shares (plus the OTP dance), the ADR 38-style offline ceremony pattern. Documented here,
+- **Break-glass root recovery** — `vault operator generate-root` with the §5 share
+  (plus the OTP dance), the ADR 38-style offline ceremony pattern. Documented here,
   exercised only in a drill — never stored.
 - Re-verify after revocation: OIDC login still works; the §9 AppRole read still works; no
   automation depended on the root token.
@@ -575,7 +573,7 @@ per-§ **Execution record** blockquotes).
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
-- [ ] §5 init done; 3 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
+- [ ] §5 init done; the share in Bitwarden per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
 - [ ] §7 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [ ] §8 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
@@ -593,7 +591,7 @@ per-§ **Execution record** blockquotes).
   named fallback.
 - **TPM auto-unseal** — operator ruling 2026-12-27: manual day 1, TPM layered on later. When added:
   external helper only (Vault CE has no native TPM seal) — tpm2-tools + boot unit + TPM passthrough
-  into the LXC (runbook 35 §1 measured pitfalls), offline Shamir shares retained as break-glass,
+  into the LXC (runbook 35 §1 measured pitfalls), the Shamir share retained as break-glass,
   both paths rehearsed; **no re-init needed** (it automates entry of the same shares);
   `pve2`'s discrete Nuvoton TPM is the anchor.
 - **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` land in the execution
