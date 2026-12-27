@@ -41,7 +41,7 @@ are **operator-only console actions** — credentials are never shared in chat �
 gates everything below.
 
 > **Execution record — 2026-12-27:** account created in the B2 console by the operator
-> (login `jarek@bagnicki.net`). Billing/payment-method confirmation still outstanding (checklist).
+> (login `jarek@bagnicki.net`). Billing/payment-method confirmed by the operator 2026-12-27.
 
 ## 2. Bucket creation ✅ done 2026-12-27
 
@@ -210,12 +210,12 @@ container, that container and the account stay untouched — decommissioning wai
 
 ## Verification Checklist
 
-- [ ] Billing confirmed on the B2 account (§1)
+- [x] Billing confirmed on the B2 account (§1, 2026-12-27 — operator confirmed)
 - [x] Object Lock mode resolved under §2: compliance accepted via ADR 50 amendment 2026-12-27 (retention 30 days confirmed)
 - [x] Scoped key created with exactly the §3 capability list (no `bypassGovernance`) (§3, 2026-12-27)
 - [x] Both B2 secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key (§3, 2026-12-27)
 - [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (runbook 59 §1, 2026-12-27)
-- [x] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
+- [x] **Gate: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
 - [x] Existing backup files migrated to B2 + checksum-verified (§4, 2026-12-27)
 - [x] Storage account decommissioned (§5, 2026-12-27: containers, orphaned RBAC assignment and account `homelabcloud5` deleted; OpenCode Blob path retired — dormant, K3s migration separate; `backups` dropped during §4)
 
