@@ -327,7 +327,7 @@ answers TLS from the edge only.
 >   version 2.2.3 (expected pre-§5); `:8200` answers TLS from the edge
 >   (`/v1/sys/health` JSON) and is dropped from other LAN hosts (UFW; curl timeout).
 
-## 5. Init, unseal custody, and the seal/unseal rehearsal
+## 5. Init, unseal custody, and the seal/unseal rehearsal ✅ done 2026-12-27
 
 **Custody first** (operator confirms at execution). Amended 2026-12-27 by operator ruling
 during execution: **a single unseal share, threshold 1**, kept as **two copies of the same
@@ -382,6 +382,30 @@ vault status                        # Sealed: false; a canary read works
 
 **Verify:** seal → restart → unseal round-trip completed; `vault status` unsealed; audit log
 lines visible in the guest's journald (`journalctl -u vault`).
+
+> **Execution record — 2026-12-27** · init, unseal and rehearsal commands were run by the
+> operator in their own terminal on the guest (Windows workstation → `ssh fleetadm@192.168.2.218`
+> with an OIDC-issued `jarek` certificate — the runbook 57 human path, now also proven on
+> `vault`); no share or token value transited the executing session — `[REDACTED]` throughout:
+>
+> - **Init** (`-key-shares=1 -key-threshold=1`, per the operator rulings recorded in §5):
+>   `Initialized: true`, `Total Shares: 1`, `Threshold: 1`. The operator copied the share
+>   value to both custody places (CA kit + Bitwarden cloud) immediately after init.
+> - **Deviations fixed during §5** (all committed on this branch): custody ruling history
+>   (the authored 5-shares/threshold-3 table contradicted its own prose → final ruling:
+>   one share, threshold 1, two copies of the same value); Vault rejects `threshold 1` with
+>   multiple shares (HTTP 400, nothing written — the 2-shares/threshold-1 attempt was refused
+>   before any state change); step order corrected (unseal **before** the post-init baseline —
+>   mounts/audit return `503 Vault is sealed` otherwise); CLI note: the binary is
+>   `/opt/vault/bin/vault`, not on PATH under sudo — full path used throughout.
+> - **Unseal**: `Sealed: false`, `HA Mode: active` (a single-node Raft cluster elects itself
+>   seconds after unseal; `standby` in the first status output is that transient).
+> - **Baseline**: `secret/` kv-v2 enabled; audit device `file/` (stdout) enabled — verified
+>   read-only via journald: audit request entries present with paths `sys/mounts/secret`,
+>   `sys/audit/file`, `sys/seal`, `sys/audit/test` (service stdout → journald → fluentbit).
+> - **Rehearsal**: seal → `systemctl restart vault` (came up sealed) → unseal → `Sealed: false`;
+>   cluster name/ID identical across the restart (Raft persistence proven); service `active`
+>   + `enabled` at the end.
 
 ## 6. Backup + rehearsed restore — the gate before any secret moves
 
@@ -577,7 +601,7 @@ per-§ **Execution record** blockquotes).
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
-- [ ] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
+- [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [ ] §6 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original shares** (gate for #269)
 - [ ] §7 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [ ] §8 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
