@@ -1,8 +1,8 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
-> ⚠ **Status: partially executed 2026-12-27 — §1–§4 done (§4 backup-files migration
-> complete + verified); §5 (decommissioning) in progress: container + orphaned RBAC assignment
-> removed; account deletion + OpenCode re-point pending explicit confirm/decision.
+> ⚠ **Status: partially executed 2026-12-27 — §1–§4 done; §5 (decommissioning) in progress:
+> containers, orphaned RBAC assignment and storage account `homelabcloud5` all deleted;
+> only the OpenCode path re-point/retire decision (runbook 15 / ADR 17) remains.
 > The restic gate proof (executed 2026-12-27, GATE PASSED) lives in
 > [runbook 59](59-authentik-backup.md) §1 — moved there per operator decision 2026-12-27.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
@@ -199,9 +199,13 @@ container, that container and the account stay untouched — decommissioning wai
 >   user in Entra ID — orphaned, granted nothing). Account scope now has 0 assignments.
 >   (First attempt failed: `-Force` is not a parameter of `Remove-AzRoleAssignment` in this Az
 >   version; retried without it, verified 0 after.)
-> - **Steps 3–4 pending:** account `homelabcloud5` deletion (separate explicit confirm per this
->   runbook) and OpenCode path re-point/retire (runbook 15 / ADR 17 — operator decision whether
->   the path is still in use).
+> - **Step 3 done:** account `homelabcloud5` deleted (operator confirm received; emptiness
+>   guard passed first: 0 containers/shares/queues/tables). Note: `Remove-AzStorageAccount`
+>   crashed with a null-reference error in Az.Storage 8.0.0 (twice) — deletion completed via
+>   the ARM-level `Remove-AzResource` fallback; verified gone, no storage accounts remain in
+>   `homelab-rg`.
+> - **Step 4 pending:** OpenCode path re-point/retire (runbook 15 / ADR 17 — operator decision
+>   whether the path is still in use).
 
 ## Verification Checklist
 
@@ -212,7 +216,7 @@ container, that container and the account stay untouched — decommissioning wai
 - [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (runbook 59 §1, 2026-12-27)
 - [x] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
 - [x] Existing backup files migrated to B2 + checksum-verified (§4, 2026-12-27)
-- [ ] Storage account decommissioned (§5 in progress 2026-12-27: `opencode-backups` container + orphaned RBAC assignment removed; account deletion + OpenCode re-point pending explicit confirm/decision; `backups` already dropped)
+- [ ] Storage account decommissioned (§5 in progress 2026-12-27: containers, orphaned RBAC assignment and account `homelabcloud5` all deleted; only the OpenCode path re-point/retire decision pending; `backups` already dropped)
 
 ## References
 
