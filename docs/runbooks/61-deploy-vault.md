@@ -32,7 +32,8 @@ first AppRole + path-scoped policy created and tested against a synthetic canary
 
 ## Decisions recorded in this runbook
 
-All three choices the issue left open are settled (operator rulings 2026-12-27):
+All three choices the issue left open are settled (operator rulings 2026-12-27). Detailed
+rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/issues/268#issuecomment-8123337633).
 
 1. **Placement** — LXC 218 `vault` (`.218`) on `pve2`: `pve1` is committed to the smart-home
    guests; `25x` is reserved for VMs (operator ruling), so `.218` takes a free `21x` address.
