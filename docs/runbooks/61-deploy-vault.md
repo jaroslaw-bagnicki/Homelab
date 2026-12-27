@@ -352,20 +352,22 @@ The output is **the unseal key share and the initial root token — the most sen
 in the lab. Never print it into a shared session, never commit it, never store it in AKV**
 (AKV is being decommissioned). Placeholders in this repo: `[REDACTED]` / `YOUR_TOKEN_HERE`.
 
-**Post-init baseline** (with the initial root token):
+**Unseal first** (the standing operational run — the baseline below requires an unsealed
+Vault; order corrected 2026-12-27 during execution: the authored order had the baseline
+before the unseal and fails with `503 Vault is sealed`):
+
+```sh
+# after init, and after any guest/host reboot the service is up but SEALED — an operator
+# unseals with the share (either copy — CA kit or Bitwarden cloud; both hold the same value):
+vault operator unseal <share-1>
+vault status                        # Sealed: false
+```
+
+**Post-init baseline** (with the initial root token, now that Vault is unsealed):
 
 ```sh
 vault secrets enable -path=secret kv-v2        # the versioned K/V every workload reads
 vault audit enable file file_path=stdout        # who read what → journald → fluentbit → VictoriaLogs
-```
-
-**Unseal procedure (the standing operational run):**
-
-```sh
-# after any guest/host reboot the service is up but SEALED — an operator unseals with
-# the share (either copy — CA kit or Bitwarden cloud; both hold the same value):
-vault operator unseal <share-1>
-vault status                        # Sealed: false
 ```
 
 **Seal/unseal rehearsal (required before proceeding):**
