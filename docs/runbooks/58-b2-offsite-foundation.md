@@ -67,14 +67,19 @@ runbook, not in ADRs, plans, or the issue.
 > **Update — 2026-12-27 (operator screenshot):** bucket card now shows **"Object Lock:
 > Default 30 Days"** — default retention 30 days **confirmed**. Mode (Governance/Compliance)
 > is still not displayed anywhere in the console.
+>
+> **API read — 2026-12-27 (operator, `b2 bucket get`):** `defaultRetention.mode =
+> "compliance"`, period 30 days; `isFileLockEnabled = true`. **ADR 50 requirement
+> (governance) NOT met.** Bucket is empty (0 files), so no objects are locked yet.
 
-**Still to verify under this step:** **mode = Governance** (ADR 50). Default retention
-30 days is **confirmed** (bucket card shows "Object Lock: Default 30 Days", 2026-12-27).
-No mode indicator is visible in the console. The mode read requires the
-`readBucketRetentions` capability — which the §3 scoped key does **not** hold — so the
-check is done with the master key via a read-only B2 Native API call (masked prompt,
-token in memory only, nothing cached to disk — same pattern as §3); result recorded
-here. **§2 is complete only when the mode is confirmed.**
+**Mode finding (2026-12-27):** the API read shows `defaultRetention.mode = "compliance"` —
+ADR 50 requires **governance**. Compliance cannot be relaxed for locked objects; the
+bucket is empty (0 files), so nothing is locked yet. **§2 is blocked pending operator
+decision:** attempt to change the bucket default to governance via `b2_update_bucket`,
+recreate the empty bucket with a governance default (destructive, explicit confirm), or
+amend ADR 50 to accept compliance. Note: Object Lock blocks deletion/modification, not
+reads — emergency restore from B2 works under either mode; what compliance removes is
+the master-key bypass for deletion.
 
 ## 3. Create the scoped key and store the secrets ⏸
 
@@ -219,7 +224,7 @@ untouched — retirement waits.
 ## Verification Checklist
 
 - [ ] Billing confirmed on the B2 account (§1)
-- [ ] Object Lock mode = Governance confirmed under §2 (default retention 30 days confirmed on bucket card 2026-12-27)
+- [ ] Object Lock mode resolved under §2: API read 2026-12-27 shows **compliance** — ADR 50 requires governance; operator decision pending (retention 30 days confirmed)
 - [ ] Scoped key created with exactly the §3 capability list (no `bypassGovernance`)
 - [ ] All three secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key, repo password (§3)
 - [ ] restic installed on the LAN workstation (§4)
