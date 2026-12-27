@@ -1,7 +1,7 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
 > ⚠ **Status: partially executed 2026-12-27 — §1–§2 done in the operator's console;
-> §3–§8 ⏸ pending, executed one section at a time with operator confirmation.**
+> §3–§6 ⏸ pending, executed one section at a time with operator confirmation.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (rewritten 2026-12-22) ·
@@ -158,23 +158,6 @@ B2 first, then retire):
 If the migration cannot be proven for a container, that container and the account stay
 untouched — retirement waits.
 
-## 7. Tracker + docs — operator rules (2026-12-27) ⏸
-
-- Issue #241's description stays the **pre-action starting point** — no execution details in
-  it; execution facts go in issue **comments**.
-- The bucket name is **transient**: concrete bucket names/paths live **only in runbooks**,
-  not in ADRs, plans, or the issue description.
-- Execution-time details (exact key capabilities, retention flags) are settled **during
-  runbook execution**, not at authoring time.
-- runbook 59 in its current form is a **placeholder** — to be authored properly at M2.
-
-## 8. Milestone closeout ⏸ (plan 02 documentation rules; with your go)
-
-- `docs/overview.md` What's Next row for M1 (added at start, removed by the completing PR).
-- `CHANGELOG.md` entry linking this runbook.
-- Scoped `(type) description` commits on `feat/b2-offsite-foundation`, push, then STOP —
-  no PR, no merge unless you explicitly ask. GitHub operations via GitHub MCP tools only.
-
 ## Verification Checklist
 
 - [ ] Billing confirmed on the B2 account (§1)
@@ -183,8 +166,6 @@ untouched — retirement waits.
 - [ ] restic installed on the LAN workstation (§5)
 - [ ] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (§5)**
 - [ ] Azure Blob POC retired (explicit confirm, §6)
-- [ ] Tracker + doc rules applied (§7)
-- [ ] Closeout done (§8)
 
 ## References
 
