@@ -1,4 +1,4 @@
-# Backblaze B2 off-site foundation — e2e runbook for #241 (plan 02 M1)
+# Backblaze B2 off-site foundation (plan 02 M1, #241)
 
 > ⚠ **Status: partially executed 2026-12-27 — account + bucket done in the operator's
 > console; everything below "Current state" is ⏸ pending, executed one section at a time
@@ -59,8 +59,8 @@ ID matches first), then remove its Bitwarden entry.
 
 ## 3. Create the scoped key via the B2 API ⏸
 
-PowerShell script (authored and reviewed with you before execution), run by you on the
-workstation:
+Script below — reviewed with you before execution; you run it on the workstation.
+Capability list confirmed at execution:
 
 - master application key read from an environment variable or prompt — never printed,
   never in chat;
@@ -71,10 +71,51 @@ workstation:
 - the resulting keyID + application key written **directly into Key Vault** (§4) via Az
   PowerShell — secrets path is prompt → Key Vault only, never chat/files/commits.
 
+```powershell
+# §3 — create the bucket-scoped B2 key, store it in Key Vault. Run on the operator
+# workstation. Credentials come from the environment only — never printed, never written
+# to disk, never committed. Requires Az PowerShell (Connect-AzAccount done beforehand).
+param(
+  [string]$VaultName  = 'homelab-bysxdb-kv',
+  [string]$BucketName = 'homelab-restic-bysxdb'
+)
+
+if (-not $env:B2_MASTER_KEY_ID -or -not $env:B2_MASTER_APPLICATION_KEY) {
+  throw 'Set $env:B2_MASTER_KEY_ID and $env:B2_MASTER_APPLICATION_KEY first (offline master key).'
+}
+
+$basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(
+  "${env:B2_MASTER_KEY_ID}:${env:B2_MASTER_APPLICATION_KEY}"))
+$auth = Invoke-RestMethod -Method Post `
+  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_authorize_account' `
+  -Headers @{ Authorization = "Basic $basic" }
+$h = @{ Authorization = $auth.authorizationToken; 'Content-Type' = 'application/json' }
+
+$bucket = (Invoke-RestMethod -Method Post `
+  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_list_buckets' -Headers $h `
+  -Body (@{ accountId = $auth.accountId; bucketName = $BucketName } | ConvertTo-Json)).buckets[0]
+
+$key = Invoke-RestMethod -Method Post `
+  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_create_key' -Headers $h `
+  -Body (@{
+    accountId    = $auth.accountId
+    keyName      = 'homelab-restic-bysxdb-backup'
+    bucketId     = $bucket.bucketId
+    capabilities = @('readBuckets', 'listFiles', 'readFiles', 'writeFiles', 'deleteFiles')
+  } | ConvertTo-Json)
+
+# straight into Key Vault — the application key is never printed
+Set-AzKeyVaultSecret -VaultName $VaultName -Name 'b2-homelab-restic-bysxdb-key-id' `
+  -SecretValue (ConvertTo-SecureString $key.keyId -AsPlainText -Force)
+Set-AzKeyVaultSecret -VaultName $VaultName -Name 'b2-homelab-restic-bysxdb-application-key' `
+  -SecretValue (ConvertTo-SecureString $key.applicationKey -AsPlainText -Force)
+
+Remove-Item Env:B2_MASTER_APPLICATION_KEY -ErrorAction SilentlyContinue
+```
+
 Capability mapping (Backblaze S3-compatible API docs): ListObjectsV2→`listFiles`,
 GetObject→`readFiles`, PutObject→`writeFiles`, DeleteObject→`deleteFiles` (needed for
-`forget --prune`), bucket checks→`readBuckets`. Note: issue #241 item 3 says `listKeys` —
-that is the B2 *native* API name; over the S3 endpoint restic uses `listFiles`.
+`forget --prune`), bucket checks→`readBuckets`.
 
 ## 4. Secrets in Key Vault `homelab-bysxdb-kv` ⏸
 
@@ -115,13 +156,25 @@ idempotent guard).
 
 ## 6. Azure Blob POC retirement ⏸ DESTRUCTIVE — explicit confirm
 
-Operator decision 2026-12-27: container `backups` on `homelabcloud5` holds **non-restic
-backups — migrate them to B2 first, then retire**. Detect first (runbook 53 pattern:
-list-first, Az PowerShell only, never print values). Scope: container `backups` + the Arc
-managed-identity RBAC assignment; then
-the account `homelabcloud5` itself (separate explicit confirm); runbook 15 / ADR 17
-re-point-or-retire (re-point to B2 if the OpenCode path is still in use, else mark retired).
-Snapshots declared disposable 2026-12-22.
+Detect first (runbook 53 pattern: list-first, Az PowerShell only, never print values).
+**List every container on `homelabcloud5`** — known ones: `backups` and `opencode-backups`
+(runbook 15's OpenCode path). Each container is handled individually, with its own explicit
+confirm, before the account is touched.
+
+Migration path per container (operator decision 2026-12-27: non-restic backups migrate to
+B2 first, then retire):
+
+1. Download the container's content to a root-only local staging directory.
+2. `restic backup <staging dir> --tag blob-migration --tag <container>` into the §5 repo —
+   restic encrypts client-side with the operator-owned key (ADR 49 amendment).
+3. Verify: `restic restore latest --tag blob-migration --target <verify dir>`, compare
+   checksums against the staging dir — only a verified copy counts as migrated.
+4. Only then, on your explicit confirm: delete the container, then the Arc managed-identity
+   RBAC assignment, then the account `homelabcloud5` itself (separate explicit confirm).
+5. runbook 15 / ADR 17: re-point the OpenCode path to B2 if still in use, else mark retired.
+
+If the migration cannot be proven for a container, that container and the account stay
+untouched — retirement waits.
 
 ## 7. Tracker + docs — operator rules (2026-12-27) ⏸
 
