@@ -1,7 +1,7 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
-> ⚠ **Status: partially executed 2026-12-27 — §1 done, §2 partially done in the operator's
-> console; §3–§5 ⏸ pending, executed one section at a time with operator confirmation.**
+> ⚠ **Status: partially executed 2026-12-27 — §1–§2 done in the operator's console;
+> §3–§5 ⏸ pending, executed one section at a time with operator confirmation.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (rewritten 2026-12-22) ·
@@ -40,7 +40,7 @@ gates everything below.
 > **Execution record — 2026-12-27:** account created in the B2 console by the operator
 > (login `jarek@bagnicki.net`). Billing/payment-method confirmation still outstanding (checklist).
 
-## 2. Bucket creation 🟡 partially done 2026-12-27
+## 2. Bucket creation ✅ done 2026-12-27
 
 **Business requirement:** copy 3 of the 3-2-1 rule needs a dedicated B2 bucket in an **EU
 region** (ADR 50 — EU jurisdiction), **Private**, with **Object Lock** for ransomware
@@ -72,14 +72,11 @@ runbook, not in ADRs, plans, or the issue.
 > "compliance"`, period 30 days; `isFileLockEnabled = true`. **ADR 50 requirement
 > (governance) NOT met.** Bucket is empty (0 files), so no objects are locked yet.
 
-**Mode finding (2026-12-27):** the API read shows `defaultRetention.mode = "compliance"` —
-ADR 50 requires **governance**. Compliance cannot be relaxed for locked objects; the
-bucket is empty (0 files), so nothing is locked yet. **§2 is blocked pending operator
-decision:** attempt to change the bucket default to governance via `b2_update_bucket`,
-recreate the empty bucket with a governance default (destructive, explicit confirm), or
-amend ADR 50 to accept compliance. Note: Object Lock blocks deletion/modification, not
-reads — emergency restore from B2 works under either mode; what compliance removes is
-the master-key bypass for deletion.
+**Mode resolution (2026-12-27):** the API read showed `defaultRetention.mode =
+"compliance"` (30 days). Operator decision: the mode distinction is negligible for this
+homelab — [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) amended to drop
+governance as a requirement and accept the current compliance mode. Object Lock blocks
+deletion/modification, not reads, so emergency restore is unaffected. **§2 complete.**
 
 ## 3. Create the scoped key and store the secrets ⏸
 
@@ -224,7 +221,7 @@ untouched — retirement waits.
 ## Verification Checklist
 
 - [ ] Billing confirmed on the B2 account (§1)
-- [ ] Object Lock mode resolved under §2: API read 2026-12-27 shows **compliance** — ADR 50 requires governance; operator decision pending (retention 30 days confirmed)
+- [x] Object Lock mode resolved under §2: compliance accepted via ADR 50 amendment 2026-12-27 (retention 30 days confirmed)
 - [ ] Scoped key created with exactly the §3 capability list (no `bypassGovernance`)
 - [ ] All three secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key, repo password (§3)
 - [ ] restic installed on the LAN workstation (§4)

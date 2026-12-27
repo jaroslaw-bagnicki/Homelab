@@ -4,7 +4,8 @@
 **Status:** Accepted  
 **Supersedes:** [ADR 02](02-backup-strategy-restic-blob.md) — off-site target only (Azure Blob → Backblaze B2)  
 **Strategy:** [ADR 49](49-backup-3-2-1-strategy.md) (the 3-2-1 rule this vendor choice serves)  
-**Rewrite:** 2026-12-22 — scoped to the high-level decision (operator decision). Implementation detail (endpoints, key capabilities, secret names, pricing figures, migration commands) moved to the M1 runbook and [plan 02](../plans/02-backup-3-2-1-rollout.md); the retention line removed — retention policy is owned by ADR 49 / ADR 02, not by this vendor choice.
+**Rewrite:** 2026-12-22 — scoped to the high-level decision (operator decision). Implementation detail (endpoints, key capabilities, secret names, pricing figures, migration commands) moved to the M1 runbook and [plan 02](../plans/02-backup-3-2-1-rollout.md); the retention line removed — retention policy is owned by ADR 49 / ADR 02, not by this vendor choice.  
+**Amended:** 2026-12-27 — Object Lock mode (governance/compliance) is not a decision requirement; the M1 bucket runs compliance mode with a 30-day default retention, accepted (operator: mode distinction negligible for this homelab). See the amendment at the end.
 
 ---
 
@@ -14,7 +15,7 @@
 
 ## Decision
 
-Adopt **Backblaze B2** as the lab's off-site backup target, in an **EU region**, with **Object Lock enabled (governance mode)** so the off-site copy is ransomware-resistant. Credentials are **bucket-scoped, without governance-bypass capability**; the master key is held **offline** — its custody is the real ransomware guard. The toolchain is unchanged: restic reaches B2 through its S3-compatible API, and restic's client-side encryption means B2 never sees plaintext.
+Adopt **Backblaze B2** as the lab's off-site backup target, in an **EU region**, with **Object Lock enabled** so the off-site copy is ransomware-resistant. Credentials are **bucket-scoped, without governance-bypass capability**; the master key is held **offline** — its custody is the real ransomware guard. The toolchain is unchanged: restic reaches B2 through its S3-compatible API, and restic's client-side encryption means B2 never sees plaintext.
 
 ## Consequences
 
@@ -29,3 +30,13 @@ Adopt **Backblaze B2** as the lab's off-site backup target, in an **EU region**,
 - **Azure Backup / MARS** — the per-instance fee alone exceeds the whole B2 bill (research 14).
 - **Two off-site clouds** — doubles cost and credential surface at lab scale; revisit above ~1 TB dataset.
 - **Wasabi / other S3 clouds** — minimum storage-duration fees; B2 has no minimums, which suits churning snapshots.
+
+### Amendment — 2026-12-27 — Object Lock mode not decision-level
+
+Operator decision during #241 M1 execution: the governance/compliance mode distinction is
+negligible for this homelab and is **not a requirement of this ADR**. The M1 bucket runs
+**compliance mode** with a 30-day default retention (API read 2026-12-27) — accepted.
+Stated once, for the record: under compliance no one, including the offline master key,
+can delete locked objects before retention expiry; reads (emergency restore) are
+unaffected. The scoped-key layer (no `bypassGovernance`) is unchanged and remains the
+day-to-day ransomware guard.
