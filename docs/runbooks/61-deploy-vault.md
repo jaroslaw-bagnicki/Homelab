@@ -1,7 +1,7 @@
-# HashiCorp Vault — LXC 251 `vault` on `pve2` (initial setup)
+# HashiCorp Vault — LXC 218 `vault` on `pve2` (initial setup)
 
 > Deploy **self-hosted HashiCorp Vault** ([ADR 61](../decisions/61-hashicorp-vault-secret-store.md))
-> as a **native systemd service** on the `vault` guest (LXC **251**, `192.168.2.251`) on the `pve2`
+> on the `vault` guest (LXC **218**, `192.168.2.218`) on the `pve2`
 > node — the fleet secret store replacing Azure Key Vault for **automation secrets**. Operator
 > access via **Authentik OIDC** ([ADR 44](../decisions/44-authentik-identity-provider.md)); machine
 > access via **AppRole per workload** with path-scoped policies.
@@ -16,17 +16,17 @@
 > `docs/hardware.md` are intentionally **not** updated — the workload does not exist yet (they are
 > updated in the execution PR per AGENTS.md).
 >
-> ⚠ **Decisions for operator review at CR.** The issue left three choices open; this runbook picks
-> one of each and records the rationale in [Decisions recorded in this runbook](#decisions-recorded-in-this-runbook):
-> **placement** (LXC 251 on `pve2`), **provisioning style** (native systemd, Ansible-managed — the
-> step-ca pattern of [runbook 35](35-deploy-step-ca.md), not LXC+Docker), **unseal** (manual Shamir
-> shares in offline custody; TPM auto-unseal deferred per
+> ⚠ **Decisions for operator review at CR** — short summary per point in
+> [Decisions recorded in this runbook](#decisions-recorded-in-this-runbook): **placement**
+> (LXC 218 on `pve2` — node agreed, address corrected per operator ruling), **provisioning style**
+> (⚠ OPEN — native systemd vs Docker container, comparison in point 2 of that section), **unseal**
+> (manual Shamir shares in offline custody; TPM auto-unseal deferred per
 > [research 46 §1.5](../research/46-identity-and-access-stack.md)).
 
 ## What
 
 This runbook stands up the fleet's secret store per [ADR 61](../decisions/61-hashicorp-vault-secret-store.md):
-an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native systemd service with integrated
+an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** with integrated
 (Raft) storage, initialized with Shamir unseal shares held in offline custody, backed up by Raft
 snapshot with a **rehearsed restore proven before any secret moves**, fronted by `vault.internal`
 through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC, and the
@@ -34,58 +34,44 @@ first AppRole + path-scoped policy created and tested against a synthetic canary
 
 ## Decisions recorded in this runbook
 
-The issue left these open as implementation choices. Each is picked here with its rationale —
-**flagged for operator review at CR** (see the PR description).
+The issue left three implementation choices open — short summary per point, **flagged for
+operator review at CR**.
 
-### 1. Placement — LXC 251 `vault` (`.251`) on `pve2`
+### 1. Placement — LXC 218 `vault` (`.218`) on `pve2` — node agreed, address corrected
 
-- **`pve1` has no memory headroom.** Its 8 GB carries LXC 214 `vtstack` + LXC 215 `ca` today, and
-  the planned smart-home guests (VM 210 HA OS, LXC 211 Mosquitto, LXC 212 Zigbee2MQTT) are pinned
-  to `pve1` by the Zigbee coordinator USB ([ADR 25](../decisions/25-home-assistant-thin-client.md);
-  `docs/overview.md` records `pve1`'s memory as committed to the Home Assistant guests).
-- **Correction of the issue's premise:** ADR 55's FreeIPA withdrawal freed **`pve2`** capacity, not
-  `pve1` — VM 250 `ipa` ran and was destroyed on `pve2` ([runbook 52](52-retire-freeipa-domain.md));
-  its `.250` slot was reused by `auth`. FreeIPA never ran on `pve1` (the LXC 217 `ipapilot` pilot
-  was probably never created).
-- **`pve2` has room:** LXC 250 `auth` (3 GiB) + LXC 217 `pwdman` (1 GiB) on the i5-7500 leave
-  headroom for a 1 GiB guest; `.251` is the first free address in `pve2`'s `25x` guest block
-  ([ADR 31](../decisions/31-static-address-scheme.md) — VMID = last octet).
-- **`pve2`'s discrete Nuvoton NPCT TPM 2.0** is the stronger anchor (vs `pve1`'s Intel PTT firmware
-  TPM, which a BIOS update can wipe — [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md)),
-  relevant to the unseal story and any future TPM-bound option.
-- **Accepted concentration risk:** the IdP (`auth`), the machine secret store (`vault`) and the
-  human password manager (`pwdman`) all sit on `pve2`. Accepted for the lab per ADR 61's "single
-  node + rehearsed restore"; mitigated by offline unseal-share custody (§5), the break-glass
-  root-recovery path (§10) and the §6 restore gate. **Operator to confirm at CR.**
+- **Node `pve2`** (operator agreed): `pve1`'s 8 GB is committed to the smart-home guests
+  (VM 210 / LXC 211 / 212, pinned by the Zigbee coordinator) plus `vtstack`/`ca`.
+- **Address `.218`** per operator ruling 2026-12-27: the `25x` block (`.250–.254`) is **reserved
+  for VMs** — Authentik LXC 250 taking `.250` was a mistake. `.218` is a free `21x` address,
+  VMID = last octet per [ADR 31](../decisions/31-static-address-scheme.md); the `pwdman`
+  precedent (LXC 217 on `pve2` at `.217`) matches.
+- **Concentration risk accepted:** IdP (`auth`), secret store (`vault`) and password manager
+  (`pwdman`) all on `pve2` — mitigated by §5 offline custody, §10 break-glass, §6 restore gate.
+- Record correction: ADR 55's FreeIPA withdrawal freed `pve2` capacity (VM 250 ran on `pve2`),
+  not `pve1` as the issue stated.
 
-### 2. Provisioning style — native systemd service, Ansible-managed (the step-ca pattern)
+### 2. Provisioning style — ⚠ OPEN, operator picks at CR
 
-- **Vault is a single static Go binary** — nothing to containerize. Native systemd removes the
-  Docker-in-LXC layer (`nesting`/`keyctl`/`fuse`) and the whole Docker-published-port bypass class
-  of findings (DNAT beats in-LXC UFW — [runbook 33 §5](33-deploy-victorialogs.md), runbook 60 §5);
-  in-LXC UFW is the real boundary for a native service.
-- **[ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md) §3 keeps host-integrated
-  workloads Ansible-managed by design**, and its container control plane (Komodo vs Arcane vs
-  Portainer CE) is deferred and not yet deployed — a Docker-deployed Vault would have no GitOps
-  control plane to land on today. step-ca already runs this way ([runbook 35](35-deploy-step-ca.md)).
-- **Shape:** base via the per-host playbook chain `common` → `ca_trust` → `security` → `fluentbit`
-  (no `docker_host`); the workload itself as a self-contained recipe at `ansible/workloads/vault/`
-  per the standing convention. Journald logs ship via the existing `fluentbit` role — no Docker
-  json-file needed.
+| | Native systemd (step-ca pattern, runbook 35) | Docker container (runbooks 33/54/60 pattern) |
+|---|---|---|
+| Shape | single static binary as a systemd unit; base chain `common → ca_trust → security → fluentbit` (no `docker_host`) | `nesting=1,keyctl=1,fuse=1` + `docker_host` role; compose stack in `/opt/vault` via `docker_compose_v2` |
+| Firewall | in-LXC UFW is the real boundary — `:8200` edge-only | Docker publish bypasses in-LXC UFW via DNAT (runbook 33 §5) — needs the `DOCKER-USER` edge-restriction chain |
+| Deploy authority | Ansible-managed host service per ADR 60 §3 | Ansible as compose runner today; ADR 60's GitOps control plane not yet deployed |
+| Logs | journald → fluentbit natively | container json-file via fluentbit |
 
-### 3. Unseal — manual Shamir shares in offline custody; TPM auto-unseal deferred
+§1–§4 below are written for the **native-systemd variant** and are adjusted to the operator's
+pick before execution.
 
-- [Research 46 §1.5](../research/46-identity-and-access-stack.md) records that **Vault CE has no
-  native TPM/cloud-KMS auto-unseal** (Enterprise feature per the source thread — flagged
-  *unverified* in research 46 §6); TPM unseal means third-party helper plugins
-  (`vault-tpm-unseal` & co.) on the most sensitive component in the lab.
-- ADR 61 accepts a single node + rehearsed restore, and
-  [idea 14](../ideas/14-self-hosted-secret-store.md) mandates a sealed offline copy of the unseal
-  material — manual Shamir shares in offline custody satisfy both with no new tooling, consistent
-  with ADR 38's offline-custody pattern (IronKey).
-- **TPM auto-unseal stays a named future option** — revisit if a maintained helper proves out;
-  `pve2`'s discrete TPM would be the anchor. Recorded here so the deferral is a decision, not an
-  oversight.
+### 3. Unseal — manual Shamir in offline custody; TPM auto-unseal deferred
+
+- **The decision is how Vault is unsealed after every boot/restart:** manual — an operator enters
+  3 of 5 Shamir shares from offline custody each time; automatic — TPM-bound unattended unseal.
+- **Manual picked:** Vault CE has no native TPM/KMS auto-unseal
+  ([research 46 §1.5](../research/46-identity-and-access-stack.md) — Enterprise feature per the
+  source thread, flagged unverified); TPM unseal would mean third-party helper plugins on the most
+  sensitive guest. ADR 61 accepts single node + rehearsed restore; idea 14 mandates offline
+  custody of the unseal material.
+- TPM auto-unseal stays a named future option — `pve2`'s discrete Nuvoton TPM would be the anchor.
 
 ## Prerequisites
 
@@ -96,7 +82,7 @@ The issue left these open as implementation choices. Each is picked here with it
 - [x] Edge internal access stack live — Technitium `*.internal` wildcard + Caddy
       ([runbook 37](37-deploy-internal-access-stack.md)).
 - [x] `homelab-admins` group exists in Authentik (runbook 56) — the proposed §8 binding group.
-- [ ] Slot free — `pct list` / `qm list` on `pve2` show no `251`; `.251` unused (detect first,
+- [ ] Slot free — `pct list` / `qm list` on `pve2` show no `218`; `.218` unused (detect first,
       §1). A Debian 13 LXC template available on `pve2` (`pveam`).
 - [ ] Ansible collections installed (`ansible-galaxy collection install -r ansible/requirements.yml`).
 - [ ] An SSH identity loaded in `ssh-agent` (`ssh-add -l` is not empty).
@@ -112,7 +98,7 @@ The issue left these open as implementation choices. Each is picked here with it
 
 ---
 
-## 1. Create LXC 251 `vault` on `pve2`
+## 1. Create LXC 218 `vault` on `pve2`
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -120,16 +106,16 @@ On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 pveam update
 pveam list local | grep debian-13
 
-# detect first — confirm no 251 exists before creating
+# detect first — confirm no 218 exists before creating
 pct list; qm list
 
-pct create 251 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
+pct create 218 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
   --hostname vault --unprivileged 1 --features nesting=1 \
   --cores 1 --memory 1024 --swap 1024 \
   --rootfs local-lvm:8 \
-  --net0 name=eth0,bridge=vmbr0,ip=192.168.2.251/24,gw=192.168.2.1 \
+  --net0 name=eth0,bridge=vmbr0,ip=192.168.2.218/24,gw=192.168.2.1 \
   --onboot 1
-pct start 251
+pct start 218
 ```
 
 - **`--features nesting=1`** — required even for a native service: Debian 13's systemd (257) mounts
@@ -138,15 +124,17 @@ pct start 251
   (measured in [runbook 35 §2](35-deploy-step-ca.md)). No `keyctl`/`fuse` — those were Docker
   needs (runbook 60 §1).
 - **Sizing** — 1 core / 1 GiB, consistent with the `pwdman` precedent (runbook 60 §1); Vault's
-  Raft backend is small. Raise later with `pct set 251 --memory …` if measurements demand it.
+  Raft backend is small. Raise later with `pct set 218 --memory …` if measurements demand it.
+- **Address `.218`** — per the operator ruling in Decisions §1: `25x` (`.250–.254`) is reserved
+  for VMs; `.218` is a free `21x` address, VMID = last octet (ADR 31).
 - **`--rootfs local-lvm:8`** — `pve2` is ext4/LVM-thin (runbook 42); the zfspool migration (#191)
   moves the guest later like any other.
 - **DNS is not passed here** — PVE writes the fleet resolver (`192.168.2.240`, `search internal`)
   into every container on start (runbook 33 §1 pattern).
 - Proxmox network **Firewall** stays `0` — the LAN boundary is the in-container UFW (§3).
 
-**Verify:** `pct status 251` → running; `pct config 251` shows the flags above;
-`systemctl --failed` inside is empty; `192.168.2.251:22` reachable from the controller.
+**Verify:** `pct status 218` → running; `pct config 218` shows the flags above;
+`systemctl --failed` inside is empty; `192.168.2.218:22` reachable from the controller.
 
 ## 2. `fleetadm` bootstrap
 
@@ -155,7 +143,7 @@ the fleet public key at `ansible/roles/common/files/ssh/fleetadm.pub`
 ([ADR 28](../decisions/28-fleet-admin-account-and-key.md)):
 
 ```sh
-pct exec 251 -- bash -lc '
+pct exec 218 -- bash -lc '
 apt-get update && apt-get install -y sudo
 id -u fleetadm >/dev/null 2>&1 || useradd -m -s /bin/bash fleetadm
 usermod -aG sudo fleetadm
@@ -170,14 +158,14 @@ passwd -l fleetadm
 '
 ```
 
-**Verify from the control node:** `ssh fleetadm@192.168.2.251 'sudo -n whoami'` → `root`.
+**Verify from the control node:** `ssh fleetadm@192.168.2.218 'sudo -n whoami'` → `root`.
 First login uses the break-glass fleet key (1 h lifetime, operator-approved) — the guest has no
 CA trust until §3 configures it; drop the key and return to certificates after §3.
 
 ## 3. Ansible base provision
 
 Enroll the guest in `ansible/inventory.ini` (`[proxmox_guests]`, host `vault`,
-`192.168.2.251`) with `ansible/host_vars/vault.yml`, then from the repo root on a LAN
+`192.168.2.218`) with `ansible/host_vars/vault.yml`, then from the repo root on a LAN
 workstation:
 
 ```powershell
@@ -220,10 +208,10 @@ security_ufw_allow_tcp_ports:
 Pre-flight: if the dev-container workspace is world-writable, `chmod 755` the workspace and
 `ansible/` first (Ansible refuses to read `ansible.cfg` otherwise).
 
-**Verify:** playbook run clean; `ssh fleetadm@192.168.2.251 'sudo ufw status'` shows `22/tcp`
+**Verify:** playbook run clean; `ssh fleetadm@192.168.2.218 'sudo ufw status'` shows `22/tcp`
 ALLOW from `192.168.2.0/24` and `8200/tcp` ALLOW from `192.168.2.240` only; fluent-bit active.
 
-## 4. Install Vault — the `vault` workload recipe
+## 4. Install Vault — the `vault` workload recipe (native-systemd variant, Decisions §2)
 
 The workload is implemented at `ansible/workloads/vault/` (self-contained recipe per the
 [workload convention](../workloads.md), authored in the execution PR — see Prerequisites):
@@ -271,7 +259,7 @@ The role enforces:
   `vault` user. The service starts **sealed** after every boot — that is the manual-unseal
   operating reality (§5), not a fault.
 
-**Verify:** `ssh fleetadm@192.168.2.251 'systemctl is-active vault'` → active;
+**Verify:** `ssh fleetadm@192.168.2.218 'systemctl is-active vault'` → active;
 `sudo -u vault vault status` → `Sealed: true` (expected before §5); `:8200` answers TLS from the
 edge only.
 
@@ -344,12 +332,12 @@ vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
   (foundation: [runbook 58](58-b2-offsite-foundation.md)); unseal shares travel separately
   (offline custody, §5) — a backup without the shares is useless, and the shares without the
   backup are unrecoverable.
-- Second leg: Proxmox `vzdump` of LXC 251 (the [runbook 48](48-freeipa-backup-restore.md)
+- Second leg: Proxmox `vzdump` of LXC 218 (the [runbook 48](48-freeipa-backup-restore.md)
   pattern) as the guest-level copy.
 
 **Restore drill (the exit gate — prove BEFORE #269 moves any real secret):**
 
-1. Create a **spare LXC** (temporary ID, e.g. 252 on `pve2` — destroyed after the drill).
+1. Create a **spare LXC** (temporary ID, e.g. 219 on `pve2` — destroyed after the drill).
 2. Install the **same pinned Vault version** with the same `vault.hcl` shape (§4).
 3. `vault operator init` the spare, unseal it, then
    `vault operator raft snapshot restore -force /path/to/vault-<date>.snap`
@@ -369,7 +357,7 @@ extension list — the fleet `caddy_sites` list stays untouched):
 ```yaml
 caddy_workload_sites:
   - name: vault.internal
-    upstream: "https://192.168.2.251:8200"
+    upstream: "https://192.168.2.218:8200"
     tls_skip_verify: true
 ```
 
@@ -503,7 +491,7 @@ canary AppRole read both still succeed.
 
 Authored, NOT executed — every box stays unchecked until the execution run records it.
 
-- [ ] §1 LXC 251 `vault` running on `pve2` with the exact flags; `.251` answers SSH
+- [ ] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
 - [ ] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [ ] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [ ] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
@@ -535,7 +523,7 @@ Authored, NOT executed — every box stays unchecked until the execution run rec
 - [ADR 61 — HashiCorp Vault as the fleet secret store](../decisions/61-hashicorp-vault-secret-store.md) (decision authority) ·
   [issue #268](https://github.com/jaroslaw-bagnicki/Homelab/issues/268) (this setup) ·
   [issue #269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) (migration, follow-up)
-- [ADR 31 — static address scheme](../decisions/31-static-address-scheme.md) (LXC 251 = `.251`, `pve2` `25x` block) ·
+- [ADR 31 — static address scheme](../decisions/31-static-address-scheme.md) (LXC 218 = `.218`; `25x` reserved for VMs per operator ruling 2026-12-27) ·
   [ADR 44 — Authentik IdP](../decisions/44-authentik-identity-provider.md) ·
   [ADR 38 — CA hierarchy and custody](../decisions/38-private-ca-hierarchy-and-custody.md) (offline custody pattern) ·
   [ADR 60 — deployment authority split](../decisions/60-ansible-hosts-control-plane-workloads.md) (native service stays Ansible-managed) ·
