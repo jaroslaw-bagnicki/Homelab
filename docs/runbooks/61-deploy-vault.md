@@ -112,7 +112,7 @@ pct start 218
 >   SSH banner `SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4` answered on `192.168.2.218:22`
 >   from the controller; `.218` answers ping from the LAN workstation (2/2, ~5 ms).
 
-## 2. `fleetadm` bootstrap
+## 2. `fleetadm` bootstrap ✅ done 2026-12-27
 
 Mirrors [runbook 54 §2](54-deploy-authentik.md#2-fleetadm-bootstrap) — from the `pve2` host, with
 the fleet public key at `ansible/roles/common/files/ssh/fleetadm.pub`
@@ -136,6 +136,22 @@ passwd -l fleetadm
 **Verify from the control node:** `ssh fleetadm@192.168.2.218 'sudo -n whoami'` → `root`.
 First login uses the break-glass fleet key (1 h lifetime, operator-approved) — the guest has no
 CA trust until §3 configures it; drop the key and return to certificates after §3.
+
+> **Execution record — 2026-12-27** · executed via `pct exec 218` from `pve2` over SSH
+> (commands piped via stdin — `bash -s`), driven from the VS Code devcontainer on the LAN
+> workstation (`docker exec -u vscode funny_goodall`):
+>
+> - `sudo 1.9.16p2-3+deb13u9` installed; `fleetadm` uid=1000, groups `fleetadm,sudo`
+> - `/etc/sudoers.d/fleetadm` mode `440` root:root; `visudo -cf` → parsed OK
+> - `/home/fleetadm/.ssh` mode `700`, `authorized_keys` mode `600`, both `fleetadm:fleetadm`;
+>   key matches `ansible/roles/common/files/ssh/fleetadm.pub` exactly, with the
+>   `no-port-forwarding,no-agent-forwarding,no-X11-forwarding` restrictions; password locked
+>   (`passwd -S fleetadm` → `L`)
+> - Control-node verify with the break-glass fleet key (1 h lifetime, separate pinned agent
+>   socket `/tmp/fleet-breakglass.sock` — the guest has no CA trust until §3):
+>   `ssh fleetadm@192.168.2.218 'sudo -n whoami'` → `root`, hostname `vault`. The key stays
+>   loaded for §3's first Ansible run and is dropped after §3 per the note above (re-import
+>   if the 1 h lifetime expires first).
 
 ## 3. Ansible base provision
 
@@ -494,7 +510,7 @@ Execution in progress — a box is ticked only when its § execution record land
 per-§ **Execution record** blockquotes).
 
 - [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
-- [ ] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
+- [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
 - [ ] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [ ] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [ ] §5 init done; 5 shares in offline custody per the table; seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
