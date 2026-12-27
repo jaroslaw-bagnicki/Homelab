@@ -33,9 +33,12 @@ Rejected alternatives:
 - **rsync + cron** — no deduplication, no encryption built-in, no snapshot management
 - **Borg** — equivalent to Restic in features but lacks a first-party Azure Blob backend; requires rclone as an intermediary. Restic's native Azure Blob backend is simpler
 
-Retention policy: daily snapshots kept for 7 days, weekly for 4 weeks, monthly for 6 months.
+Retention policy: **daily ×30 + monthly ×12** (restic-side `--keep-daily 30 --keep-monthly 12`; amended 2026-12-22 — previously daily ×7 / weekly ×4 / monthly ×6).
 
-> 2026‑12‑22: retention tiers amended — **daily ×30 + monthly ×12** (restic-side `--keep-daily 30 --keep-monthly 12`), replacing the daily ×7 / weekly ×4 / monthly ×6 above. Operator decision during #241 M1 planning; recorded here because this ADR owns the retention policy. [ADR 49](49-backup-3-2-1-strategy.md) defers to this amendment.
+> 2026‑12‑22: retention tiers amended to **daily ×30 + monthly ×12** (operator decision during
+> #241 M1 planning; previously daily ×7 / weekly ×4 / monthly ×6 — the policy line above now
+> carries the active values). Recorded here because this ADR owns the retention policy.
+> [ADR 49](49-backup-3-2-1-strategy.md) defers to this amendment.
 
 ## Consequences
 
