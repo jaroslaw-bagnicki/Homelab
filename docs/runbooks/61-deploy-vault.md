@@ -11,7 +11,7 @@
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
 > secret is stored in this runbook — §9 uses a synthetic canary only.
 >
-> ⚠ **Status: ⏸ execution in progress — §1–§5 done 2026-12-27; §6–§10 await operator
+> ⚠ **Status: ⏸ execution in progress — §1–§6 done 2026-12-27; §7–§10 await operator
 > confirmation.** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
 > `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
@@ -425,7 +425,7 @@ lines visible in the guest's journald (`journalctl -u vault`).
 >   cluster name/ID identical across the restart (Raft persistence proven); service `active`
 >   + `enabled` at the end.
 
-## 6. Name + TLS on `edge`
+## 6. Name + TLS on `edge` ✅ done 2026-12-27
 
 Add the site to `caddy_workload_sites` in `ansible/host_vars/edge.yml` (the workload-owned
 extension list — the fleet `caddy_sites` list stays untouched):
@@ -446,6 +446,21 @@ ansible-playbook ansible/playbooks/playbook-caddy.yml --diff
 **Verify:** from a fleet machine (trusts the fleet root): `curl -v https://vault.internal/v1/sys/health`
 answers with a `step-ca`-issued leaf (check the issuer in `curl -v`); from any other path the
 in-guest UFW drops `:8200` (§3).
+
+> **Execution record — 2026-12-27** · executed from the VS Code devcontainer
+> (`docker exec -u vscode funny_goodall`), `ansible-playbook ansible/playbooks/playbook-caddy.yml
+> --diff` with the `AZURE_*` controller principal staged from AKV (`codespaces-sp-*` secrets —
+> values never printed, removed from the environment after the run):
+>
+> - **Run clean:** `ok=17 changed=2 failed=0` — Caddyfile deployed with the `vault.internal`
+>   block (step-ca ACME issuer, `tls_insecure_skip_verify` transport to
+>   `https://192.168.2.218:8200`), Caddy reloaded. No DNS change (Technitium `*.internal`
+>   wildcard).
+> - **Verified:** `curl https://vault.internal/v1/sys/health` answers HTTP 200
+>   `{"initialized":true,"sealed":false,...,"version":"2.2.3"}` over HTTP/2 with a step-ca
+>   leaf — issuer `CN=Homelab Intermediate CA`, 24 h validity (notBefore 18:12 → notAfter next
+>   day 18:13); direct `https://192.168.2.218:8200` from the LAN times out (in-guest UFW allows
+>   `:8200` from the edge only, §3).
 
 ## 7. OIDC auth method against Authentik — operator login gate
 
@@ -620,7 +635,7 @@ per-§ **Execution record** blockquotes).
 - [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
 - [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
 - [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
-- [ ] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
+- [x] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [ ] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
 - [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
 - [ ] §9 first AppRole + path-scoped policy created; canary read succeeds, cross-prefix read denied; synthetic data only
