@@ -95,10 +95,8 @@ Requires Python + `pip install b2` (official Backblaze CLI) and Az PowerShell
 # Run on the operator workstation. The CLI prompts for the master key with masked input —
 # no credentials in env vars, arguments, files, or chat. Requires: pip install b2,
 # Az PowerShell (Connect-AzAccount done beforehand).
-param(
-  [string]$VaultName  = 'homelab-bysxdb-kv',
-  [string]$BucketName = 'homelab-restic-bysxdb'
-)
+$VaultName  = 'homelab-bysxdb-kv'
+$BucketName = 'homelab-restic-bysxdb'
 
 # 1. authorize — the CLI prompts for keyID + application key (masked input)
 b2 authorize-account
