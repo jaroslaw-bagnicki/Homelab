@@ -72,9 +72,9 @@ runbook, not in ADRs, plans, or the issue.
 30 days is **confirmed** (bucket card shows "Object Lock: Default 30 Days", 2026-12-27).
 No mode indicator is visible in the console. The mode read requires the
 `readBucketRetentions` capability — which the §3 scoped key does **not** hold — so the
-check is done with the master key via the B2 CLI using a temporary `B2_ACCOUNT_INFO`
-cache file (deleted immediately after); result recorded here. **§2 is complete only
-when the mode is confirmed.**
+check is done with the master key via a read-only B2 Native API call (masked prompt,
+token in memory only, nothing cached to disk — same pattern as §3); result recorded
+here. **§2 is complete only when the mode is confirmed.**
 
 ## 3. Create the scoped key and store the secrets ⏸
 
@@ -113,7 +113,8 @@ $BucketName = 'homelab-restic-bysxdb'
 $masterId  = Read-Host 'B2 master keyID'
 $masterKey = [System.Net.NetworkCredential]::new('', (Read-Host 'B2 master application key' -AsSecureString)).Password
 
-# 2. authorize — the token stays in memory
+# 2. authorize — the token stays in memory; subsequent calls use the returned apiUrl
+#    (B2 requirement: never call the generic endpoint after authorize)
 $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${masterId}:${masterKey}"))
 $auth = Invoke-RestMethod -Method Post `
   -Uri 'https://api.backblazeb2.com/b2api/v2/b2_authorize_account' `
@@ -123,12 +124,12 @@ $h = @{ Authorization = $auth.authorizationToken; 'Content-Type' = 'application/
 
 # 3. resolve the bucket ID
 $bucket = (Invoke-RestMethod -Method Post `
-  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_list_buckets' -Headers $h `
+  -Uri "$($auth.apiUrl)/b2api/v2/b2_list_buckets" -Headers $h `
   -Body (@{ accountId = $auth.accountId; bucketName = $BucketName } | ConvertTo-Json)).buckets[0]
 
 # 4. create the scoped key — documented JSON response contract
 $key = Invoke-RestMethod -Method Post `
-  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_create_key' -Headers $h `
+  -Uri "$($auth.apiUrl)/b2api/v2/b2_create_key" -Headers $h `
   -Body (@{
     accountId    = $auth.accountId
     keyName      = "${BucketName}-backup"
