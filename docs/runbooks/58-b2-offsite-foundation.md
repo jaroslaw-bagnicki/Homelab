@@ -1,7 +1,7 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
-> ⚠ **Status: partially executed 2026-12-27 — §1–§2 done in the operator's console;
-> §3–§5 ⏸ pending, executed one section at a time with operator confirmation.**
+> ⚠ **Status: partially executed 2026-12-27 — §1 done, §2 partially done in the operator's
+> console; §3–§5 ⏸ pending, executed one section at a time with operator confirmation.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
 > Decisions: [ADR 49](../decisions/49-backup-3-2-1-strategy.md) (+ 2026-12-22 amendment) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) (rewritten 2026-12-22) ·
@@ -40,7 +40,7 @@ gates everything below.
 > **Execution record — 2026-12-27:** account created in the B2 console by the operator
 > (login `jarek`). Billing/payment-method confirmation still outstanding (checklist).
 
-## 2. Bucket creation ✅ done 2026-12-27
+## 2. Bucket creation 🟡 partially done 2026-12-27
 
 **Business requirement:** copy 3 of the 3-2-1 rule needs a dedicated B2 bucket in an **EU
 region** (ADR 50 — EU jurisdiction), **Private**, with **Object Lock** for ransomware
@@ -56,47 +56,74 @@ runbook, not in ADRs, plans, or the issue.
 > encryption, ADR 49 amendment). Object Lock was enabled after creation (B2 allows
 > post-creation enablement).
 
+**Still to verify under this step (operator decision 2026-12-27):** Object Lock
+**mode = Governance** and **default retention = 30 days** (ADR 50). Operator: bucket →
+Object Lock panel; confirm both settings here. If the mode is Compliance, stop — it cannot
+be relaxed; the bucket is empty so a recreate is cheap, but it is destructive and needs
+your explicit confirm. **§2 is complete only when both settings are confirmed.**
+
 ## 3. Create the scoped key and store the secrets ⏸
 
 Script below — reviewed with you before execution; you run it on the workstation.
-Requires Python + `pip install b2` (official Backblaze CLI) and Az PowerShell
-(`Connect-AzAccount` done beforehand). Capability list confirmed at execution:
+Requires Az PowerShell (`Connect-AzAccount` done beforehand). Uses the B2 Native API
+directly — the master key stays in memory only (no env vars, no arguments, no files, no
+CLI cache). Capability list confirmed at execution:
 
-- the master key is entered at the **CLI's own masked prompt** (`b2 authorize-account`
-  with no arguments prompts) — never in env vars, command arguments, files, or chat;
-- `b2 create-key --bucket` restricts the key to `homelab-restic-bysxdb`, capabilities
+- the master key is entered via **masked prompt** (`Read-Host -AsSecureString`) — never in
+  env vars, command arguments, files, or chat;
+- `b2_create_key` restricts the key to bucket `homelab-restic-bysxdb`, capabilities
   exactly: `readBuckets`, `listFiles`, `readFiles`, `writeFiles`, `deleteFiles` — no
   `bypassGovernance`, no `write*Retentions`/`write*LegalHolds`, no `writeBuckets`, no
   `shareFiles`;
-- the `--json` output is **captured into a variable, never displayed**, and the keyID +
+- API responses are parsed from the **documented JSON contract**; the keyID +
   application key go **directly into Key Vault** via Az PowerShell;
 - the restic repo password is **operator-generated**, prompted masked, and stored the same
   way — secret names derive from `$BucketName`: `b2-<bucket>-key-id`,
   `b2-<bucket>-application-key`, `restic-<bucket>-repo-key`;
-- secrets path is prompt → variable → Key Vault only, never chat/files/commits.
+- secrets path is prompt → memory → Key Vault only, never chat/files/commits.
 
 ```powershell
-# §3 — create the bucket-scoped B2 key via the official B2 CLI, store it in Key Vault.
-# Run on the operator workstation. The CLI prompts for the master key with masked input —
-# no credentials in env vars, arguments, files, or chat. Requires: pip install b2,
-# Az PowerShell (Connect-AzAccount done beforehand).
+# §3 — create the bucket-scoped B2 key via the B2 Native API, store secrets in Key Vault.
+# Run on the operator workstation. The master key is prompted masked and held in memory
+# only — no env vars, no arguments, no files, no CLI cache. Requires Az PowerShell
+# (Connect-AzAccount done beforehand).
 $VaultName  = 'homelab-bysxdb-kv'
 $BucketName = 'homelab-restic-bysxdb'
 
-# 1. authorize — the CLI prompts for keyID + application key (masked input)
-b2 authorize-account
+# 1. master key — masked prompt, in memory only
+$masterId  = Read-Host 'B2 master keyID'
+$masterKey = [System.Net.NetworkCredential]::new('', (Read-Host 'B2 master application key' -AsSecureString)).Password
 
-# 2. create the scoped key; --json output is captured into a variable, never displayed
-$key = b2 create-key --bucket $BucketName "${BucketName}-backup" `
-  'readBuckets,listFiles,readFiles,writeFiles,deleteFiles' --json | ConvertFrom-Json
+# 2. authorize — the token stays in memory
+$basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${masterId}:${masterKey}"))
+$auth = Invoke-RestMethod -Method Post `
+  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_authorize_account' `
+  -Headers @{ Authorization = "Basic $basic" }
+$masterKey = $null
+$h = @{ Authorization = $auth.authorizationToken; 'Content-Type' = 'application/json' }
 
-# 3. straight into Key Vault — the application key is never printed
+# 3. resolve the bucket ID
+$bucket = (Invoke-RestMethod -Method Post `
+  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_list_buckets' -Headers $h `
+  -Body (@{ accountId = $auth.accountId; bucketName = $BucketName } | ConvertTo-Json)).buckets[0]
+
+# 4. create the scoped key — documented JSON response contract
+$key = Invoke-RestMethod -Method Post `
+  -Uri 'https://api.backblazeb2.com/b2api/v2/b2_create_key' -Headers $h `
+  -Body (@{
+    accountId    = $auth.accountId
+    keyName      = "${BucketName}-backup"
+    bucketId     = $bucket.bucketId
+    capabilities = @('readBuckets', 'listFiles', 'readFiles', 'writeFiles', 'deleteFiles')
+  } | ConvertTo-Json)
+
+# 5. straight into Key Vault — nothing is printed
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" `
   -SecretValue (ConvertTo-SecureString $key.keyId -AsPlainText -Force)
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" `
   -SecretValue (ConvertTo-SecureString $key.applicationKey -AsPlainText -Force)
 
-# 4. restic repo password — operator-generated, masked prompt, straight to Key Vault
+# 6. restic repo password — operator-generated, masked prompt, straight to Key Vault
 $repoPwd = Read-Host 'restic repo password (operator-generated)' -AsSecureString
 Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" `
   -SecretValue $repoPwd
@@ -113,20 +140,31 @@ Key" in the console — it cancels the existing master key.
 ## 4. Install restic + prove the repo — EXIT GATE ⏸
 
 restic has never been used in the homelab, so install it first on the LAN workstation
-(official binary from restic.net / github.com/restic/restic/releases for Windows x64, or
-via WSL; verify with `restic version`). This also satisfies runbook 59's "restic installed"
+(official binary from restic.net / github.com/restic/restic/releases for Windows x64;
+verify with `restic version`). This also satisfies runbook 59's "restic installed"
 precondition for M2.
 
-Then, from that workstation, credentials looked up from Key Vault at execution time (never
-printed):
+Then, in one PowerShell session on that workstation — credentials looked up from Key Vault
+at execution time, never printed:
 
-```sh
-export RESTIC_REPOSITORY="s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/authentik"
+```powershell
+# lookup from Key Vault — values land in env vars for the restic commands, never printed
+$VaultName  = 'homelab-bysxdb-kv'
+$BucketName = 'homelab-restic-bysxdb'
+$env:AWS_ACCESS_KEY_ID     = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -AsPlainText
+$env:AWS_SECRET_ACCESS_KEY = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -AsPlainText
+$env:RESTIC_PASSWORD       = Get-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -AsPlainText
+
+# the proof
+$env:RESTIC_REPOSITORY = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}/authentik"
 restic init
 restic backup <test payload with known content> --tag m1-gate
 restic restore latest --target <restore dir>
 # verify the restored files match the payload byte-for-byte
 restic snapshots
+
+# cleanup — credentials leave the session
+Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:RESTIC_PASSWORD, Env:RESTIC_REPOSITORY
 ```
 
 Retention per ADR 02 amendment: `restic forget --keep-daily 30 --keep-monthly 12`. Object
@@ -161,7 +199,8 @@ untouched — retirement waits.
 ## Verification Checklist
 
 - [ ] Billing confirmed on the B2 account (§1)
-- [ ] Scoped key created via the B2 CLI with exactly the §3 capability list (no `bypassGovernance`)
+- [ ] Object Lock verified under §2: mode Governance + default retention 30 days
+- [ ] Scoped key created with exactly the §3 capability list (no `bypassGovernance`)
 - [ ] All three secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key, repo password (§3)
 - [ ] restic installed on the LAN workstation (§4)
 - [ ] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (§4)**
@@ -174,4 +213,4 @@ untouched — retirement waits.
 [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md) · [ADR 02](../decisions/02-backup-strategy-restic-blob.md) ·
 [runbook 59](59-authentik-backup.md) (M2 consumer) · [runbook 07](07-restic-backup.md) ·
 runbook 15 (OpenCode Blob path) · [runbook 53](53-retire-fleet-node.md) (retirement pattern) ·
-Backblaze docs: S3-compatible API capability mapping, Object Lock, `b2_create_key`, B2 CLI
+Backblaze docs: S3-compatible API capability mapping, Object Lock, `b2_create_key`, B2 Native API
