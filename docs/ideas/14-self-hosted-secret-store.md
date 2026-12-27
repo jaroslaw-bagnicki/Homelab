@@ -5,7 +5,7 @@
 > service principal and a network path out of the LAN. This idea replaces it with a **secret store that
 > runs on the fleet**.
 
-**Status**: 🧠 Idea — no decision taken, nothing deployed
+**Status**: 📋 Planned — platform route decided 2026-12-27 ([ADR 61](../decisions/61-hashicorp-vault-secret-store.md): HashiCorp Vault); setup tracked in [#268](https://github.com/jaroslaw-bagnicki/Homelab/issues/268), migration in [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269), nothing deployed yet
 **Date**: 2026-10-25
 **Sources**: [research 46 §1.4](../research/46-identity-and-access-stack.md) (the Vault/Infisical/Bitwarden comparison from the identity threads) · [research 22](../research/22-infisical-for-homelab-secret-management.md) (the earlier Infisical evaluation)
 **Related**: [idea 13](13-freeipa-domain-controller.md) (the domain beside it — and where a TPM-bound unseal would live) · [ADR 28](../decisions/28-fleet-admin-account-and-key.md) (fleet key held in Key Vault) · [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md) (CA custody — TPM-bound intermediate) · [ADR 39](../decisions/39-nut-host-native.md) (NUT passwords) · [ADR 35](../decisions/35-log-store-victorialogs.md) / [ADR 36](../decisions/36-log-collector-fluentbit.md) (passwords fetched at playbook time) · [idea 10](10-internal-ca-dns-stack.md) (the `.internal` stack the store would sit in) · [idea 11](11-authentik-idp.md) (a possible human login in front of the UI)

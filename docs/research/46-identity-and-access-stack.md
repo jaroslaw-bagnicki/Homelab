@@ -21,7 +21,7 @@ Proxmox→OMV backups), [research 42](42-authentik-hosting.md) (Authentik hostin
 [idea 13](../ideas/13-freeipa-domain-controller.md) (the domain) and
 [idea 14](../ideas/14-self-hosted-secret-store.md) (the secret store).
 
-**Status**: 📝 Analysis — **no lab decision taken**. One operator leaning shapes the reading: **FreeIPA is
+**Status**: 📝 Analysis — legs settled since writing: FreeIPA retired ([ADR 55](../decisions/55-withdraw-freeipa-domain.md), banner above); the secret store decided by [ADR 61](../decisions/61-hashicorp-vault-secret-store.md) (2026-12-27 — HashiCorp Vault replaces Azure Key Vault; §1.4 stays as the feeding analysis). One operator leaning shaped the original reading: **FreeIPA is
 hosted on `pve`**. **`step-ca` stays the fleet CA** — the retirement leaning was reverted on 2026-10-25
 once it turned out Dogtag cannot issue OpenSSH certificates (§3.5), so
 [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md) and
@@ -49,7 +49,7 @@ planned** — its capabilities were initially over-read (§3).
 | **People → OS login, HBAC, sudo** | **FreeIPA**, hosted on **`pve`** | [idea 13](../ideas/13-freeipa-domain-controller.md) |
 | **Machines → APIs, services, host certs** | **`step-ca`** for LAN TLS and host certificates ([ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md)); **Dogtag** only for FreeIPA's own domain certificates | decided — retirement reverted (§3.5) |
 | **Automation → SSH / k8s / DB** | **`step-ca` SSH certificates** ([ADR 41](../decisions/41-ssh-certificates-step-ca.md)); **Teleport not planned** | decided |
-| **Secrets / Key Vault replacement** | **self-hosted store** — Vault/OpenBao vs Infisical | [idea 14](../ideas/14-self-hosted-secret-store.md) |
+| **Secrets / Key Vault replacement** | **HashiCorp Vault**, self-hosted on the fleet — [ADR 61](../decisions/61-hashicorp-vault-secret-store.md) | decided 2026-12-27 |
 | **File protocols (SMB/NFS)** | **Kerberos** via FreeIPA for Linux clients; **Samba AD DC** only if a Windows machine must be a member | open fork |
 | **Inventory / IPAM** | **NetBox** (or Ansible dynamic inventory) | not started |
 | **CA custody** | Offline root (PIV token or the existing offline kit) + TPM-bound intermediate, under `step-ca` | [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md) stands |
@@ -97,6 +97,8 @@ of FreeIPA's Dogtag was reverted on 2026-10-25 (§3.5); Vault's PKI + SSH engine
 option *if* [idea 14](../ideas/14-self-hosted-secret-store.md) adopts the platform.
 
 ### 1.4 Key Vault replacement — the thread, and what the repo actually does
+
+> **Decision authority:** settled by [ADR 61](../decisions/61-hashicorp-vault-secret-store.md) (HashiCorp Vault, 2026-12-27); this section remains the analysis that fed the decision. Implementation: #268 (setup), #269 (migration).
 
 The lab's Azure Key Vault (`homelab-bysxdb-kv`) is not a side note: it is the source of the CA provisioner
 password, VictoriaLogs basic auth, the zot registry credential, Netdata's stream key, NUT `upsmon`
