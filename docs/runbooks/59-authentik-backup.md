@@ -11,18 +11,27 @@
 The pair is **PostgreSQL dump + `AUTHENTIK_SECRET_KEY`** — MFA secrets and encrypted fields
 are unreadable without the key (ADR 44 item 7). Interim target: **restic → Backblaze B2**
 (ADR 49/50) until the TrueNAS target exists (ADR 44 amendment 2026-12-20); re-point when it
-does. The repository follows ADR 50's shape — `s3:s3.eu-central-003.backblazeb2.com/homelab-restic`
-over B2's S3-compatible endpoint (⚠ confirm the exact bucket, region and the Key Vault names of
-the S3 credentials and the restic repo key at execution; runbook 07's Azure Blob path is
-superseded by ADR 50).
+does. The repository follows ADR 50's shape — `s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/authentik`
+over B2's S3-compatible endpoint (EU-Central, Frankfurt); runbook 07's Azure Blob path is
+superseded by ADR 50.
+
+> **Repo status (setup moved here from runbook 58, operator decision 2026-12-27):** the repo
+> **already exists** at the `authentik/` prefix — repo ID `9c1b842453`, initialized 2026-12-27
+> during runbook 58's gate execution (pre-correction script). `restic init` is a no-op; the repo
+> is valid and usable as-is. Object Lock compliance mode (30 days) blocks removal before
+> ~2026-01-26. Repo password: KV `homelab-bysxdb-kv` → secret `restic-homelab-restic-bysxdb-repo-key`.
+> S3 credentials: same vault → secrets `b2-homelab-restic-bysxdb-key-id` +
+> `b2-homelab-restic-bysxdb-application-key` (key `00323ba1124cb3c0000000009`, bucket-restricted;
+> capabilities include `listBuckets` + `listAllBucketNames`, required by the S3 API for
+> restricted keys).
 
 **Backup — from a LAN workstation with restic installed and the B2 S3 credentials in the
 environment (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` from Key Vault, never printed):**
 
 ```sh
-export RESTIC_REPOSITORY="s3:s3.eu-central-003.backblazeb2.com/homelab-restic/authentik"
-export RESTIC_PASSWORD=<restic repo key from Key Vault>   # ADR 50
-restic cat config >/dev/null 2>&1 || restic init   # init only if the repo does not exist yet (M1 may have initialized it)
+export RESTIC_REPOSITORY="s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/authentik"
+export RESTIC_PASSWORD=<restic repo key from Key Vault: restic-homelab-restic-bysxdb-repo-key>   # ADR 50
+restic cat config >/dev/null 2>&1 || restic init   # no-op: repo 9c1b842453 already exists (see Repo status above)
 
 # 1. dump on the guest, streamed to the controller (no intermediate on the guest)
 ssh fleetadm@192.168.2.250 'sudo docker compose -f /opt/authentik/docker-compose.yml exec -T postgresql \

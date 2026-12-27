@@ -205,9 +205,8 @@ Lock note: pruned packs are not reclaimable by B2 for up to 30 days after prune.
 
 **Gate passes when init + backup + restore (with content verification) all succeed from the
 LAN workstation.** M2 (#247) unblocks. The gate repo is generic — bucket root, no
-workload-specific prefix. The Authentik repo setup (its own `restic init` at the
-`authentik/` prefix) belongs to **runbook 59, authored at M2** — not to this runbook
-(operator decision 2026-12-27).
+workload-specific prefix. Workload repo setup (e.g. Authentik's) belongs to the workload's
+own runbook.
 
 > **Execution record — 2026-12-27 (executed by the agent on the operator's workstation,
 > per operator instruction):** restic 0.20.0 installed via winget. Repo password generated
@@ -222,13 +221,10 @@ workload-specific prefix. The Authentik repo setup (its own `restic init` at the
 > not the exit code), and restored directories keep the Hidden attribute
 > (`Get-ChildItem` needs `-Force`). **§4 complete — M2 (#247) unblocked.**
 >
-> **Boundary correction — 2026-12-27 (operator decision):** the executed gate ran with the
-> `authentik/` prefix (pre-correction script), so a restic repo already exists at
-> `authentik/` in the bucket (repo `9c1b842453`, password in KV). Object Lock compliance
-> mode prevents removing it before the 30-day retention expires. The §4 script now uses the
-> bucket root for the generic gate; **runbook 59 (authored at M2) must account for the
-> pre-existing `authentik/` repo** — its `restic init` there is a no-op and the repo is
-> valid and usable as-is.
+> **Note — 2026-12-27:** the executed gate ran with the `authentik/` prefix (pre-correction
+> script), so a restic repo exists at `authentik/` in the bucket (repo `9c1b842453`). That
+> repo's setup and status live in [runbook 59](59-authentik-backup.md) (operator decision
+> 2026-12-27: workload repo setup belongs to the workload's runbook, not this one).
 
 ## 5. Azure Blob POC retirement ⏸ DESTRUCTIVE — explicit confirm per artifact
 
