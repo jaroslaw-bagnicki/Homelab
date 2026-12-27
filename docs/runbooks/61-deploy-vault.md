@@ -292,9 +292,23 @@ The role enforces:
                                    # via edge, validated against the fleet root (§3 ca_trust)
   ```
 
+  The binary is `/opt/vault/bin/vault` — **not on PATH** (especially under `sudo`'s
+  `secure_path`), so every guest-local `vault …` command in this runbook (§5–§10) means the
+  full working form:
+
+  ```sh
+  sudo -u vault env VAULT_ADDR=https://127.0.0.1:8200 VAULT_SKIP_VERIFY=true \
+    /opt/vault/bin/vault <subcommand>     # add VAULT_TOKEN=<token> for authenticated calls
+  ```
+
+  Bare `vault …` in the command blocks below is shorthand for this prefix (verified during
+  execution 2026-12-27: bare `sudo -u vault vault status` fails with
+  `sudo: vault: command not found`, and dropping the env vars fails TLS — the guest
+  certificate carries no IP SANs).
+
 **Verify:** `ssh fleetadm@192.168.2.218 'systemctl is-active vault'` → active;
-`sudo -u vault vault status` (with the env above) → `Sealed: true` (expected before §5); `:8200`
-answers TLS from the edge only.
+`sudo -u vault env VAULT_ADDR=https://127.0.0.1:8200 VAULT_SKIP_VERIFY=true /opt/vault/bin/vault status`
+→ `Sealed: true` (expected before §5); `:8200` answers TLS from the edge only.
 
 > **Execution record — 2026-12-27** · executed from the VS Code devcontainer
 > (`docker exec -u vscode funny_goodall`), branch tree staged at `/tmp/vault-exec`, over
@@ -328,6 +342,10 @@ answers TLS from the edge only.
 >   (`/v1/sys/health` JSON) and is dropped from other LAN hosts (UFW; curl timeout).
 
 ## 5. Init, unseal custody, and the seal/unseal rehearsal ✅ done 2026-12-27
+
+> **Command form:** every `vault …` below is shorthand for the full working form defined in
+> §4 — `sudo -u vault env VAULT_ADDR=https://127.0.0.1:8200 VAULT_SKIP_VERIFY=true /opt/vault/bin/vault …`
+> (full path, not on PATH under sudo; add `VAULT_TOKEN=<token>` for authenticated calls).
 
 **Custody first** (operator confirms at execution). Amended 2026-12-27 by operator ruling
 during execution: **a single unseal share, threshold 1**, kept as **two copies of the same
