@@ -1,7 +1,8 @@
 # Backblaze B2 off-site foundation (plan 02 M1, #241)
 
 > ⚠ **Status: partially executed 2026-12-27 — §1–§4 done (§4 backup-files migration
-> complete + verified); §5 (storage account decommissioning) ⏸ pending explicit confirms.
+> complete + verified); §5 (decommissioning) in progress: container + orphaned RBAC assignment
+> removed; account deletion + OpenCode re-point pending explicit confirm/decision.
 > The restic gate proof (executed 2026-12-27, GATE PASSED) lives in
 > [runbook 59](59-authentik-backup.md) §1 — moved there per operator decision 2026-12-27.**
 > Authored 2026-12-27, recording work that began in chat before this runbook existed.
@@ -176,7 +177,7 @@ B2 first; decommissioning is §5):
 >   restore + per-file SHA256 verify — **both checksums match**
 >   (`91125226…A3B3`, `607E5C60…C840`). **§4 complete.**
 
-## 5. Decommissioning of the Storage Account ⏸ DESTRUCTIVE — explicit confirm per artifact
+## 5. Decommissioning of the Storage Account ⏸ in progress 2026-12-27 — DESTRUCTIVE, explicit confirm per artifact
 
 All deletions below are permanent (blob soft-delete is **not enabled** on `homelabcloud5`).
 Each step needs its own explicit confirm. If the §4 migration cannot be proven for a
@@ -187,10 +188,20 @@ container, that container and the account stay untouched — decommissioning wai
 3. Delete the account `homelabcloud5` itself (separate explicit confirm).
 4. runbook 15 / ADR 17: re-point the OpenCode path to B2 if still in use, else mark retired.
 
-> **Execution record — 2026-12-27:** container `backups` already dropped during §4 per
-> operator instruction ("drop backups and migrate only opencode-backups") — it held only an
-> unused restic repo skeleton (`config` 155 B + one `keys/` file 445 B, June 2026, no data);
-> permanent (no soft-delete). Container gone, verified. Steps 1–4 above **pending**.
+> **Execution record — 2026-12-27 (agent, per operator instruction "process with step 5"):**
+> - Container `backups` already dropped during §4 per operator instruction ("drop backups and
+>   migrate only opencode-backups") — it held only an unused restic repo skeleton (`config`
+>   155 B + one `keys/` file 445 B, June 2026, no data); permanent (no soft-delete). Gone, verified.
+> - **Step 1 done:** `opencode-backups` container deleted (data verified in B2, §4 snapshot
+>   `072b9464`); no containers remain on the account.
+> - **Step 2 done:** orphaned account-scope RBAC assignment removed (ObjectId `9fb95db8…`,
+>   `Storage Blob Data Contributor`; principal resolves as neither service principal, group nor
+>   user in Entra ID — orphaned, granted nothing). Account scope now has 0 assignments.
+>   (First attempt failed: `-Force` is not a parameter of `Remove-AzRoleAssignment` in this Az
+>   version; retried without it, verified 0 after.)
+> - **Steps 3–4 pending:** account `homelabcloud5` deletion (separate explicit confirm per this
+>   runbook) and OpenCode path re-point/retire (runbook 15 / ADR 17 — operator decision whether
+>   the path is still in use).
 
 ## Verification Checklist
 
@@ -201,7 +212,7 @@ container, that container and the account stay untouched — decommissioning wai
 - [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (runbook 59 §1, 2026-12-27)
 - [x] **EXIT GATE: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
 - [x] Existing backup files migrated to B2 + checksum-verified (§4, 2026-12-27)
-- [ ] Storage account decommissioned (§5 — `opencode-backups` container, RBAC assignment, account deletions pending explicit confirm; `backups` already dropped)
+- [ ] Storage account decommissioned (§5 in progress 2026-12-27: `opencode-backups` container + orphaned RBAC assignment removed; account deletion + OpenCode re-point pending explicit confirm/decision; `backups` already dropped)
 
 ## References
 
