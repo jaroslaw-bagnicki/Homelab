@@ -149,20 +149,33 @@ Then, in one PowerShell session on that workstation — credentials looked up fr
 at execution time, never printed:
 
 ```powershell
-# lookup from Key Vault — values land in env vars for the restic commands, never printed
+# §4 — restic proof from the LAN workstation. One PowerShell session, start to finish.
+# Requires: restic installed (restic version works), Az PowerShell (Connect-AzAccount done).
 $VaultName  = 'homelab-bysxdb-kv'
 $BucketName = 'homelab-restic-bysxdb'
+
+# credentials from Key Vault into env vars — never printed
 $env:AWS_ACCESS_KEY_ID     = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -AsPlainText
 $env:AWS_SECRET_ACCESS_KEY = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -AsPlainText
 $env:RESTIC_PASSWORD       = Get-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -AsPlainText
+$env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}/authentik"
+
+# test payload with known content
+$src = "$env:TEMP\m1-gate-src"
+New-Item -ItemType Directory -Force $src | Out-Null
+"homelab M1 gate proof" | Set-Content "$src\proof.txt"
 
 # the proof
-$env:RESTIC_REPOSITORY = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}/authentik"
 restic init
-restic backup <test payload with known content> --tag m1-gate
-restic restore latest --target <restore dir>
-# verify the restored files match the payload byte-for-byte
+restic backup $src --tag m1-gate
+restic restore latest --target "$env:TEMP\m1-gate-restore"
 restic snapshots
+
+# verify the restored file matches the source byte-for-byte
+$hash = (Get-FileHash "$src\proof.txt").Hash
+$restored = Get-ChildItem "$env:TEMP\m1-gate-restore" -Recurse -Filter proof.txt | Select-Object -First 1
+if (-not $restored -or (Get-FileHash $restored.FullName).Hash -ne $hash) { throw 'RESTORE MISMATCH - gate FAILED' }
+'RESTORE OK - hashes match'
 
 # cleanup — credentials leave the session
 Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:RESTIC_PASSWORD, Env:RESTIC_REPOSITORY
