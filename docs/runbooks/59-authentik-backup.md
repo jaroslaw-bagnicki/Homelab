@@ -1,12 +1,92 @@
 # Authentik backup pair, restore rehearsal, rebuild gate
 
-> ⚠ **Provenance.** Section moved verbatim from runbook 54 §10 (via the short-lived
-> runbook 55) on 2026-12-20. **Authored, NOT executed** — every step ⏸ operator
-> confirmation. Decisions: [ADR 44](../decisions/44-authentik-identity-provider.md)
-> item 7 · [ADR 49](../decisions/49-backup-3-2-1-strategy.md) ·
+> ⚠ **Provenance.** §1 moved from runbook 58 on 2026-12-27 (operator decision) — **executed,
+> GATE PASSED**. §2 moved verbatim from runbook 54 §10 (via the short-lived runbook 55) on
+> 2026-12-20 — **authored, NOT executed**, every step ⏸ operator confirmation. Decisions:
+> [ADR 44](../decisions/44-authentik-identity-provider.md) item 7 ·
+> [ADR 49](../decisions/49-backup-3-2-1-strategy.md) ·
 > [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md).
 
-## 1. Backup pair, restore rehearsal, rebuild gate  ⏸ needs confirmation
+## 1. Install restic + prove the repo — EXIT GATE ✅ done 2026-12-27 — GATE PASSED
+
+(moved from runbook 58 §4, operator decision 2026-12-27)
+
+restic has never been used in the homelab, so install it first on the LAN workstation
+(`winget install --id restic.restic` — official binary, puts restic on PATH; verify with
+`restic version`). This satisfies the "restic installed" precondition for §2 below.
+
+Then, in one PowerShell session on that workstation — the repo password is generated
+here (CSPRNG, stored in Key Vault, never printed), the B2 credentials looked up from Key
+Vault at execution time, nothing printed:
+
+```powershell
+# §1 — restic proof from the LAN workstation. One PowerShell session, start to finish.
+# Requires: restic installed (restic version works), Az PowerShell (Connect-AzAccount done).
+$VaultName  = 'homelab-bysxdb-kv'
+$BucketName = 'homelab-restic-bysxdb'
+
+# repo password — generated here (operator instruction 2026-12-27): 32 bytes from the
+# CSPRNG, base64, stored straight to Key Vault; the value is never printed
+$bytes  = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+$pwd    = [Convert]::ToBase64String($bytes)
+$secure = ConvertTo-SecureString $pwd -AsPlainText -Force
+Set-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -SecretValue $secure
+
+# credentials from Key Vault into env vars — never printed
+$env:AWS_ACCESS_KEY_ID     = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-key-id" -AsPlainText
+$env:AWS_SECRET_ACCESS_KEY = Get-AzKeyVaultSecret -VaultName $VaultName -Name "b2-${BucketName}-application-key" -AsPlainText
+$env:RESTIC_PASSWORD       = Get-AzKeyVaultSecret -VaultName $VaultName -Name "restic-${BucketName}-repo-key" -AsPlainText
+$env:RESTIC_REPOSITORY     = "s3:s3.eu-central-003.backblazeb2.com/${BucketName}"
+
+# test payload with known content
+$src = "$env:TEMP\m1-gate-src"
+New-Item -ItemType Directory -Force $src | Out-Null
+"homelab M1 gate proof" | Set-Content "$src\proof.txt"
+
+# the proof
+restic init
+restic backup $src --tag m1-gate
+restic restore latest --target "$env:TEMP\m1-gate-restore"
+restic snapshots
+
+# verify the restored file matches the source byte-for-byte — the hash comparison is
+# the gate (restic restore may exit 1 on Windows over a directory-timestamp metadata
+# error while all content restores fine; -Force is required because restic preserves
+# the Hidden attribute on restored directories)
+$hash = (Get-FileHash "$src\proof.txt").Hash
+$restored = Get-ChildItem "$env:TEMP\m1-gate-restore" -Recurse -Force -Filter proof.txt | Select-Object -First 1
+if (-not $restored -or (Get-FileHash $restored.FullName).Hash -ne $hash) { throw 'RESTORE MISMATCH - gate FAILED' }
+'RESTORE OK - hashes match'
+
+# cleanup — credentials leave the session
+Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:RESTIC_PASSWORD, Env:RESTIC_REPOSITORY
+```
+
+Retention per ADR 02 amendment: `restic forget --keep-daily 30 --keep-monthly 12`. Object
+Lock note: pruned packs are not reclaimable by B2 for up to 30 days after prune.
+
+**Gate passes when init + backup + restore (with content verification) all succeed from the
+LAN workstation.** M2 (#247) unblocks. The gate repo is generic — bucket root, no
+workload-specific prefix; workload repos (like Authentik's in §2) are set up in their own
+sections.
+
+> **Execution record — 2026-12-27 (executed by the agent on the operator's workstation,
+> per operator instruction):** restic 0.20.0 installed via winget. Repo password generated
+> by CSPRNG script and stored in KV (`restic-homelab-restic-bysxdb-repo-key`, version
+> `6532f8d552084090a42c3075b4b4e68c`) — value never printed. **GATE PASSED:** `restic init`
+> created repository `9c1b842453` at
+> `s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/authentik`; backup snapshots
+> `ad11e90b` + `7fe936fd` (tag `m1-gate`, 23 B test file); restore content-verified —
+> SHA256 `6EC322A55863B3C826903846B8D77A8FBD5DDD555CCD30ADF937D58E6D46B4C3` identical
+> source vs restored. Two Windows quirks found and worked around: restic restore exits 1
+> on a directory-timestamp metadata error while all content restores (gate on the hash,
+> not the exit code), and restored directories keep the Hidden attribute
+> (`Get-ChildItem` needs `-Force`). **§1 complete — M2 (#247) unblocked.**
+>
+> **Note — 2026-12-27:** the executed gate ran with the `authentik/` prefix (pre-correction
+> script), so the repo it created is the §2 repo — see Repo status there.
+
+## 2. Backup pair, restore rehearsal, rebuild gate  ⏸ needs confirmation
 
 The pair is **PostgreSQL dump + `AUTHENTIK_SECRET_KEY`** — MFA secrets and encrypted fields
 are unreadable without the key (ADR 44 item 7). Interim target: **restic → Backblaze B2**
@@ -17,7 +97,7 @@ superseded by ADR 50.
 
 > **Repo status (setup moved here from runbook 58, operator decision 2026-12-27):** the repo
 > **already exists** at the `authentik/` prefix — repo ID `9c1b842453`, initialized 2026-12-27
-> during runbook 58's gate execution (pre-correction script). `restic init` is a no-op; the repo
+> during the §1 gate execution (pre-correction script, then in runbook 58). `restic init` is a no-op; the repo
 > is valid and usable as-is. Object Lock compliance mode (30 days) blocks removal before
 > ~2026-01-26. Repo password: KV `homelab-bysxdb-kv` → secret `restic-homelab-restic-bysxdb-repo-key`.
 > S3 credentials: same vault → secrets `b2-homelab-restic-bysxdb-key-id` +
@@ -68,7 +148,8 @@ Re-point the repository to the TrueNAS target when it exists (ADR 44 amendment 2
 
 ## Verification Checklist
 
-- [ ] Backup pair taken to B2; restore rehearsal done; rebuild gate proven; RTO recorded
+- [x] restic installed; repo password in KV; gate init + backup + restore content-verified (§1, 2026-12-27 — GATE PASSED)
+- [ ] Backup pair taken to B2; restore rehearsal done; rebuild gate proven; RTO recorded (§2)
 
 ## Follow-ups
 
