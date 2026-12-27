@@ -220,7 +220,6 @@ container, that container and the account stay untouched — decommissioning wai
 - [x] Scoped key created with exactly the §3 capability list (no `bypassGovernance`) (§3, 2026-12-27)
 - [x] Both B2 secrets in Key Vault `homelab-bysxdb-kv`: keyID, application key (§3, 2026-12-27)
 - [x] restic installed on the LAN workstation; repo password generated + stored in Key Vault (runbook 59 §1, 2026-12-27)
-- [x] **Gate: restic init + backup + restore (content-verified) proven from the LAN workstation (runbook 59 §1, 2026-12-27 — GATE PASSED)**
 - [x] Existing backup files migrated to B2 + checksum-verified (§4, 2026-12-27)
 - [x] Storage account decommissioned (§5, 2026-12-27: containers, orphaned RBAC assignment and account `homelabcloud5` deleted; OpenCode Blob path retired — dormant, K3s migration separate; `backups` dropped during §4)
 
