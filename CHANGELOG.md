@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(docs)** Adopt HashiCorp Vault as the fleet secret store replacing Azure Key Vault for automation secrets; BUSL-1.1 accepted for lab use, OpenBao named fallback — [ADR 61](docs/decisions/61-hashicorp-vault-secret-store.md)
 - **(feat)** Read-only Plan agent for Vibe sessions — write tools disabled, shell gated behind approval; best-effort boundary (sandbox bypass known) — [.vibe/agents/plan.toml](.vibe/agents/plan.toml)
 - **(docs)** Email research — outbound relay options + self-hosted mail server assessed; operator input: Brevo POC selected, Gmail excluded — [research 63](docs/research/63-email-relay-and-mail-server.md)
 - **(feat)** Runbook 60 executed — Bitwarden Lite M1 live on `pwdman` (LXC 217), `bitwarden.internal` via edge Caddy + step-ca leaf, LAN-only — [runbook 60](docs/runbooks/60-deploy-bitwarden.md)
