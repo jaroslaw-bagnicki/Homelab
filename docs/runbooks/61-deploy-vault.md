@@ -45,13 +45,6 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 
 ## Prerequisites
 
-Settled facts: ADR 61 merged ([PR #270](https://github.com/jaroslaw-bagnicki/Homelab/pull/270)) ·
-`pve2` base-provisioned ([runbook 42](42-pve2-proxmox-node.md)) · Authentik live on LXC 250 `auth`
-([runbook 54](54-deploy-authentik.md)) · edge stack live ([runbook 37](37-deploy-internal-access-stack.md)) ·
-`homelab-admins` group exists (runbook 56).
-
-Before execution:
-
 - [ ] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`).
 - [ ] Ansible collections installed; SSH identity loaded in `ssh-agent`.
 - [ ] Companion artifacts merged (execution PR, runbook 60/#260 pattern): `playbook-vault.yml`,
