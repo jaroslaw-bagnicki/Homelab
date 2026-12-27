@@ -48,7 +48,6 @@ rationale: [issue #268 comment](https://github.com/jaroslaw-bagnicki/Homelab/iss
 - [ ] Slot free on `pve2` — no 218, `.218` unused; Debian 13 template present (`pct list`, `pveam`).
 - [ ] Ansible collections installed; SSH identity loaded in `ssh-agent`.
 - [ ] AKV reachable from the controller (`Az` signed in) — §8 stages the OIDC client secret.
-- [ ] Spare LXC identified for the §6 restore drill.
 
 ---
 
