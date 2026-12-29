@@ -81,9 +81,8 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
 | **Pending subtotal** | | | **895,00** |
 | **Grand total if pending items are purchased** | | | **3 108,10** |
 
-Notes: per operator instruction the USB-C cables (10,50) and standard Arctic P8 fan (19,99) are
-excluded from this summary as out of LLM scope, and the power cord is counted ×1. Most orders
-shipped free via Allegro SMART; the workstation's 17,22 shipping is included in its 880,68.
+Notes: most orders shipped free via Allegro SMART; the workstation's 17,22 shipping is included
+in its 880,68.
 Caveats carried over from the purchase log: the P100 (P/N `699-2H400`, AgileStore) matches the
 research 60 quote, ETA ~2027-01-04; the WeebAll shroud is M40-listed — fit-check against the
 P100 on arrival; the PST REV2 splitter shares one tach/speed across fans and still needs one
