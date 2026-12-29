@@ -78,9 +78,9 @@ unchecked. Still to buy: 2× 16 GB RAM (HMA42GR7AFR4N-TF / HP 752369-081).
 
 - **WeebAll_pl — 64,66 PLN**: 80 mm fan cooling shroud listed for **Tesla M40** (the P100 PCIe
   shares the Tesla form factor — verify fit on arrival, return window if not)
-- **avans_pl — 72,38 PLN shown**: SAVIO AK-40 (11,99) + UGREEN CM465 (29,90) + USB-C cables ×2
-  (10,50, crossed out on screenshot) + Arctic P8 (19,99, crossed out) — confirm whether the
-  crossed items were cancelled (→ 41,89 PLN)
+- **avans_pl — 72,38 PLN paid**: SAVIO AK-40 (11,99) + UGREEN CM465 (29,90) + USB-C cables ×2
+  (10,50) + Arctic P8 (19,99) — the last two crossed out by the operator as *not strictly
+  LLM-related* (scope annotation, not a cancellation; both remain in the paid order)
 - **electric_Midas — 55,86 PLN shown**: Arctic **P8 MAX 4-pin** 5000 rpm (23,99) + Arctic
   **PST REV2 4-fan PWM splitter** (13,89) + Kolink Schuko-C13 cord (8,99; quantity annotated
   2→1 → 46,87 PLN)
@@ -175,11 +175,13 @@ before the P100 arrives.
   if MoE offload measurements justify it
 - [ ] **512 GB NVMe SSD** (M.2, prefer 2280 — check against the CM465 adapter's length support) —
   model library, slot S4
-- [ ] **3D-printed fan shroud for the P100** — confirm it is designed for an 80 mm fan and its
-  mounting method; the Arctic P8 MAX (shroud) + P8 (case) are already ordered
-- [ ] **Fan power solution** — PWM splitter or Molex adapter if the Z440's fan headers are short
-- [x] ~~Tesla P100 PCIe 16 GB~~ — already ordered, in transit (~1 week); on arrival: adapter
-  pinout check vs the 2× 6-pin factory leads, shroud fit, sustained-load temps
+- [x] **P100 fan shroud** — ordered (WeebAll, 64,66 PLN, 80 mm fan, M40-listed — fit-check on
+  arrival); Arctic P8 MAX (shroud) + P8 (case) + PST REV2 splitter also ordered
+- [x] **Fan power solution** — Arctic PST REV2 4-fan PWM splitter ordered (13,89 PLN); the
+  proprietary-header question (standard 4-pin signal input) remains open
+- [x] ~~Tesla P100 PCIe 16 GB~~ — ordered (AgileStore, 1 179,00 PLN, P/N `699-2H400`, ETA
+  ~2027-01-04); on arrival: adapter pinout check vs the 2× 6-pin factory leads, shroud fit,
+  sustained-load temps
 
 ## Pending checks
 
