@@ -53,6 +53,15 @@ likely needing the 64 GB expansion). The workstation arrived 2026-12-29; the **T
 16 GB arrives about a week later**, so this audit covers the base machine and pre-stages every
 check the P100 installation will depend on. Tracking: issue #274, milestones M1–M4.
 
+### Purchase record
+
+- Seller: **Blastnet** (listing SKU 07024) — order **#127621** of 2026-12-27, prepaid + courier
+- Listing: [blastnet.pl — HP Z440 1X12C E5-2680 V3 2.50 GHz 32GB 2X3,5" QUADRO K620 1X700W W7P](https://blastnet.pl/p/hp-z440-1x12c-e5-2680-v3-2-50-ghz-32gb-2x35-quadro-k620-1x700w-w7p/)
+- List 959,40 PLN − discount 95,94 + shipping 17,22 → **final 880,68 PLN** (incl. 164,68 PLN VAT)
+- Delivered RAM confirmed by this audit as **2× 16 GB** (HMA42GR7MFR4N-TF), not the 4× 8 GB the
+  operator feared — this leaves the 2 free `CPU0-DIMM` slots that make the 64 GB expansion an
+  add, not a replace
+
 ## Identity and factory labels
 
 - Serial `CZC5430TNZ` decodes (HP format) to Czech Republic manufacture, ~week 43 of 2015 —
