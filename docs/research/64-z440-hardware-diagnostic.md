@@ -62,6 +62,18 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
   operator feared — this leaves the 2 free `CPU0-DIMM` slots that make the 64 GB expansion an
   add, not a replace
 
+### Accessories order (avans_pl, 2026-12-29)
+
+Cart total **127,35 PLN**: SAVIO AK-40 3.5″→2.5″ disk adapter (11,99 — solves mounting the
+Goodram 2.5″ SSD in the 3.5″ bays) · 2× Schuko→IEC C13 power cords (19,98) · 2× USB-C cables
+(10,50) · **Arctic P8 MAX** (34,99) + **Arctic P8** (19,99) fans for the P100 shroud / case
+airflow · **UGREEN CM465** PCIe 3.0 ×4 → M.2 NVMe adapter (29,90, planned for S4).
+Review notes: confirm the printed shroud's fan size/mount and that the fans are the PWM (4-pin)
+variants; the CM465 is the adapter only — **the 512 GB NVMe drive itself is still to buy**
+(check its M.2 length against the adapter, 2280 vs 2242); the Kingston Ventoy USB from earlier
+audits (research 32/52) can serve as installer/memtest media, so the cart's pendrive was left
+unchecked. Still to buy: 2× 16 GB RAM (HMA42GR7AFR4N-TF / HP 752369-081).
+
 ## Identity and factory labels
 
 - Serial `CZC5430TNZ` decodes (HP format) to Czech Republic manufacture, ~week 43 of 2015 —
