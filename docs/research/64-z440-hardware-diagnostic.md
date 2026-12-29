@@ -39,7 +39,7 @@ the P100 arrival gates ([Pending checks](#pending-checks)).
 | PCIe slots (operator-corrected map) | S1 PCIe2 ×1 · **S2 PCIe3 ×16 (CPU-direct)** · S3 PCIe2 ×4 · **S4 PCIe3 ×8 (CPU-direct)** · **S5 PCIe3 ×16 (CPU-direct)** · S6 PCI legacy. Placement plan: **P100 → S2**, **NVMe adapter → S4**, **K620 → S5**; the double-width P100 covers the S1/S3 bracket space |
 | Display | **Quadro K620** (low-profile, single-slot, slot-powered, DP + DVI outputs) = temporary setup display; a **second VGA-bracket card** is present and unidentified — trace and likely remove |
 | Rear I/O | Dedicated **Intel AMT** RJ45 (orange) present — vPro/MEBx provisioning to verify in M2; USB 3.0/2.0, audio jacks |
-| Storage | 2.5″ SATA SSD = OS disk (deliberately avoids NVMe-boot uncertainty, research 60 §13–14); planned 512 GB NVMe on a PCIe adapter (S4) = model library |
+| Storage | **No disk included** with the unit. OS disk candidate: reused **Goodram C40 120 GB** (s/n `1C9C074614D500572350`) from the ML110 G5 — ⚠ that disk is the system disk of the **powered-off emergency NAS** (cold-standby fallback per [ADR 23](../decisions/23-nas-on-ml110.md) / idea 17, `docs/hardware.md`); pulling it leaves the fallback unbootable unless replaced — **operator decision pending**. A SATA OS disk still deliberately avoids NVMe-boot uncertainty (research 60 §13–14); planned 512 GB NVMe on a PCIe adapter (S4) = model library |
 | Factory strings | FeatureByte/BID photographed and recorded — HP-proprietary base-89 encoding, no public decoder; only needed for motherboard/BIOS service, no action for the Linux build |
 | ⚠ Security | A label photo shows a **Windows 7 Pro COA product key** in plain text — must never be committed or posted (repo is public); irrelevant for the Linux plan |
 
@@ -125,6 +125,9 @@ before the P100 arrives.
 
 ## Pending checks
 
+- [ ] OS disk decision: reuse the ML110 Goodram C40 (emergency-NAS conflict — see Storage row)
+  vs a new cheap SATA SSD; SMART check (POH, wear, reallocated sectors) of any reused drive
+  before install
 - [ ] PSU electrical nameplate photo (+12 V rail amps, OEM model, connector set)
 - [ ] BIOS walk: version, **Above 4G Decoding**, memory detection (32 GB / E5-2680 v3)
 - [ ] Memtest86+ (current 32 GB, then again after the 64 GB expansion)
