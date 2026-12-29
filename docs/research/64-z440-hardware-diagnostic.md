@@ -102,21 +102,18 @@ be fit-checked against the P100 on arrival.
 | UGREEN CM465 PCIe→NVMe adapter | avans_pl, 2026-12-29 | Paid | 29,90 |
 | Arctic P8 MAX 4-pin fan (shroud) | electric_Midas, 2026-12-29 | Paid | 23,99 |
 | Arctic PST REV2 4-fan PWM splitter | electric_Midas, 2026-12-29 | Paid | 13,89 |
-| Kolink Schuko-C13 power cord | electric_Midas, 2026-12-29 | Paid (qty annotated 2→1) | 8,99–17,98 |
-| Arctic P8 fan (case) ⚠ out of strict LLM scope | avans_pl, 2026-12-29 | Paid | 19,99 |
-| USB-C cables ×2 ⚠ out of strict LLM scope | avans_pl, 2026-12-29 | Paid | 10,50 |
+| Kolink Schuko-C13 power cord ×1 | electric_Midas, 2026-12-29 | Paid | 8,99 |
 | Goodram C40 120 GB SSD (OS disk) | reused from decommissioned ML110 | Reused | 0,00 |
-| **Committed subtotal** | | | **2 252,58** |
+| **Committed subtotal** | | | **2 213,10** |
 | 2× 16 GB ECC RDIMM (HMA42GR7AFR4N-TF / `752369-081`) | TrustComp cart | **Pending** | 618,00 |
 | Union Memory AM6C1 512 GB 2242 NVMe (used, Lenovo OEM pull) | dudicompit cart | **Pending** | 277,00 |
 | **Pending subtotal** | | | **895,00** |
-| **Grand total if pending items are purchased** | | | **3 147,58** |
+| **Grand total if pending items are purchased** | | | **3 108,10** |
 
-Notes: the committed subtotal uses the order-screenshot totals (power cord ×2); if the quantity
-annotation (2→1) was applied it is 2 243,59, and the grand total 3 138,59. Excluding the two
-items the operator marked as out of strict LLM scope (USB-C cables 10,50 + P8 fan 19,99 =
-30,49), the LLM-strict committed total is 2 222,09 (3 117,09 with pending). Most orders shipped
-free via Allegro SMART; the workstation's 17,22 shipping is included in its 880,68.
+Notes: per operator instruction the USB-C cables (10,50) and standard Arctic P8 fan (19,99) are
+excluded from this summary as out of LLM scope (they remain in the paid avans_pl order record
+above), and the power cord is counted ×1. Most orders shipped free via Allegro SMART; the
+workstation's 17,22 shipping is included in its 880,68.
 
 ## Identity and factory labels
 
