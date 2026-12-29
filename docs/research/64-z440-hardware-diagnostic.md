@@ -74,6 +74,23 @@ variants; the CM465 is the adapter only — **the 512 GB NVMe drive itself is st
 audits (research 32/52) can serve as installer/memtest media, so the cart's pendrive was left
 unchecked. Still to buy: 2× 16 GB RAM (HMA42GR7AFR4N-TF / HP 752369-081).
 
+### Additional orders (2026-12-29) — the cart above was re-placed as split orders
+
+- **WeebAll_pl — 64,66 PLN**: 80 mm fan cooling shroud listed for **Tesla M40** (the P100 PCIe
+  shares the Tesla form factor — verify fit on arrival, return window if not)
+- **avans_pl — 72,38 PLN shown**: SAVIO AK-40 (11,99) + UGREEN CM465 (29,90) + USB-C cables ×2
+  (10,50, crossed out on screenshot) + Arctic P8 (19,99, crossed out) — confirm whether the
+  crossed items were cancelled (→ 41,89 PLN)
+- **electric_Midas — 55,86 PLN shown**: Arctic **P8 MAX 4-pin** 5000 rpm (23,99) + Arctic
+  **PST REV2 4-fan PWM splitter** (13,89) + Kolink Schuko-C13 cord (8,99; quantity annotated
+  2→1 → 46,87 PLN)
+- **AgileStore — 1 179,00 PLN, in preparation, ETA ~2027-01-04**: the **Tesla P100 16 GB PCIe**
+  itself, board P/N `699-2H400` (matches the research 60 quote)
+
+Notes: the PST REV2 shares one tach/speed across connected fans and still needs one standard
+4-pin signal input — the proprietary-header question remains open; the M40-listed shroud must
+be fit-checked against the P100 on arrival.
+
 ## Identity and factory labels
 
 - Serial `CZC5430TNZ` decodes (HP format) to Czech Republic manufacture, ~week 43 of 2015 —
