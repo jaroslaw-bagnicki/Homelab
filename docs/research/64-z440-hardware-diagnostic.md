@@ -135,6 +135,19 @@ before the P100 arrives.
 - Rear panel has a dedicated **Intel AMT** port — if MEBx/vPro is provisioned, out-of-band power
   control and remote console become available for the headless node; verify in M2.
 
+## Still to buy (as of 2026-12-29)
+
+- [ ] **2× 16 GB DDR4-2133 ECC RDIMM** — HMA42GR7AFR4N-TF / HP `752369-081` or spec-equal
+  (2Rx4 PC4-2133P); ~329–475 PLN per stick observed on Allegro; verify the seller's label photo
+  says **2133P** (registered), not 2133U (UDIMM)
+- [ ] **512 GB NVMe SSD** (M.2, prefer 2280 — check against the CM465 adapter's length support) —
+  model library, slot S4
+- [ ] **3D-printed fan shroud for the P100** — confirm it is designed for an 80 mm fan and its
+  mounting method; the Arctic P8 MAX (shroud) + P8 (case) are already ordered
+- [ ] **Fan power solution** — PWM splitter or Molex adapter if the Z440's fan headers are short
+- [x] ~~Tesla P100 PCIe 16 GB~~ — already ordered, in transit (~1 week); on arrival: adapter
+  pinout check vs the 2× 6-pin factory leads, shroud fit, sustained-load temps
+
 ## Pending checks
 
 - [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — ML110
