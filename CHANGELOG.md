@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(docs)** HP Z440 LLM node arrived — Phase 0 hardware diagnostic opened (issue #274); 225 W GPU power envelope vs the 250 W P100 flagged; card pending — [research 64](docs/research/64-z440-hardware-diagnostic.md)
 - **(feat)** Plan 02 M1 executed — off-site B2 foundation live, restic gate proven, Azure Blob POC migrated + decommissioned — [runbook 58](docs/runbooks/58-b2-offsite-foundation.md)
 - **(docs)** Runbook 61 — Vault initial setup authored (placement, unseal custody, restore gate, Authentik OIDC, first AppRole), NOT executed — [runbook 61](docs/runbooks/61-deploy-vault.md)
 - **(docs)** Adopt HashiCorp Vault as the fleet secret store replacing Azure Key Vault for automation secrets — [ADR 61](docs/decisions/61-hashicorp-vault-secret-store.md)
