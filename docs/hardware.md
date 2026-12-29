@@ -8,7 +8,7 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Node | Role | Device | CPU | RAM | Storage | Network |
 |---|---|---|---|---|---|---|
 | **Lab** | main workload host | Lenovo ThinkCentre M910q Tiny | i5-7500T (4C/4T, 35 W) | 16 GB DDR4 | 256 GB NVMe (+ free 2.5" bay) | 1× GbE `enp0s31f6` |
-| **OMV NAS** | OpenMediaVault **emergency NAS** — powered off, retained as the fallback | HP ProLiant ML110 G5 | Pentium E2160 (2C/2T, 65 W) | 4 GB DDR2 | Goodram 120 GB SSD + RAID1 arrays | 1× GbE BCM5722 |
+| **OMV NAS** 🪦 | decommissioned 2026-12-29 — fallback role withdrawn by operator; Goodram OS disk reused in the Z440 ([research 64](research/64-z440-hardware-diagnostic.md)) | HP ProLiant ML110 G5 | Pentium E2160 (2C/2T, 65 W) | 4 GB DDR2 | RAID1 arrays remain; OS SSD removed | 1× GbE BCM5722 |
 | **Beetle NAS** | OMV NAS backup target (successor to ML110) | Wincor Beetle M-III | Pentium G4400 (2C/2T, 3.3 GHz) | 8 GB DDR4 (1×, 1 free slot) | SanDisk 128 GB SSD + 2× Seagate 1 TB 2.5" | 1× GbE Intel I219-V |
 | **Edge Ingress** | LAN DNS + reverse proxy + public Cloudflare Tunnel (ADR 24 (2026-11-14 amendment)) | Dell Wyse 3040 | Atom x5-Z8350 (2 W TDP) | 2 GB DDR3L | 8 GB eMMC | 1× GbE |
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 | Celeron J4105 (Gemini Lake, 10 W) | 8 GB DDR4-2400 (2× 4 GB) | M.2 SATA SK hynix 128 GB | 1× GbE + WiFi |
@@ -33,11 +33,15 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 
 ### OMV NAS — HP ProLiant ML110 G5
 
+> 🪦 **Decommissioned 2026-12-29** — emergency-fallback role withdrawn by operator (Beetle `nas`
+> is the successor); the Goodram OS disk was reused as the Z440 LLM node boot disk
+> ([research 64](research/64-z440-hardware-diagnostic.md)). ADR 23 / idea 17 amendment pending.
+
 | Item | Spec |
 |---|---|
 | CPU | Intel Pentium E2160 @ 1.8 GHz (2C/2T, 65 W TDP) |
 | RAM | 4 GB (2× 2 GiB DDR2-800) |
-| Boot | Goodram C40 120 GB SSD (ICH9 SATA #5, OMV 8.3) |
+| Boot | Goodram C40 120 GB SSD (ICH9 SATA #5, OMV 8.3) — **removed 2026-12-29**, reused in the Z440 |
 | Data | `md0` = 2× 500 GB Hitachi HDS721050CLA660 (RAID1 → XFS) · `md1` = 2× 250 GB (RAID1 → ext4) |
 | Spare | 1 TB WD10EZEX — **offline** (role: offline, decided 2026-08-15) |
 | Controllers | ICH9R 4-port + ICH9 2-port SATA; Dell SAS 6/iR **removed** (no hardware RAID) |

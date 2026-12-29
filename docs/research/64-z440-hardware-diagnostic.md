@@ -39,7 +39,7 @@ the P100 arrival gates ([Pending checks](#pending-checks)).
 | PCIe slots (operator-corrected map) | S1 PCIe2 ×1 · **S2 PCIe3 ×16 (CPU-direct)** · S3 PCIe2 ×4 · **S4 PCIe3 ×8 (CPU-direct)** · **S5 PCIe3 ×16 (CPU-direct)** · S6 PCI legacy. Placement plan: **P100 → S2**, **NVMe adapter → S4**, **K620 → S5**; the double-width P100 covers the S1/S3 bracket space |
 | Display | **Quadro K620** (low-profile, single-slot, slot-powered, DP + DVI outputs) = temporary setup display; a **second VGA-bracket card** is present and unidentified — trace and likely remove |
 | Rear I/O | Dedicated **Intel AMT** RJ45 (orange) present — vPro/MEBx provisioning to verify in M2; USB 3.0/2.0, audio jacks |
-| Storage | **No disk included** with the unit. OS disk candidate: reused **Goodram C40 120 GB** (s/n `1C9C074614D500572350`) from the ML110 G5 — ⚠ that disk is the system disk of the **powered-off emergency NAS** (cold-standby fallback per [ADR 23](../decisions/23-nas-on-ml110.md) / idea 17, `docs/hardware.md`); pulling it leaves the fallback unbootable unless replaced — **operator decision 2026-12-29: pull anyway**; the fallback stays degraded until the ML110 gets a replacement OS disk + OMV reinstall (take an OMV configuration backup before the pull). A SATA OS disk still deliberately avoids NVMe-boot uncertainty (research 60 §13–14); planned 512 GB NVMe on a PCIe adapter (S4) = model library |
+| Storage | **No disk included** with the unit. OS disk candidate: reused **Goodram C40 120 GB** (s/n `1C9C074614D500572350`) from the ML110 G5 — ⚠ that disk is the system disk of the **powered-off emergency NAS** (cold-standby fallback per [ADR 23](../decisions/23-nas-on-ml110.md) / idea 17, `docs/hardware.md`); pulling it leaves the fallback unbootable unless replaced — **operator decision 2026-12-29: pull anyway**; the operator considers the ML110 superseded by the Beetle M-III, so the emergency-fallback role is **withdrawn** and the ML110 decommissioned (state docs updated in this PR; ADR 23 / idea 17 amendment pending). A SATA OS disk still deliberately avoids NVMe-boot uncertainty (research 60 §13–14); planned 512 GB NVMe on a PCIe adapter (S4) = model library |
 | Factory strings | FeatureByte/BID photographed and recorded — HP-proprietary base-89 encoding, no public decoder; only needed for motherboard/BIOS service, no action for the Linux build |
 | ⚠ Security | A label photo shows a **Windows 7 Pro COA product key** in plain text — must never be committed or posted (repo is public); irrelevant for the Linux plan |
 
@@ -125,12 +125,13 @@ before the P100 arrives.
 
 ## Pending checks
 
-- [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — emergency-NAS
-  fallback degraded until restored (see Storage row)
+- [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — ML110
+  decommissioned, fallback role withdrawn (see Storage row)
 - [ ] SMART check of the Goodram C40 before install (POH, wear level, reallocated sectors)
-- [ ] Before the pull: boot the ML110 once and take an OMV configuration backup
-- [ ] At pull time: update `docs/overview.md` + `docs/hardware.md` (OMV NAS degraded) in the
-  same change; schedule the ML110 replacement disk + OMV reinstall to restore the fallback
+- [ ] Before the pull: boot the ML110 once and take an OMV configuration backup (useful if the
+  box is ever revived)
+- [x] State docs updated (`docs/overview.md`, `docs/hardware.md`) — ML110 tombstoned
+- [ ] ADR 23 / idea 17 amendment to record the fallback-role withdrawal (follow-up PR)
 - [ ] PSU electrical nameplate photo (+12 V rail amps, OEM model, connector set)
 - [ ] BIOS walk: version, **Above 4G Decoding**, memory detection (32 GB / E5-2680 v3)
 - [ ] Memtest86+ (current 32 GB, then again after the 64 GB expansion)
