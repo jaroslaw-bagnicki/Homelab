@@ -62,35 +62,6 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
   operator feared — this leaves 6 free DIMM slots, so the 64 GB expansion is an add, not a
   replace (headroom to 128 GB)
 
-### Accessories order (avans_pl, 2026-12-29)
-
-Cart total **127,35 PLN**: SAVIO AK-40 3.5″→2.5″ disk adapter (11,99 — solves mounting the
-Goodram 2.5″ SSD in the 3.5″ bays) · 2× Schuko→IEC C13 power cords (19,98) · 2× USB-C cables
-(10,50) · **Arctic P8 MAX** (34,99) + **Arctic P8** (19,99) fans for the P100 shroud / case
-airflow · **UGREEN CM465** PCIe 3.0 ×4 → M.2 NVMe adapter (29,90, planned for S4).
-Review notes: confirm the printed shroud's fan size/mount and that the fans are the PWM (4-pin)
-variants; the CM465 is the adapter only — **the 512 GB NVMe drive itself is still to buy**
-(check its M.2 length against the adapter, 2280 vs 2242); the Kingston Ventoy USB from earlier
-audits (research 32/52) can serve as installer/memtest media, so the cart's pendrive was left
-unchecked. Still to buy: 2× 16 GB RAM (HMA42GR7AFR4N-TF / HP 752369-081).
-
-### Additional orders (2026-12-29) — the cart above was re-placed as split orders
-
-- **WeebAll_pl — 64,66 PLN**: 80 mm fan cooling shroud listed for **Tesla M40** (the P100 PCIe
-  shares the Tesla form factor — verify fit on arrival, return window if not)
-- **avans_pl — 72,38 PLN paid**: SAVIO AK-40 (11,99) + UGREEN CM465 (29,90) + USB-C cables ×2
-  (10,50) + Arctic P8 (19,99) — the last two crossed out by the operator as *not strictly
-  LLM-related* (scope annotation, not a cancellation; both remain in the paid order)
-- **electric_Midas — 55,86 PLN shown**: Arctic **P8 MAX 4-pin** 5000 rpm (23,99) + Arctic
-  **PST REV2 4-fan PWM splitter** (13,89) + Kolink Schuko-C13 cord (8,99; quantity annotated
-  2→1 → 46,87 PLN)
-- **AgileStore — 1 179,00 PLN, in preparation, ETA ~2027-01-04**: the **Tesla P100 16 GB PCIe**
-  itself, board P/N `699-2H400` (matches the research 60 quote)
-
-Notes: the PST REV2 shares one tach/speed across connected fans and still needs one standard
-4-pin signal input — the proprietary-header question remains open; the M40-listed shroud must
-be fit-checked against the P100 on arrival.
-
 ## Cost summary (as of 2026-12-29)
 
 | Item | Source / order | Status | Cost (PLN) |
@@ -111,9 +82,14 @@ be fit-checked against the P100 on arrival.
 | **Grand total if pending items are purchased** | | | **3 108,10** |
 
 Notes: per operator instruction the USB-C cables (10,50) and standard Arctic P8 fan (19,99) are
-excluded from this summary as out of LLM scope (they remain in the paid avans_pl order record
-above), and the power cord is counted ×1. Most orders shipped free via Allegro SMART; the
-workstation's 17,22 shipping is included in its 880,68.
+excluded from this summary as out of LLM scope, and the power cord is counted ×1. Most orders
+shipped free via Allegro SMART; the workstation's 17,22 shipping is included in its 880,68.
+Caveats carried over from the purchase log: the P100 (P/N `699-2H400`, AgileStore) matches the
+research 60 quote, ETA ~2027-01-04; the WeebAll shroud is M40-listed — fit-check against the
+P100 on arrival; the PST REV2 splitter shares one tach/speed across fans and still needs one
+standard 4-pin signal input (proprietary-header question open); the CM465 is the adapter only —
+the NVMe drive is separate (2242 supported per its standoff labels); the Kingston Ventoy USB
+from earlier audits (research 32/52) serves as installer/memtest media.
 
 ## Identity and factory labels
 
