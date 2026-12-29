@@ -166,22 +166,6 @@ before the P100 arrives.
 - The manual's "white slots = CPU1" note is boilerplate from the shared Z440/Z640/Z840 service
   guide; the Z440 has no CPU1 socket.
 
-## Still to buy (as of 2026-12-29)
-
-- [ ] **2× 16 GB DDR4-2133 ECC RDIMM** — HMA42GR7AFR4N-TF / HP `752369-081` or spec-equal
-  (2Rx4 PC4-2133P); ~329–475 PLN per stick observed on Allegro; verify the seller's label photo
-  says **2133P** (registered), not 2133U (UDIMM). 6 free slots: 64 GB now, up to 128 GB later
-  if MoE offload measurements justify it
-- [ ] **512 GB NVMe SSD** (M.2, prefer 2280 — check against the CM465 adapter's length support) —
-  model library, slot S4
-- [x] **P100 fan shroud** — ordered (WeebAll, 64,66 PLN, 80 mm fan, M40-listed — fit-check on
-  arrival); Arctic P8 MAX (shroud) + P8 (case) + PST REV2 splitter also ordered
-- [x] **Fan power solution** — Arctic PST REV2 4-fan PWM splitter ordered (13,89 PLN); the
-  proprietary-header question (standard 4-pin signal input) remains open
-- [x] ~~Tesla P100 PCIe 16 GB~~ — ordered (AgileStore, 1 179,00 PLN, P/N `699-2H400`, ETA
-  ~2027-01-04); on arrival: adapter pinout check vs the 2× 6-pin factory leads, shroud fit,
-  sustained-load temps
-
 ## Pending checks
 
 - [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — ML110
