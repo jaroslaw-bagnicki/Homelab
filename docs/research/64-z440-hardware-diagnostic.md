@@ -32,8 +32,8 @@ the P100 arrival gates ([Pending checks](#pending-checks)).
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
 | CPU | Xeon **E5-2680 v3** (12C/24T, 2.5 GHz, 120 W, DDR4-2133, AVX2) — **no integrated GPU**: display exists only via add-in cards |
-| RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; single CPU → only the 4 `CPU0-DIMM` slots are active, **2 free** |
-| RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
+| RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; the Z440 is **single-socket** — all **8 DIMM slots are active**, so **6 are free** (headroom to 128 GB per HP QuickSpecs) |
+| RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB, with 6 free slots allowing up to 128 GB with 16 GB sticks. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
 | PSU | **700 W confirmed** via asset label; electrical nameplate (+12 V rail amps, OEM model) still pending |
 | GPU power | 2× factory **6-pin** PCIe leads → 75 W (slot) + 2× 75 W = **225 W envelope**, matching HP's ≤225 W graphics rating for the Z440; the Tesla **P100 PCIe is 250 W** — ~25 W above the envelope → adapter pinout check + possible `nvidia-smi -pl` power cap at bring-up |
 | PCIe slots (operator-corrected map) | S1 PCIe2 ×1 · **S2 PCIe3 ×16 (CPU-direct)** · S3 PCIe2 ×4 · **S4 PCIe3 ×8 (CPU-direct)** · **S5 PCIe3 ×16 (CPU-direct)** · S6 PCI legacy. Placement plan: **P100 → S2**, **NVMe adapter → S4**, **K620 → S5**; the double-width P100 covers the S1/S3 bracket space |
@@ -59,8 +59,8 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
 - Listing: [blastnet.pl — HP Z440 1X12C E5-2680 V3 2.50 GHz 32GB 2X3,5" QUADRO K620 1X700W W7P](https://blastnet.pl/p/hp-z440-1x12c-e5-2680-v3-2-50-ghz-32gb-2x35-quadro-k620-1x700w-w7p/)
 - List 959,40 PLN − discount 95,94 + shipping 17,22 → **final 880,68 PLN** (incl. 164,68 PLN VAT)
 - Delivered RAM confirmed by this audit as **2× 16 GB** (HMA42GR7MFR4N-TF), not the 4× 8 GB the
-  operator feared — this leaves the 2 free `CPU0-DIMM` slots that make the 64 GB expansion an
-  add, not a replace
+  operator feared — this leaves 6 free DIMM slots, so the 64 GB expansion is an add, not a
+  replace (headroom to 128 GB)
 
 ### Accessories order (avans_pl, 2026-12-29)
 
@@ -88,8 +88,11 @@ unchecked. Still to buy: 2× 16 GB RAM (HMA42GR7AFR4N-TF / HP 752369-081).
 
 - Installed: 2× **HMA42GR7MFR4N-TF** (16 GB 2Rx4 PC4-2133P ECC RDIMM). The `P` suffix = registered;
   matches the E5-2680 v3's native DDR4-2133 — no downclocking.
-- Single CPU → only the 4 `CPU0-DIMM` slots (PCB silkscreen) are active; 2 are free, so 64 GB is
-  the ceiling with 16 GB sticks.
+- The Z440 is **single-socket** (HP QuickSpecs; the service manual's CPU1 notes are boilerplate
+  from the shared Z440/Z640/Z840 guide) — all **8 DIMM slots are active** with the one CPU, so
+  **6 are free**. 64 GB needs only 2 more sticks; headroom reaches 128 GB with 16 GB sticks.
+  When adding sticks, follow HP's population order to keep the E5-2680 v3's 4 memory channels
+  balanced. ⚠ An earlier revision of this doc claimed only 4 slots are active — that was wrong.
 - Expansion match: **HMA42GR7AFR4N-TF** — verified via multiple memory-vendor listings as a
   16 GB 2Rx4 PC4-2133P **RDIMM**, and the photographed stick carries HP PN `752369-081` (HP's
   genuine 16 GB RDIMM kit for Z440/Z640/Z840). The `M`→`A` part-number difference is a die
@@ -135,11 +138,24 @@ before the P100 arrives.
 - Rear panel has a dedicated **Intel AMT** port — if MEBx/vPro is provisioned, out-of-band power
   control and remote console become available for the headless node; verify in M2.
 
+## Board architecture (HP service manual diagrams)
+
+- **Slot attachment**: S2 (×16), S4 (×8) and S5 (×16) wire directly to CPU0 (dark blue in the
+  manual); S1 (×1), S3 (×4) and S6 (PCI) hang off the C612 PCH, which shares its DMI link with
+  SATA, USB and LAN. The placement plan (P100→S2, NVMe→S4, K620→S5) puts every performance
+  device on CPU0-direct lanes — full bandwidth, no contention with disk/network traffic.
+- **Single socket, single NUMA node**: the Z440 takes one CPU only; all 8 DIMM slots and all
+  CPU-attached PCIe lanes belong to it. For LLM inference this means no cross-NUMA memory
+  penalties — relevant for the MoE RAM-offload hypothesis.
+- The manual's "white slots = CPU1" note is boilerplate from the shared Z440/Z640/Z840 service
+  guide; the Z440 has no CPU1 socket.
+
 ## Still to buy (as of 2026-12-29)
 
 - [ ] **2× 16 GB DDR4-2133 ECC RDIMM** — HMA42GR7AFR4N-TF / HP `752369-081` or spec-equal
   (2Rx4 PC4-2133P); ~329–475 PLN per stick observed on Allegro; verify the seller's label photo
-  says **2133P** (registered), not 2133U (UDIMM)
+  says **2133P** (registered), not 2133U (UDIMM). 6 free slots: 64 GB now, up to 128 GB later
+  if MoE offload measurements justify it
 - [ ] **512 GB NVMe SSD** (M.2, prefer 2280 — check against the CM465 adapter's length support) —
   model library, slot S4
 - [ ] **3D-printed fan shroud for the P100** — confirm it is designed for an 80 mm fan and its
