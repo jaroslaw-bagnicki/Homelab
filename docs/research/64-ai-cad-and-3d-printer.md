@@ -1,9 +1,9 @@
 # 64 — AI-assisted CAD, a First 3D Printer, and a Tesla P100 Fan Shroud
 
-**Source**: [Gemini chat 48 — “Narzędzia AI do CAD”](https://gemini.google.com/share/1dd62c134d2cb15ca9b52333cd4a7550?skid=0b39657a-edd5-4eef-8292-e8be860085ab) (canonical share link displayed by Gemini: `https://share.gemini.google/ha9umAi9fdR7`).  
-**Thread dates**: created 2026-12-28 08:47, published 2026-12-30 07:33; captured 2026-12-30. Three user turns in Polish, transcribed and structured here in English.  
-**Scope**: AI tools for CAD and 3D-model generation; new and used beginner FDM printers; the cost and material choice for a printed fan adapter/shroud for the passive NVIDIA Tesla P100 considered in [research 60](60-llm-server.md). Feeds [idea 24](../ideas/24-3d-printer-ender-3-v3.md) and complements [idea 23](../ideas/23-llm-server.md).  
-**Status**: 📝 Analysis — no purchase, implementation or ADR.
+- **Source**: [Gemini chat 48 — “Narzędzia AI do CAD”](https://gemini.google.com/share/1dd62c134d2cb15ca9b52333cd4a7550?skid=0b39657a-edd5-4eef-8292-e8be860085ab) (canonical share link displayed by Gemini: `https://share.gemini.google/ha9umAi9fdR7`).
+- **Thread dates**: created 2026-12-28 08:47, published 2026-12-30 07:33; captured 2026-12-30. Three user turns in Polish, transcribed and structured here in English.
+- **Scope**: AI tools for CAD and 3D-model generation; new and used beginner FDM printers; the cost and material choice for a printed fan adapter/shroud for the passive NVIDIA Tesla P100 considered in [research 60](60-llm-server.md). Feeds [idea 24](../ideas/24-3d-printer-ender-3-v3.md) and complements [idea 23](../ideas/23-llm-server.md).
+- **Status**: 📝 Analysis — no purchase, implementation or ADR.
 
 > ⚠️ **Verification status**: this is an archive of AI-generated advice, not independent product research or a measured thermal design. Prices, availability, specifications, material-temperature ranges, print times and supplier claims were not independently verified. The thread compared the **Ender-3 V3 SE/KE**, not the base **Ender-3 V3**; the operator's preference for the latter is recorded separately in [idea 24](../ideas/24-3d-printer-ender-3-v3.md). Two uploaded shroud photos were present, but no verified dimensions, part number, fitting drawing or thermal measurements accompanied them.
 

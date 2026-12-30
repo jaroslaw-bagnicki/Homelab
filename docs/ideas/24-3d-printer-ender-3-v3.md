@@ -1,9 +1,9 @@
 # Idea 24 — 3D Printer and AI-assisted CAD for the Homelab
 
-**Status**: 🧠 Idea — operator preference recorded; no decision, purchase or ADR  
-**Date**: 2026-12-30  
-**Research**: [research 64 — AI-assisted CAD, a first 3D printer, and a Tesla P100 fan shroud](../research/64-ai-cad-and-3d-printer.md)  
-**Related**: [idea 23 — Local LLM server](23-llm-server.md) · [research 60](../research/60-llm-server.md) (Tesla P100 platform and mandatory cooling gates)
+- **Status**: 🧠 Idea — operator preference recorded; no decision, purchase or ADR
+- **Date**: 2026-12-30
+- **Research**: [research 64 — AI-assisted CAD, a first 3D printer, and a Tesla P100 fan shroud](../research/64-ai-cad-and-3d-printer.md)
+- **Related**: [idea 23 — Local LLM server](23-llm-server.md) · [research 60](../research/60-llm-server.md) (Tesla P100 platform and mandatory cooling gates)
 
 ## Proposal
 
