@@ -7,11 +7,37 @@
 
 ## Proposal
 
-Evaluate a **small LAN-only power controller on an existing always-on homelab node** for the candidate local LLM server in [idea 23](23-llm-server.md). It would start the server with **Wake-on-LAN (WoL)**, report real power/readiness state, and perform an **authenticated, guarded graceful shutdown** on request. An idle timeout can be added after the manual workflow is proven.
+Evaluate a **small LAN-only power controller on an existing always-on homelab node** for the candidate local LLM server in [idea 23](23-llm-server.md). It would wake the server with **Wake-on-LAN (WoL)**, report real power/readiness state, and perform an **authenticated, guarded graceful suspend or shutdown** on request. An idle timeout can be added after the manual workflow is proven.
 
 The operator's direction is on-demand operation, not a continuously running 24/7 inference node. The first version should be a small service or script, not a new fleet node or a complex orchestration platform. Controller host and implementation language are deliberately unselected; the C# packet sender in research 65 is only an example.
 
 This idea does not select the Z440, P100, T4, model artifacts or bare-metal/VM hosting model. Those remain in idea 23. No node or workload is being added yet, so `docs/overview.md` and `docs/hardware.md` do not change.
+
+## S3 suspend-to-RAM: fast-resume track worth evaluating
+
+**S3 is a first-class candidate alongside S5 poweroff.** Its attraction is a potentially much faster return to inference: the source thread estimated **~5–10 s to service resume**, compared with **~60–90 s from S5 + WoL**. System RAM remains powered, potentially preserving model weights and avoiding a full POST/OS/driver/model-load cycle.
+
+That benefit has a real cost and an unresolved hardware risk:
+
+| Consideration | S3 suspend-to-RAM | S5 poweroff + WoL |
+|---|---|---|
+| Source-thread resume estimate | **~5–10 s** | **~60–90 s** |
+| Source-thread off-state wall draw | **~6–10 W** | **~1–2 W** |
+| Startup work | OS remains in RAM; GPU/model readiness still needs proof | Full POST, OS, driver and model initialization |
+| Principal risk | P100/NVIDIA context or driver may fail after resume | Slower cold-boot path; baseline for comparison |
+| Current disposition | **Promising experiment; operator interest recorded 2026-12-31** | **Baseline and fallback** |
+
+All figures are unverified Gemini estimates, not measurements or promises. The decision gate is **actual WoL-to-first-successful-inference latency and wall energy**, not the advertised sleep-state name.
+
+### S3 evaluation gates
+
+1. Confirm the exact Z440/BIOS exposes S3 and Linux reports `mem` in `/sys/power/state` with `deep` available in `/sys/power/mem_sleep`; do not assume support from the model name.
+2. Verify the intended NIC remains powered and responds to WoL from S3. **Linux S3 `deep` is not BIOS Deep Sleep/ErP**: the latter may remove NIC power and defeat wake-up.
+3. Validate the selected NVIDIA driver's suspend/resume services and video-memory preservation behavior. Preserving allocations does not itself prove CUDA-context or model restoration.
+4. Complete repeated suspend → WoL → `nvidia-smi` → **real inference** cycles, inspect `dmesg`, and measure wall power and time to a usable model. A successful ping or open SSH session is insufficient.
+5. Adopt S3 only if resume is repeatably stable and its measured latency/energy benefit justifies the higher sleep draw. Otherwise retain **S5 + WoL** without treating the experiment as a failure of the broader controller idea.
+
+The controller should therefore support distinct `suspended`/`off` states and must never claim `ready` until inference is proven after either wake path. Detailed commands and source claims are in [research 65 §6](../research/65-llm-server-power-control.md#6--s3-suspend-to-ram-alternative).
 
 ## Why it may belong in the homelab
 
@@ -28,11 +54,12 @@ The research thread's **45–95 s WoL-to-ready estimates**, idle-power figures a
 
 | State | Meaning | Required evidence |
 |---|---|---|
-| `off` | Server is powered off | Expected SSH/health probes fail after a confirmed graceful shutdown; WoL remains available |
-| `starting` | WoL sent; POST/OS/driver/model initialization may be underway | Boot timer and staged probes; callers receive a retry-after hint |
+| `off` | Server is powered off (S5) | Expected SSH/health probes fail after a confirmed graceful shutdown; WoL remains available |
+| `suspended` | Server is in S3 suspend-to-RAM, if that track is adopted | Confirmed suspend transition and WoL-capable NIC; RAM remains powered |
+| `starting` | WoL sent; resume or POST/OS/driver/model initialization may be underway | Boot/resume timer and staged probes; callers receive a retry-after hint |
 | `ready` | SSH and inference service are available **and the selected model is fully loaded** | Inference health plus an explicit model-ready indicator; a TCP open or `mmap` process alone is insufficient |
 | `busy` | Inference or another protected operation is active | Active request/queue/lock evidence; routine shutdown is refused or deferred |
-| `stopping` | Authenticated graceful shutdown is in progress | Shutdown requested and final off-state confirmation pending |
+| `stopping` | Authenticated graceful suspend or poweroff is in progress | Requested target state and final off/suspended confirmation pending |
 | `fault` / `unknown` | Boot, shutdown, probe or state transition failed or cannot be determined | Error, last successful transition and manual-recovery guidance; never silently report `off` |
 
 ### Start flow
@@ -46,13 +73,13 @@ The research thread's **45–95 s WoL-to-ready estimates**, idle-power figures a
 ### Stop flow
 
 1. Authenticate and authorize the caller with a dedicated least-privilege identity.
-2. Refuse or defer routine shutdown while inference, a queue/lockfile or another protected operation is active. Define whether active SSH sessions also block it.
-3. Invoke a constrained graceful-poweroff command over SSH, or through a small mTLS service if that proves a better fit. **Never expose an unauthenticated HTTP `/shutdown` endpoint.**
-4. Confirm the transition and record the result. UPS/NUT emergency behavior takes precedence; the controller must not delay a required safety shutdown.
+2. Refuse or defer routine suspend/shutdown while inference, a queue/lockfile or another protected operation is active. Define whether active SSH sessions also block it.
+3. Invoke the constrained graceful-suspend or poweroff command over SSH, or through a small mTLS service if that proves a better fit. **Never expose an unauthenticated HTTP `/shutdown` endpoint.**
+4. Confirm the requested `suspended` or `off` transition and record the result. UPS/NUT emergency behavior takes precedence; the controller must not delay a required safety shutdown.
 
-### Optional idle shutdown
+### Optional idle suspend/shutdown
 
-After manual start/stop is reliable, evaluate a configurable timer requiring all of the following:
+After manual wake/suspend/shutdown is reliable, evaluate a configurable timer requiring all of the following:
 
 - no inference requests for the chosen interval;
 - no active generation, queue or protected session;
@@ -65,7 +92,7 @@ The interval and activity signals are open. Automatic request-triggered startup 
 
 - Run the controller on an **existing always-on node**, not on the LLM server it controls. Same-L2 placement is preferred for the first WoL proof; `edge`, `lab` and `pve1` are possible locations to evaluate, not a selection.
 - Keep any HTTP interface LAN-only and reuse the fleet's TLS, identity, secret-storage and audit-logging conventions. ADR 34 rules out plaintext LAN HTTP; ADR 41 is the existing SSH-certificate foundation to evaluate.
-- A dedicated SSH identity must be restricted to the intended poweroff operation, with forced-command/sudoers behavior verified for the chosen key or certificate mechanism. It must not become a general root shell.
+- A dedicated SSH identity must be restricted to the intended suspend/poweroff operations, with forced-command/sudoers behavior verified for the chosen key or certificate mechanism. It must not become a general root shell.
 - WoL itself is UDP with no strong caller authentication or TLS. Restrict the controller and network path rather than treating possession of a MAC address as authorization; any new WoL relay/listener also needs an explicit ADR 34 exception review and verified LAN ACL.
 - Keep a manual recovery path for WoL, SSH, controller and health-check failures. The LLM server's local/NUT shutdown must not depend on this new service.
 
@@ -75,7 +102,7 @@ The interval and activity signals are open. Automatic request-triggered startup 
 |---|---|---|
 | Manual WoL + guarded SSH commands | **Proof-of-concept baseline** | Smallest way to validate NIC, BIOS, L2 and shutdown behavior before writing a service |
 | **Small controller with state, guards and audit** | **Leading idea** | Adds safe concurrent-start behavior, readiness and optional idle shutdown without requiring a new node |
-| S3 suspend-to-RAM instead of S5 | **Conditional experiment** | Thread claimed faster resume but higher off-state draw and material P100/CUDA resume risk; S5 remains fallback |
+| [S3 suspend-to-RAM](#s3-suspend-to-ram-fast-resume-track-worth-evaluating) | **Prominent parallel evaluation track** | Potentially much faster resume; must prove P100/CUDA stability and justify higher off-state draw. S5 remains fallback — see the dedicated section above |
 | Continuous 24/7 running | Not current direction | Conflicts with the operator's on-demand goal; reconsider only if measured latency/complexity outweighs energy savings |
 | Tesla T4 instead of P100 | Hardware alternative owned by idea 23 | Lower power and newer features versus P100 bandwidth; does not remove the need for power control |
 | Bare unauthenticated shutdown API | **Rejected** | Unsafe remote power interruption and no workload guard |
@@ -86,10 +113,10 @@ The interval and activity signals are open. Automatic request-triggered startup 
 2. **Prove S5 WoL.** Enable and persist `Wake-on: g`, inspect BIOS WoL/PME and Deep Sleep/ErP behavior, then complete at least three controlled off → WoL → SSH cycles from the intended controller segment.
 3. **Measure real latency and power.** Separately record POST, OS/driver start, full model load and first successful inference; measure wall draw in off, booting, idle and loaded states. Compare total energy with an equivalent always-on period.
 4. **Prove authorization.** Positive start/stop/status tests must pass; unauthenticated, unauthorized and arbitrary-command attempts must fail. Verify that the shutdown identity cannot open a general shell.
-5. **Prove workload safety.** An active inference/protected lock must block routine shutdown; an idle server must shut down gracefully and reach a confirmed off state.
-6. **Prove readiness and concurrency.** `/ready` must not pass before weights are usable. Simultaneous start requests must produce one coordinated boot attempt, bounded waiting and a useful `starting` response.
+5. **Prove workload safety.** An active inference/protected lock must block routine suspend/shutdown; an idle server must reach the confirmed target state.
+6. **Prove readiness and concurrency.** `/ready` must not pass before weights are usable after either S5 boot or S3 resume. Simultaneous start requests must produce one coordinated wake attempt, bounded waiting and a useful `starting` response.
 7. **Test failure handling.** Simulate no WoL response, slow model load, failed SSH and failed health checks; require bounded timeouts, accurate `fault`/`unknown` state and actionable logs.
-8. **Only then evaluate idle shutdown and S3.** Test the idle guard independently. If S3 is tried, require repeated suspend/WoL/`nvidia-smi`/real-inference cycles with clean `dmesg` and measured power; otherwise retain S5.
+8. **Evaluate the dedicated S3 track.** Complete every gate in [S3 suspend-to-RAM](#s3-suspend-to-ram-fast-resume-track-worth-evaluating), including repeated real-inference resume cycles and measured power. Test optional idle suspend/shutdown independently; otherwise retain S5.
 
 ## Open questions
 
@@ -98,7 +125,7 @@ The interval and activity signals are open. Automatic request-triggered startup 
 - Which SSH-certificate, forced-command or mTLS pattern best fits the fleet identity model?
 - What exact model-ready signal can distinguish loaded weights from a listening socket or lazy `mmap` process?
 - What idle threshold, active-work signals and keep-awake override are appropriate?
-- Does the actual NIC support reliable WoL from S5 across the intended VLAN/L2 path?
+- Does the actual NIC support reliable WoL from both S5 and S3 across the intended VLAN/L2 path?
 - Are measured cold-start times acceptable, and does S3 provide stable enough P100 resume to justify its higher off-state draw?
 - Do measured energy savings justify the controller's complexity compared with manual WoL/SSH?
 

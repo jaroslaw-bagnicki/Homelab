@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
-- **(docs)** Add on-demand LLM power-controller idea — WoL start, guarded shutdown and measured readiness gates — [idea 25](docs/ideas/25-llm-power-controller.md)
+- **(docs)** Add on-demand LLM power-controller idea — WoL start, guarded shutdown and a prominent S3 fast-resume evaluation track — [idea 25](docs/ideas/25-llm-power-controller.md)
 - **(feat)** Plan 02 M1 executed — off-site B2 foundation live, restic gate proven, Azure Blob POC migrated + decommissioned — [runbook 58](docs/runbooks/58-b2-offsite-foundation.md)
 - **(docs)** Runbook 61 — Vault initial setup authored (placement, unseal custody, restore gate, Authentik OIDC, first AppRole), NOT executed — [runbook 61](docs/runbooks/61-deploy-vault.md)
 - **(docs)** Adopt HashiCorp Vault as the fleet secret store replacing Azure Key Vault for automation secrets — [ADR 61](docs/decisions/61-hashicorp-vault-secret-store.md)
