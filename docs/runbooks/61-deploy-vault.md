@@ -9,10 +9,9 @@
 > ⚠ **Scope.** [#268](https://github.com/jaroslaw-bagnicki/Homelab/issues/268) — **initial setup
 > only**. Moving the existing secrets off AKV is the migration issue
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
-> secret is stored in this runbook — §9 uses a synthetic canary only.
+> secret is stored in this runbook.
 >
-> ⚠ **Status: ⏸ execution in progress — §1–§7 done 2026-12-27; §8–§10 await operator
-> confirmation.** Each executed § carries an **Execution record** blockquote; live execution
+> ⚠ **Status: ⏸ execution in progress — §1–§7 done 2026-12-27; §8 in progress 2026-12-31 (backup done, drill pending); former §9/§10 moved to Follow-ups together (ruling 2026-12-31).** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
 > `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
 > execution PR (per AGENTS.md and this runbook's Follow-ups).
@@ -28,8 +27,8 @@ This runbook stands up the fleet's secret store per [ADR 61](../decisions/61-has
 an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native systemd service with integrated
 (Raft) storage, initialized with a Shamir unseal key held per the §5 custody table, fronted by
 `vault.internal` through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC,
-backed up by Raft snapshot with a **rehearsed restore proven before any secret moves**, and the
-first AppRole + path-scoped policy created and tested against a synthetic canary secret.
+backed up by Raft snapshot with a **rehearsed restore proven before any secret moves**, and per-workload AppRoles
+with path-scoped policies arriving with the #269 migration (former §9, moved to Follow-ups).
 
 ## Decisions recorded in this runbook
 
@@ -284,7 +283,7 @@ The role enforces:
   `vault` user. The service starts **sealed** after every boot — that is the manual-unseal
   operating reality (§5), not a fault.
 - **Local CLI environment** — the guest certificate is self-signed for `vault.internal`, so
-  guest-local commands (§5–§10) need explicit settings (loopback only):
+  guest-local commands (§5–§8) need explicit settings (loopback only):
 
   ```sh
   export VAULT_ADDR=https://127.0.0.1:8200
@@ -293,7 +292,7 @@ The role enforces:
   ```
 
   The binary is `/opt/vault/bin/vault` — **not on PATH** (especially under `sudo`'s
-  `secure_path`), so every guest-local `vault …` command in this runbook (§5–§10) means the
+  `secure_path`), so every guest-local `vault …` command in this runbook (§5–§8) means the
   full working form:
 
   ```sh
@@ -356,9 +355,9 @@ later). Have the destinations ready **before** init — its output is shown exac
 | Material | Custody |
 |---|---|
 | Unseal share 1 | Two copies of the same share value: offline — the ADR 38 CA kit (IronKey/stick), **and** Bitwarden **cloud** vault secure note (self-hosted `pwdman` not yet fully set up); either copy alone unseals (threshold 1, operator ruling 2026-12-27) |
-| Initial root token | Used for §5–§9 configuration, then **revoked** (§10); break-glass is `vault operator generate-root` with a §5 share |
+| Initial root token | Used for §5–§8 configuration; **revocation postponed** (former §10, moved to Follow-ups); break-glass is `vault operator generate-root` with a §5 share |
 | OIDC client secret (§7) | Written directly into Vault's encrypted storage at §7 — no intermediate store |
-| AppRole SecretIDs (§9) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
+| AppRole SecretIDs (former §9, with #269) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
 
 **Init** (on the guest, as the `vault` user, with the §4 local CLI environment set, once):
 
@@ -395,7 +394,7 @@ vault operator seal                 # seal with the operator token
 vault status                        # Sealed: true; reads refused
 sudo systemctl restart vault        # service restarts — comes up sealed
 vault operator unseal <share-1> …   # re-unseal with the share (either copy)
-vault status                        # Sealed: false; a canary read works
+vault status                        # Sealed: false; reads work
 ```
 
 **Verify:** seal → restart → unseal round-trip completed; `vault status` unsealed; audit log
@@ -614,7 +613,7 @@ vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
    (confirm exact flags against the pinned version's docs at execution).
 4. Seal, then unseal with the **original** §5 share — the restored backend answers to the
    original key, which is what proves the custody chain end-to-end.
-5. Verify: `vault status` healthy; OIDC login (§7) still works. (The §9 canary read-back is verified at §9 — AppRole now follows this drill; order amended 2026-12-27 by operator ruling.)
+5. Verify: `vault status` healthy; OIDC login (§7) still works. (Machine-path proof moved with former §9 to Follow-ups / #269 — operator ruling 2026-12-31.)
 
 **Verify:** the drill completed on the spare with the original share; the spare is destroyed;
 the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate has passed.**
@@ -657,7 +656,52 @@ the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate
 > **The restore drill remains PENDING** — to be rescheduled with a corrected, operator-driven
 > procedure (no agent-handed command blocks for key-handling steps).
 
-## 9. First AppRole + path-scoped policy — tested against a synthetic canary
+## Verification Checklist
+
+Execution in progress — a box is ticked only when its § execution record lands (see the
+per-§ **Execution record** blockquotes).
+
+- [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
+- [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
+- [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
+- [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
+- [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
+- [x] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
+- [x] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
+- [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
+> Former §9/§10 moved to Follow-ups together (operator ruling 2026-12-31) — not execution steps of this runbook.
+- [ ] No credential, key share or token value committed anywhere in this repo
+
+## Follow-ups
+
+- **Codify the §7 Vault side as an Ansible role** — operator ruling 2026-12-27: a role that
+  gates on initialized+unsealed (unauthenticated status check), takes the privileged token
+  from an env var at runtime (never committed), reads the OIDC client secret from the
+  Authentik API, and writes config/policy/role idempotently; re-run proves idempotency.
+  Day-1 bootstrap stayed manual for root-token custody; day-2 config becomes automatable
+  once #269 creates the per-workload AppRoles and the postponed revocation (former §10) lands.
+- **Migration off AKV** — [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269):
+  dual-read per workload, bootstrap secrets first (CA provisioner password, CA root certificate —
+  copied and fingerprint-validated, not rotated, per ADR 61 §6), rotate moved credentials, AKV
+  frozen read-only then decommissioned. Blocked on the §8 restore gate.
+- **BUSL-1.1 license watch** — re-check terms at every Vault upgrade (ADR 61 §5); OpenBao is the
+  named fallback.
+- **TPM auto-unseal** — operator ruling 2026-12-27: manual day 1, TPM layered on later. When added:
+  external helper only (Vault CE has no native TPM seal) — tpm2-tools + boot unit + TPM passthrough
+  into the LXC (runbook 35 §1 measured pitfalls), the Shamir share retained as break-glass,
+  both paths rehearsed; **no re-init needed** (it automates entry of the same shares);
+  `pve2`'s discrete Nuvoton TPM is the anchor.
+- **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` land in the execution
+  PR (AGENTS.md: state docs update with the workload, not before).
+- **HA / second node** — out of scope for the lab per ADR 61 (single node + rehearsed restore);
+  revisit only if the store's hard-dependency blast radius (idea 14 risks) ever demands it.
+
+
+### Moved out of the execution flow together (operator ruling 2026-12-31)
+
+Both sections below were moved here as one unit — they are **not** part of the current execution flow. The AppRole work (former §9) happens with the #269 migration; the root revocation (former §10) executes last, after that migration. Content preserved verbatim:
+
+#### Former §9. First AppRole + path-scoped policy — tested against a synthetic canary
 
 One path prefix per workload (ADR 61 §4). The first AppRole proves the machine path with
 **synthetic data only** — real secrets move at #269.
@@ -698,7 +742,7 @@ VAULT_TOKEN="$TOKEN" vault kv get secret/other/x       # ❌ denied — must fai
 **Verify:** AppRole token reads the canary; the same token is denied on any other prefix;
 role-id/secret-id exist only in the `0600` file and this repo carries placeholders only.
 
-## 10. Root token revocation + break-glass
+#### Former §10. Root token revocation + break-glass
 
 Once §7 (OIDC operator login) and §9 (AppRole) are verified, the initial root token has done its
 job:
@@ -716,49 +760,6 @@ vault token revoke -self     # run WITH the initial root token — revokes it
 
 **Verify:** `vault token lookup` with the old root token fails; OIDC operator login and the
 canary AppRole read both still succeed.
-
----
-
-## Verification Checklist
-
-Execution in progress — a box is ticked only when its § execution record lands (see the
-per-§ **Execution record** blockquotes).
-
-- [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
-- [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
-- [x] §3 `playbook-vault.yml` clean; UFW `22` LAN + `8200` edge-only; fluent-bit shipping
-- [x] §4 Vault installed (pinned, checksum-verified); service active but sealed; `:8200` TLS from edge only
-- [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
-- [x] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
-- [x] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
-- [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
-- [ ] §9 first AppRole + path-scoped policy created; canary read succeeds, cross-prefix read denied; synthetic data only
-- [ ] §10 initial root token revoked; break-glass (`generate-root`) documented; OIDC + AppRole still work
-- [ ] No credential, key share or token value committed anywhere in this repo
-
-## Follow-ups
-
-- **Codify the §7 Vault side as an Ansible role** — operator ruling 2026-12-27: a role that
-  gates on initialized+unsealed (unauthenticated status check), takes the privileged token
-  from an env var at runtime (never committed), reads the OIDC client secret from the
-  Authentik API, and writes config/policy/role idempotently; re-run proves idempotency.
-  Day-1 bootstrap stayed manual for root-token custody; day-2 config becomes automatable
-  once §9 AppRole exists and §10 revokes the root token.
-- **Migration off AKV** — [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269):
-  dual-read per workload, bootstrap secrets first (CA provisioner password, CA root certificate —
-  copied and fingerprint-validated, not rotated, per ADR 61 §6), rotate moved credentials, AKV
-  frozen read-only then decommissioned. Blocked on the §8 restore gate.
-- **BUSL-1.1 license watch** — re-check terms at every Vault upgrade (ADR 61 §5); OpenBao is the
-  named fallback.
-- **TPM auto-unseal** — operator ruling 2026-12-27: manual day 1, TPM layered on later. When added:
-  external helper only (Vault CE has no native TPM seal) — tpm2-tools + boot unit + TPM passthrough
-  into the LXC (runbook 35 §1 measured pitfalls), the Shamir share retained as break-glass,
-  both paths rehearsed; **no re-init needed** (it automates entry of the same shares);
-  `pve2`'s discrete Nuvoton TPM is the anchor.
-- **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` land in the execution
-  PR (AGENTS.md: state docs update with the workload, not before).
-- **HA / second node** — out of scope for the lab per ADR 61 (single node + rehearsed restore);
-  revisit only if the store's hard-dependency blast radius (idea 14 risks) ever demands it.
 
 ## References
 
