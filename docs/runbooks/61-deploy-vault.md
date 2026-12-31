@@ -11,7 +11,7 @@
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
 > secret is stored in this runbook.
 >
-> ⚠ **Status: ⏸ execution in progress — §1–§7 done 2026-12-27; §8 in progress 2026-12-31 (backup done, drill pending); former §9/§10 moved to Follow-ups together (ruling 2026-12-31).** Each executed § carries an **Execution record** blockquote; live execution
+> ⚠ **Status: ⏸ execution in progress — §1–§7 done 2026-12-27; §8 in progress 2026-12-31 (backup done, drill pending); former §9/§10 moved to issue #269 together (ruling 2026-12-31).** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
 > `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
 > execution PR (per AGENTS.md and this runbook's Follow-ups).
@@ -28,7 +28,7 @@ an unprivileged Debian 13 LXC on `pve2` running **HashiCorp Vault** as a native 
 (Raft) storage, initialized with a Shamir unseal key held per the §5 custody table, fronted by
 `vault.internal` through the `edge` Caddy with a `step-ca` leaf, operator login gated by Authentik OIDC,
 backed up by Raft snapshot with a **rehearsed restore proven before any secret moves**, and per-workload AppRoles
-with path-scoped policies arriving with the #269 migration (former §9, moved to Follow-ups).
+with path-scoped policies arriving with the #269 migration (former §9, moved to #269).
 
 ## Decisions recorded in this runbook
 
@@ -355,7 +355,7 @@ later). Have the destinations ready **before** init — its output is shown exac
 | Material | Custody |
 |---|---|
 | Unseal share 1 | Two copies of the same share value: offline — the ADR 38 CA kit (IronKey/stick), **and** Bitwarden **cloud** vault secure note (self-hosted `pwdman` not yet fully set up); either copy alone unseals (threshold 1, operator ruling 2026-12-27) |
-| Initial root token | Used for §5–§8 configuration; **revocation postponed** (former §10, moved to Follow-ups); break-glass is `vault operator generate-root` with a §5 share |
+| Initial root token | Used for §5–§8 configuration; **revocation postponed** (former §10, moved to #269); break-glass is `vault operator generate-root` with a §5 share |
 | OIDC client secret (§7) | Written directly into Vault's encrypted storage at §7 — no intermediate store |
 | AppRole SecretIDs (former §9, with #269) | Rendered to root-only `0600` files on the consuming guests at deploy time — never committed |
 
@@ -613,7 +613,7 @@ vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
    (confirm exact flags against the pinned version's docs at execution).
 4. Seal, then unseal with the **original** §5 share — the restored backend answers to the
    original key, which is what proves the custody chain end-to-end.
-5. Verify: `vault status` healthy; OIDC login (§7) still works. (Machine-path proof moved with former §9 to Follow-ups / #269 — operator ruling 2026-12-31.)
+5. Verify: `vault status` healthy; OIDC login (§7) still works. (Machine-path proof moved with former §9 to #269 — operator ruling 2026-12-31.)
 
 **Verify:** the drill completed on the spare with the original share; the spare is destroyed;
 the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate has passed.**
@@ -669,7 +669,7 @@ per-§ **Execution record** blockquotes).
 - [x] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [x] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
 - [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
-> Former §9/§10 moved to Follow-ups together (operator ruling 2026-12-31) — not execution steps of this runbook.
+> Former §9/§10 moved to issue #269 together (operator ruling 2026-12-31) — not execution steps of this runbook.
 - [ ] No credential, key share or token value committed anywhere in this repo
 
 ## Follow-ups
@@ -697,69 +697,7 @@ per-§ **Execution record** blockquotes).
   revisit only if the store's hard-dependency blast radius (idea 14 risks) ever demands it.
 
 
-### Moved out of the execution flow together (operator ruling 2026-12-31)
-
-Both sections below were moved here as one unit — they are **not** part of the current execution flow. The AppRole work (former §9) happens with the #269 migration; the root revocation (former §10) executes last, after that migration. Content preserved verbatim:
-
-#### Former §9. First AppRole + path-scoped policy — tested against a synthetic canary
-
-One path prefix per workload (ADR 61 §4). The first AppRole proves the machine path with
-**synthetic data only** — real secrets move at #269.
-
-```sh
-vault auth enable approle
-
-# path-scoped policy — one prefix per workload
-vault policy write canary-read - <<'EOF'
-path "secret/data/canary/*" { capabilities = ["read"] }
-EOF
-
-vault write auth/approle/role/canary \
-  token_policies="canary-read" \
-  token_ttl="1h" \
-  secret_id_ttl="24h" \
-  secret_id_num_uses="10" \
-  secret_id_bound_cidr_blocks="192.168.2.0/24"
-
-# synthetic canary (operator token) — NO real credential
-vault kv put secret/canary/smoke value="synthetic-canary-not-a-real-secret"
-
-# machine read test — assert BOTH the allowed read and the cross-prefix denial
-ROLE_ID=$(vault read -field=role_id auth/approle/role/canary/role-id)
-SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/canary/secret-id)
-TOKEN=$(vault write -field=token auth/approle/login role_id="$ROLE_ID" secret_id="$SECRET_ID")
-
-VAULT_TOKEN="$TOKEN" vault kv get secret/canary/smoke   # ✅ allowed — must succeed
-VAULT_TOKEN="$TOKEN" vault kv get secret/other/x       # ❌ denied — must fail "permission denied"
-```
-
-- **Custody:** `ROLE_ID`/`SECRET_ID` are rendered to a root-only `0600` env file on the consuming
-  guest at deploy time (the fleet's secrets-at-deploy-time pattern) — placeholders here,
-  `[REDACTED]` in any record; never committed, never printed into shared sessions.
-- The canary AppRole is the **template** for the per-workload AppRoles #269 creates (one prefix
-  per workload: `secret/data/step-ca/*`, `secret/data/victorialogs/*`, …).
-
-**Verify:** AppRole token reads the canary; the same token is denied on any other prefix;
-role-id/secret-id exist only in the `0600` file and this repo carries placeholders only.
-
-#### Former §10. Root token revocation + break-glass
-
-Once §7 (OIDC operator login) and §9 (AppRole) are verified, the initial root token has done its
-job:
-
-```sh
-vault token revoke -self     # run WITH the initial root token — revokes it
-```
-
-- **Day-to-day operator access is OIDC only** (§7). No root token exists on any online system.
-- **Break-glass root recovery** — `vault operator generate-root` with a §5 share
-  (plus the OTP dance), the ADR 38-style offline ceremony pattern. Documented here,
-  exercised only in a drill — never stored.
-- Re-verify after revocation: OIDC login still works; the §9 AppRole read still works; no
-  automation depended on the root token.
-
-**Verify:** `vault token lookup` with the old root token fails; OIDC operator login and the
-canary AppRole read both still succeed.
+- **Former §9 (first AppRole + path-scoped policies) and former §10 (root token revocation + break-glass) — moved together to issue [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) (operator ruling 2026-12-31):** the AppRole work happens with the migration; the revocation executes last, after it. Content preserved there verbatim.
 
 ## References
 
