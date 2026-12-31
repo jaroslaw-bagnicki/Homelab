@@ -171,7 +171,10 @@ before the P100 arrives.
 
 - [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — ML110
   decommissioned, fallback role withdrawn (see Storage row)
-- [ ] SMART check of the Goodram C40 before install (POH, wear level, reallocated sectors)
+- [x] SMART check of the Goodram C40 — done on `lab` (subagent, smartctl 7.4, read-only):
+  health **PASSED**, **6% endurance used (~94% remaining)**, 0 reallocated events, empty error
+  logs, clean 6.0 Gb/s link; 13 904 POH, 4 417 power cycles, no temperature attribute. Verdict:
+  fit for Z440 OS duty with `smartd` monitoring; OMV layout to be wiped at install
 - [ ] Before the pull: boot the ML110 once and take an OMV configuration backup (useful if the
   box is ever revived)
 - [x] State docs updated (`docs/overview.md`, `docs/hardware.md`) — ML110 tombstoned
