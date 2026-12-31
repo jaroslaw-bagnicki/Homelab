@@ -182,9 +182,10 @@ this runbook deliberately does not: the Ansible exception for `nas` (do **not** 
 `playbook-nas.yml` against TrueNAS — see §8), the Netdata/Fluent Bit posture, and the monitoring
 story.
 
-**Verify:** the superseding ADR exists in `docs/decisions/` with status **Accepted**; its number
-and link recorded in the execution record. (At authoring time it does not exist yet — this
-checkbox is expected to be ticked during execution, not before.)
+**Verify:** the superseding ADR — [ADR 62](../decisions/62-truenas-scale-on-beetle.md), authored in
+the same PR, status Proposed pending review — reaches status **Accepted**; its number and link
+recorded in the execution record. (This checkbox is ticked at execution, once the ADR is
+Accepted — not before.)
 
 ## 5. Install TrueNAS SCALE on the SanDisk SSD
 

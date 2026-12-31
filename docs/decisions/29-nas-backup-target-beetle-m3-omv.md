@@ -1,7 +1,7 @@
 # NAS Backup Target — Wincor Beetle M-III (OpenMediaVault)
 
 **Date:** 2026-09-12
-**Status:** Accepted
+**Status:** Superseded by [ADR 62](62-truenas-scale-on-beetle.md) — the OS choice moves to TrueNAS SCALE and the ML110 is retained as a powered-off standby (2026-12-31); this ADR's hardware and backup-target-role findings stand
 **Supersedes:** [ADR 23](23-nas-on-ml110.md)
 
 ---

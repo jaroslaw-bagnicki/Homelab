@@ -3,6 +3,7 @@
 **Date:** 2026-09-13
 **Status:** Accepted
 **Amended:** 2026-11-06 — `pve` → `pve1`; `pve2` takes `.202`; the Beetle NAS moves to `.209`; `pve2`'s guest block is `25x` (`.250–.254`).
+**Amended:** 2026-12-31 — the ML110 is retained as a powered-off standby ([ADR 62](62-truenas-scale-on-beetle.md)): it re-addresses from `.210` to a free `20x` (`.203–.208`) before its next boot, freeing `.210` for VM 210. See the amendment note below.
 
 ---
 
@@ -89,6 +90,15 @@ is a restore, not an edit.
   addresses still have to be derived from the VMIDs on the host.
 
 ---
+
+### Amendment — 2026-12-31 — the ML110 standby re-addresses off `.210`
+
+[ADR 62](62-truenas-scale-on-beetle.md) retains the ML110 as a powered-off standby instead of
+retiring it. What changes: the consequence "`.210` stays occupied until the ML110 is retired"
+becomes "`.210` frees when the standby **re-addresses** to a free `20x` (`.203`–`.208`) at the
+console with the NIC unplugged, before its next boot" — so `.210` is released for VM 210 at the
+re-address, not at a retirement that no longer happens. What does not change: the block scheme,
+the ID-is-the-address rule, and the Beetle NAS at `.209`.
 
 ## References
 
