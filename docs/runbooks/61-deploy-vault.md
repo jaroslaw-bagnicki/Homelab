@@ -11,7 +11,7 @@
 > [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269) and is out of scope here; no real
 > secret is stored in this runbook.
 >
-> ⚠ **Status: ⏸ execution in progress — §1–§7 done 2026-12-27; §8 in progress 2026-12-31 (backup done, drill pending); former §9/§10 moved to issue #269 together (ruling 2026-12-31).** Each executed § carries an **Execution record** blockquote; live execution
+> ⚠ **Status: ✅ runbook execution complete — §1–§8 done (§1–§7 on 2026-12-27, §8 on 2026-12-31); former §9/§10 live in issue #269 (ruling 2026-12-31).** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
 > `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
 > execution PR (per AGENTS.md and this runbook's Follow-ups).
@@ -576,7 +576,7 @@ is bound to a group, so non-members never receive a token Vault would accept.
 >   events show akadmin `login` client=vault (18:44:26) with **no** `authorize_application` —
 >   denied at the policy stage, no code issued, Vault never saw the login.
 
-## 8. Backup + rehearsed restore — the gate before any secret moves
+## 8. Backup + rehearsed restore — the gate before any secret moves ✅ done 2026-12-31
 
 **Backup (standing):**
 
@@ -653,8 +653,18 @@ the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate
 > explicit operator confirmation (volume `vm-219-disk-0` removed, pve2 drill artifacts cleaned,
 > `pct list` clean). Production 218 verified untouched throughout and after (cluster ID
 > `22a51a6e-7212-8d21-46d6-7b2258f653ec`, `Sealed: false`, health 200 via edge).
-> **The restore drill remains PENDING** — to be rescheduled with a corrected, operator-driven
-> procedure (no agent-handed command blocks for key-handling steps).
+> **The restore drill was aborted at this point** — completed successfully later the same day
+> with a corrected, step-by-step operator-driven procedure (see the record below).
+
+
+> **Execution record — 2026-12-31 (restore drill — COMPLETED, gate passed):** redo from the point of the earlier abort, with a corrected procedure (every command verified against the live 2.2.3 binary before handover; key-handling steps given one at a time, hidden prompts — no placeholders, no keys in command lines or history):
+>
+> - Spare LXC 219 `vault-drill` recreated with the §1 flags (detect first: no 219, `.219` free, template present), built from 218's verification-chained artifacts (`pct pull`/`pct push`; self-signed drill cert; listener locked to `127.0.0.1:8200`, verified via `ss`).
+> - Snapshot staged **from the B2 copy** (restic restore → scp → `pct push`): md5 `c56fe050…f1` identical at every hop (guest → B2 → spare).
+> - Operator-driven key steps in their `pct enter 219` session: `init -key-shares=1 -key-threshold=1` (flags verified on live `-h` first) → unseal with the spare's throwaway key (hidden prompt) → `raft snapshot restore -force` with the spare root token via hidden `read -s` prompt (node auto-sealed after restore) → **unseal with the original §5 share (hidden prompt)** → `unset VAULT_TOKEN`.
+> - **Proof:** spare `Sealed: false`, **Cluster ID `22a51a6e-7212-8d21-46d6-7b2258f653ec` identical to production**, Raft Committed Index 10858 (snapshot was 10849 + post-restore entries) while production advanced to 10908 — the restored state is production's state, opened by the original share. Production verified untouched throughout (health 200 via edge).
+> - Spare 219 stopped + destroyed on explicit operator confirmation (volume `vm-219-disk-0` removed, pve2 artifacts cleaned, `pct list` clean; production's vzdump archives intact).
+> - **§8 gate PASSED — #269 unblocked.**
 
 ## Verification Checklist
 
@@ -668,7 +678,7 @@ per-§ **Execution record** blockquotes).
 - [x] §5 init done; the share copied to both custody places per the table (CA kit + Bitwarden cloud); seal → restart → unseal rehearsal passed; kv-v2 + audit enabled
 - [x] §6 `https://vault.internal` serves with a `step-ca` leaf via the edge Caddy
 - [x] §7 OIDC login works for a `homelab-admins` member; **non-member refused at the IdP**
-- [ ] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269)
+- [x] §8 snapshot taken and shipped off-guest; **restore drill proven on a spare LXC with the original share** (gate for #269) — passed 2026-12-31
 > Former §9/§10 moved to issue #269 together (operator ruling 2026-12-31) — not execution steps of this runbook.
 - [ ] No credential, key share or token value committed anywhere in this repo
 
@@ -683,7 +693,7 @@ per-§ **Execution record** blockquotes).
 - **Migration off AKV** — [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269):
   dual-read per workload, bootstrap secrets first (CA provisioner password, CA root certificate —
   copied and fingerprint-validated, not rotated, per ADR 61 §6), rotate moved credentials, AKV
-  frozen read-only then decommissioned. Blocked on the §8 restore gate.
+  frozen read-only then decommissioned. **§8 restore gate passed 2026-12-31 — unblocked.**
 - **BUSL-1.1 license watch** — re-check terms at every Vault upgrade (ADR 61 §5); OpenBao is the
   named fallback.
 - **TPM auto-unseal** — operator ruling 2026-12-27: manual day 1, TPM layered on later. When added:
