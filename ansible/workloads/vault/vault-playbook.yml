@@ -1,0 +1,11 @@
+---
+# HashiCorp Vault workload — self-contained recipe (workload convention,
+# docs/workloads.md). Native systemd service on the `vault` guest (LXC 218 on pve2,
+# .218) per ADR 61 / runbook 61 §4 — the step-ca pattern (runbook 35), not LXC+Docker.
+# Run standalone (from a LAN workstation, after CR):
+#   ansible-playbook ansible/workloads/vault/vault-playbook.yml --diff
+- name: Install HashiCorp Vault on the vault guest (ADR 61, runbook 61 §4)
+  hosts: vault
+  become: true
+  roles:
+    - role: vault
