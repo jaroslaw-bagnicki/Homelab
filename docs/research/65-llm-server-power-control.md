@@ -123,17 +123,7 @@ The operator stated: the server will be started on demand, and they plan a small
 1. **BIOS/UEFI:** enable Wake on LAN/Wake on PME; inspect Deep Sleep/ErP if it removes NIC power in S5; verify that the intended onboard or PCIe NIC receives power while off.
 2. **Linux NIC:** `ethtool <iface>` should report `Wake-on: g`; check that NetworkManager, systemd or shutdown scripts do not clear it.
 3. **Layer 2:** a Magic Packet is normally UDP port 7 or 9 to limited/subnet broadcast. Routers and VLANs do not necessarily forward it. The simplest design sends from an always-on controller in the same L2 segment, or uses a deliberate WoL relay/directed-broadcast configuration.
-4. **Authenticated shutdown:** do not expose a bare HTTP `/shutdown`. The thread proposed either a dedicated SSH key with an `authorized_keys` forced command such as `command="sudo /sbin/shutdown -h now"`, or a small mTLS service using the existing private PKI. **The command alone is insufficient:** any implementation must also disable port/agent/X11 forwarding and PTY allocation, and invoke only an absolute, non-interactive sudo command. The hardened illustrative key and sudoers entries below are documentation additions made during review, not commands from the thread:
-
-   ```text
-   # authorized_keys — replace <public-key> and <operation> for each allowed action
-   restrict,command="sudo -n /usr/local/sbin/llm-power <operation>" <public-key>
-
-   # /etc/sudoers.d/llm-power — dedicated unprivileged service account only
-   llmpower ALL=(root) NOPASSWD: /usr/local/sbin/llm-power poweroff, /usr/local/sbin/llm-power suspend
-   ```
-
-   `restrict` disables port, agent and X11 forwarding, PTY allocation, and execution of `~/.ssh/rc`; the forced command ignores any client-supplied command. The helper must be root-owned, not writable by `llmpower`, accept only fixed operations, and enforce the active-work guard. `sudo -n` prevents a password prompt or interactive escalation. Verify that shell, forwarding and PTY attempts fail before deployment. These restrictions align with [ADR 28](../decisions/28-fleet-admin-account-and-key.md); do not reuse the broadly privileged fleet key.
+4. **Authenticated shutdown:** do not expose a bare HTTP `/shutdown`. The thread proposed either a dedicated SSH identity constrained to the intended power operation, or a small mTLS service using the existing private PKI. This is an idea-stage access boundary, not an implementation specification; any future design must apply least privilege and avoid turning the credential into general administrative access.
 5. **Work guard:** before poweroff, check active inference/generation, a queue or lockfile, and optionally active SSH sessions.
 6. **Readiness:** WoL success and a responding TCP port do not mean the model is loaded. Expose `off`/`booting`/`ready`/`busy` and avoid client retry storms while POST, OS, NVIDIA initialization and weight loading complete.
 7. **Idle timeout:** optionally power off after no inference requests for a configurable interval and no conflicting activity, so a test does not leave the machine running indefinitely.
