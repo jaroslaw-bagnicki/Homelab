@@ -17,7 +17,8 @@
 # the managed scope-openid mapping, groups via the managed scope-profile mapping,
 # claims in id_token (include_claims_in_id_token) — the same shape proven live by
 # the runbook 56/57 executions on this release. The Vault role reads
-# user_claim="sub", groups_claim="groups".
+# user_claim="preferred_username", groups_claim="groups" (sub stays available via the
+# scope-openid mapping; preferred_username gives the readable UI identity — runbook 61 §7).
 #
 # client_secret is deliberately NOT in Git and NOT in AKV (ADR 61 — AKV takes no
 # new secrets): authentik auto-generates one at import; it is read once via the

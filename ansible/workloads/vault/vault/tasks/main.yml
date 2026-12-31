@@ -141,7 +141,7 @@
     src: "{{ vault_install_dir }}/{{ vault_asset }}"
     dest: "{{ vault_install_dir }}"
     remote_src: true
-    creates: "{{ vault_install_dir }}/.extracted"
+    creates: "{{ vault_install_dir }}/vault"
 
 - name: Install the vault binary
   ansible.builtin.copy:

@@ -13,8 +13,7 @@
 >
 > ⚠ **Status: ✅ runbook execution complete — §1–§8 done (§1–§7 on 2026-12-27, §8 on 2026-12-31); former §9/§10 live in issue #269 (ruling 2026-12-31).** Each executed § carries an **Execution record** blockquote; live execution
 > runs step-by-step with operator confirmation (the runbook 52/54/60 pattern).
-> `docs/overview.md` / `docs/hardware.md` stay intentionally **not** updated until the
-> execution PR (per AGENTS.md and this runbook's Follow-ups).
+> `docs/overview.md` / `docs/hardware.md` were updated in this execution PR (commit `ea8f5d0`, per AGENTS.md).
 >
 > ⚠ **Decisions settled 2026-12-27** — short summary per point in
 > [Decisions recorded in this runbook](#decisions-recorded-in-this-runbook): **placement**
@@ -491,11 +490,20 @@ is bound to a group, so non-members never receive a token Vault would accept.
    ```sh
    vault auth enable oidc        # mount path must stay `oidc` — the UI callback URI depends on it
 
-   vault write auth/oidc/config \
-     oidc_discovery_url="https://auth.internal/application/o/vault/" \
-     oidc_client_id="vault" \
-     oidc_client_secret="$(sudo cat /root/vault-oidc-client-secret)" \
-     default_role="operator"
+   # Whole-payload JSON via stdin — `vault write <path> -` is the ONLY stdin form
+   # `vault write` supports (per-key `key=-` is not); python3 runs as root and reads the
+   # secret from the root-only 0600 file itself, so the secret never enters any argv (ps),
+   # shell history, or printout — it flows straight into the pipe.
+   sudo python3 - <<'EOF' | vault write auth/oidc/config -
+   import json
+   secret = open('/root/vault-oidc-client-secret').read().strip()
+   print(json.dumps({
+       "oidc_discovery_url": "https://auth.internal/application/o/vault/",
+       "oidc_client_id": "vault",
+       "oidc_client_secret": secret,
+       "default_role": "operator",
+   }))
+   EOF
    # oidc_discovery_url is the ISSUER, without the /.well-known suffix — Vault appends
    # /.well-known/openid-configuration itself (official API docs: "without any .well-known
    # component"). The full-URL form makes Vault fetch a doubled-suffix path and fail with
@@ -668,8 +676,8 @@ the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate
 
 ## Verification Checklist
 
-Execution in progress — a box is ticked only when its § execution record lands (see the
-per-§ **Execution record** blockquotes).
+Execution complete — all §1–§8 boxes are ticked; each § carries its **Execution record**
+blockquote above.
 
 - [x] §1 LXC 218 `vault` running on `pve2` with the exact flags; `.218` answers SSH
 - [x] §2 `fleetadm` key-only SSH works; `sudo -n whoami` → root
@@ -701,8 +709,8 @@ per-§ **Execution record** blockquotes).
   into the LXC (runbook 35 §1 measured pitfalls), the Shamir share retained as break-glass,
   both paths rehearsed; **no re-init needed** (it automates entry of the same shares);
   `pve2`'s discrete Nuvoton TPM is the anchor.
-- **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` land in the execution
-  PR (AGENTS.md: state docs update with the workload, not before).
+- **State docs** — `docs/overview.md` / `docs/hardware.md` rows for `vault` landed in the execution
+  PR (commit `ea8f5d0`; AGENTS.md: state docs update with the workload, not before).
 - **HA / second node** — out of scope for the lab per ADR 61 (single node + rehearsed restore);
   revisit only if the store's hard-dependency blast radius (idea 14 risks) ever demands it.
 

@@ -27,7 +27,7 @@ ansible-playbook ansible/workloads/vault/vault-playbook.yml --diff
   the guest's no-swap policy, runbook 61 §1), `api_addr = https://vault.internal`.
 - **Self-signed guest certificate** for `vault.internal` (generated once on the guest,
   the runbook 60 §5 pattern); the client-facing leg is the step-ca leaf at the edge
-  Caddy (runbook 61 §7), the edge → guest hop uses `tls_skip_verify` (ADR 34).
+  Caddy (runbook 61 §6), the edge → guest hop uses `tls_skip_verify` (ADR 34).
 - **`vault.service`** — enabled, `restart=on-failure`, runs as `vault`; starts
   **sealed** after every boot until initialized and unsealed (runbook 61 §5).
 
