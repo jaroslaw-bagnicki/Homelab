@@ -641,6 +641,21 @@ the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate
 >   `vzdump-lxc-218-2026_12_31-19_33_03.tar.zst` (580 MB) in `/var/lib/vz/dump/`, job finished
 >   successfully (19 s, live container). `local` is the runbook 48 stand-in — pve2 has no NAS
 >   storage configured; the NAS target is a follow-up once it exists.
+>
+> **Execution record — 2026-12-31 (drill attempt — ABORTED by operator, spare destroyed):**
+> spare LXC 219 `vault-drill` created with the §1 flags (deviations: `onboot 0`, hostname
+> `vault-drill`, `.219` detected free via ping/ARP) and built from 218's verification-chained
+> artifacts (binary/HCL/unit via `pct pull`/`pct push`; self-signed drill cert; listener locked
+> to `127.0.0.1:8200` — the fresh CT has no UFW and the HCL binds `0.0.0.0`). The snapshot was
+> staged **from the B2 copy** (restic restore → md5 identical at every hop: guest → B2 → spare).
+> The operator's spare init hit Vault's 5-share/3-threshold **default** — the handed command
+> block omitted the `-key-shares=1 -key-threshold=1` flags (agent error). The drill was
+> **aborted by the operator before any restore ran**; spare 219 was stopped and destroyed on
+> explicit operator confirmation (volume `vm-219-disk-0` removed, pve2 drill artifacts cleaned,
+> `pct list` clean). Production 218 verified untouched throughout and after (cluster ID
+> `22a51a6e-7212-8d21-46d6-7b2258f653ec`, `Sealed: false`, health 200 via edge).
+> **The restore drill remains PENDING** — to be rescheduled with a corrected, operator-driven
+> procedure (no agent-handed command blocks for key-handling steps).
 
 ## 9. First AppRole + path-scoped policy — tested against a synthetic canary
 
