@@ -586,9 +586,12 @@ is bound to a group, so non-members never receive a token Vault would accept.
 vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
 ```
 
-- The snapshot file is encrypted with Vault's barrier key — safe to store anywhere, still treated
-  as sensitive. Ship it off-guest with **restic to `nas` + B2** — the restic repository and
-  credentials are owned by [runbook 58](58-b2-offsite-foundation.md)
+- The snapshot is gzip-compressed; secret **values** stay barrier-encrypted, but raft metadata
+  and storage **path names are plaintext** (verified at execution 2026-12-31 by decompressing
+  a snapshot: `meta.json`, mount UUIDs, role/path names readable) — **treat the file as
+  sensitive everywhere**, it is not safe to store in the open. restic adds its own client-side
+  encryption layer on the off-guest copy. Ship it off-guest with **restic to `nas` + B2** — the
+  restic repository and credentials are owned by [runbook 58](58-b2-offsite-foundation.md)
   ([ADR 49](../decisions/49-backup-3-2-1-strategy.md) / [ADR 50](../decisions/50-backblaze-b2-offsite-backup.md));
   re-use that repo and verify the copy landed off-guest:
 
@@ -615,6 +618,29 @@ vault operator raft snapshot save /opt/vault/backup/vault-$(date +%F).snap
 
 **Verify:** the drill completed on the spare with the original share; the spare is destroyed;
 the snapshot + restic copy exist off-guest. **#269 stays blocked until this gate has passed.**
+
+> **Execution record — 2026-12-31 (backup part done; restore drill PENDING operator go-ahead)** ·
+> interim topology approved by operator (direct-B2 restic client, the runbook 58 gate pattern,
+> until the ADR 49 TrueNAS cutover lands — pve2 has no NAS storage configured yet):
+>
+> - **Snapshot** taken by the operator with the root token: `/opt/vault/backup/vault-2026-12-31.snap`
+>   (35 937 B, mode 0600, vault:vault). Pulled to the devcontainer over SSH — md5 identical on
+>   both sides (`c56fe050…f1`).
+> - **Encryption finding (runbook text corrected above):** the file is gzip-wrapped; after
+>   decompression the raft `meta.json` (peer address, index/term) and storage **path names**
+>   (`/audit/<uuid>/salt`, `auth/<uuid>/role/operator`, …) are **plaintext** — only secret
+>   *values* are barrier-encrypted. The earlier "safe to store anywhere" claim was wrong.
+> - **restic leg:** restic 0.18.1 in the devcontainer; B2 repo prefix
+>   `s3:s3.eu-central-003.backblazeb2.com/homelab-restic-bysxdb/vault` initialized (credentials
+>   from AKV `b2-homelab-restic-bysxdb-*` + `restic-homelab-restic-bysxdb-repo-key`, staged in
+>   env, never printed, removed after). `restic backup --tag vault-raft` → snapshot `065a037b`;
+>   `restic snapshots --tag vault-raft` lists it off-guest; **restore test byte-identical**
+>   (md5 match) — restic's client-side encryption covers the plaintext metadata on the B2 copy.
+>   Transit copies shredded after verification.
+> - **vzdump leg:** `vzdump 218 --storage local --mode snapshot --compress zstd` on pve2 —
+>   `vzdump-lxc-218-2026_12_31-19_33_03.tar.zst` (580 MB) in `/var/lib/vz/dump/`, job finished
+>   successfully (19 s, live container). `local` is the runbook 48 stand-in — pve2 has no NAS
+>   storage configured; the NAS target is a follow-up once it exists.
 
 ## 9. First AppRole + path-scoped policy — tested against a synthetic canary
 
