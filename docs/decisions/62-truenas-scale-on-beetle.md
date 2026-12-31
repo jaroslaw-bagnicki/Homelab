@@ -1,7 +1,7 @@
 # TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Retained as Standby
 
 **Date:** 2026-12-31  
-**Status:** Proposed  
+**Status:** Accepted (operator acceptance at PR #279 review, 2026-12-31)  
 **Supersedes:** [ADR 29](29-nas-backup-target-beetle-m3-omv.md) (the OS choice and the ML110-retirement consequence)  
 **Amends:** [ADR 31](31-static-address-scheme.md) (the ML110's `.210` occupancy)
 
@@ -9,10 +9,11 @@
 
 ## Context
 
-[Idea 17](../ideas/17-truenas-vs-omv-nas-os.md) (2026-11-07) settled the direction — option C, a full
-TrueNAS cutover on the Beetle, with the ML110 held as a powered-off standby (option A) and a
-rehearsal before the cutover (A2). The driver is **experience with an enterprise-grade NAS
-appliance**, not a bug report: OMV works. [Issue #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187)
+[Idea 17](../ideas/17-truenas-vs-omv-nas-os.md) (2026-11-07) is the **analysis that informed this
+decision** — it weighed the options (C: a full TrueNAS cutover on the Beetle; A: the ML110 held
+as a powered-off standby; A2: a rehearsal before the cutover) and leaned to C, but took no
+decision itself; **this ADR is the decision authority**. The driver is **experience with an
+enterprise-grade NAS appliance**, not a bug report: OMV works. [Issue #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187)
 structured the delivery into milestones (2026-12-31): M1 initial install, M2 destructive re-pool +
 first workload backup, fleet-wide propagation split into
 [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278).
@@ -47,10 +48,11 @@ backup streams only, not `md0`.
    floor and the risk is accepted knowingly.
 5. **The appliance tax is accepted explicitly.** `nas` leaves uniform Ansible management —
    `playbook-nas.yml` must not run against TrueNAS; console + UI are the management plane until
-   [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) defines the supported access,
-   monitoring and log-shipping path. The exception is recorded here rather than left silent
-   (the [ADR 27](27-monitoring-strategy.md)/[ADR 36](36-log-collector-fluentbit.md) posture for
-   this node is thereby amended). NUT survives natively — TrueNAS ships a UPS service, so
+   [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) defines the supported access
+   path. The **Ansible exclusion is decided here**; the **monitoring/log-shipping exception for
+   the TrueNAS appliance remains DEFERRED to #278 (its owner)** —
+   [ADR 27](27-monitoring-strategy.md) and [ADR 36](36-log-collector-fluentbit.md) are **not
+   amended** by this ADR. NUT survives natively — TrueNAS ships a UPS service, so
    [ADR 39](39-nut-host-native.md) is unaffected.
 6. **No identity configuration at cutover.** FreeIPA stays withdrawn (ADR 55); the identity leg —
    [ADR 56](56-mit-kdc-kerberized-smb.md)'s bare MIT KDC POC vs an interim plain share with an

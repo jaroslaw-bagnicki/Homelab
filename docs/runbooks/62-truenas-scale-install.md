@@ -49,10 +49,10 @@ Authored 2026-12-31, before execution — the checklist fills in as the install 
 
 - [ ] §1 `md0` working set inventoried; disposition decided; rollback copy staged **and verified**
 - [ ] §2 Rehearsal done (idea 17 A2 — TrueNAS in a VM on `pve2` or on a spare SSD)
-- [ ] §3 ML110 standby re-addressed to a free `20x` and boot-tested (boot-and-serve-one-file)
-- [ ] §4 Superseding TrueNAS ADR (amending ADR 29/31) **Accepted** — recorded, gates M2
+- [ ] §3 ML110 standby re-addressed to a free static `20x` and boot-tested (boot-and-serve-one-file)
+- [x] §4 Superseding TrueNAS ADR 62 **Accepted** at PR #279 review (2026-12-31) — gates M2 together with §1
 - [ ] §5 TrueNAS SCALE installed on the SanDisk SSD; Seagates untouched
-- [ ] §6 First login done; admin access hardened; pending updates applied
+- [ ] §6 Console-local first login done; TLS certificate issued before any network login; admin access hardened; pending updates applied
 - [ ] §7 Static IP `192.168.2.209` + hostname `nas` set and verified from the LAN
 - [ ] §8 First-login hardening complete (HTTPS-only UI, config backup offline, UPS secondary)
 - [ ] No pool created on the Seagates; no share/export/identity configured (M2 / #278)
@@ -118,11 +118,13 @@ Run against the **live OMV install** (still up at this point), from a LAN workst
 1. **Inventory the `md0` working set** — what is actually on the array, and how big:
 
    ```sh
-   ssh fleetadm@192.168.2.209 'df -h /srv/dev-disk-by-uuid-*; sudo du -sh /srv/dev-disk-by-uuid-*/* 2>/dev/null | sort -h'
+   ssh fleetadm@192.168.2.209 'df -B1 /srv/dev-disk-by-uuid-*; sudo du -sb /srv/dev-disk-by-uuid-*/; sudo find /srv/dev-disk-by-uuid-*/ -type f | wc -l'
    ```
 
-   Record the total. The single number that decides the rollback shape: does the working set fit
-   the ML110 standby's **~500 GB usable** `md0` (RAID1 of 2× 500 GB)?
+   Measure the **mounted filesystem itself** (`df`/`du`/`find` on the mount point), not a glob of
+   its children — a `*` glob omits dotfiles, and this byte total decides the rollback
+   disposition. Record the total. The single number that decides the rollback shape: does the
+   working set fit the ML110 standby's **~500 GB usable** `md0` (RAID1 of 2× 500 GB)?
 2. **Decide the disposition** (operator decision, recorded in the execution record):
    - **Real data rollback** — the working set fits the ML110's ~500 GB: stage a full copy there.
    - **OS/service-only rollback** — it does not fit: the rollback is booting the standby's intact
@@ -132,11 +134,25 @@ Run against the **live OMV install** (still up at this point), from a LAN workst
      disposal — before any destructive re-pool. Note: [ADR 02](../decisions/02-backup-strategy-restic-blob.md)'s
      restic/B2 repositories do **not** cover the Beetle — they protect the backup streams only,
      not `md0`.
-3. **Stage the copy** (if the data-rollback path was chosen) — copy the working set to the
-   standby's `md0` over the LAN (the standby is re-addressed and boot-tested in §3 first), or to
-   another target with sufficient free space.
-4. **VERIFY the copy** — the gate is a restore proof, not a copy exit code:
-   - file count and total bytes match on source and target (`du -sb` / `find | wc -l` both sides);
+3. **Stage the copy — an explicit writable staging pass on the standby** (data-rollback path
+   only; the OS/service-only path skips to explicit disposal). The standby was re-addressed in
+   §3 and is powered off; this pass boots it again and is completable exactly as written —
+   **boot → mount → copy → verify → shutdown**:
+   1. **Boot the standby** at its new `20x` address; confirm the destination array assembled
+      (`cat /proc/mdstat` → `[UU]`).
+   2. **Mount the destination writable** — OMV: `Storage → File Systems → Mount` (or CLI
+      `mount /dev/md0 /mnt/staging`); confirm with `mount | grep md0` and a write test
+      (`touch /mnt/staging/.write-test && rm /mnt/staging/.write-test`).
+   3. **Copy** the working set from the Beetle's `md0` over the LAN (e.g.
+      `rsync -aH --numeric-ids --info=progress2 <source>/ fleetadm@<standby-ip>:/mnt/staging/` —
+      confirm flags at execution).
+   4. **Verify on the standby, before shutdown** — per step 4 below.
+   5. **Shut the standby down cleanly** (unmount the destination first) — it returns to
+      powered-off standby state.
+4. **VERIFY the copy** — the gate is a restore proof, not a copy exit code (run on source and
+   target during the staging pass, before the standby is shut down):
+   - file count and total bytes match on source and target (`du -sb` / `find | wc -l` both
+     sides, measured on the mount points so dotfiles are included);
    - **spot-restore**: read back a sample of files from the copy and checksum-compare
      (`sha256sum` source vs copy);
    - for any restic repository on `md0`: `restic check --read-data` against the **copy**.
@@ -163,29 +179,31 @@ The ML110 stays the powered-off emergency NAS ([idea 17](../ideas/17-truenas-vs-
 option A) — but a standby that is never booted is a rumour of a backup.
 
 1. **Re-address before its next boot** — `.210` collides with VM 210 ([ADR 31](../decisions/31-static-address-scheme.md)):
-   at the ML110's console, **with the NIC unplugged**, set a free `20x` address (`.203`–`.208`)
-   or DHCP, so the first boot at the new address cannot land on top of the HA VM.
+   at the ML110's console, **with the NIC unplugged**, set a free **static** `20x` address
+   (`.203`–`.208`) per [ADR 31](../decisions/31-static-address-scheme.md) and
+   [ADR 62](../decisions/62-truenas-scale-on-beetle.md) — **no DHCP alternative**: the address
+   scheme is deterministic static, so the first boot at the new address cannot land on top of
+   the HA VM.
 2. **Boot-and-serve-one-file test** — boot it, confirm the OMV install comes up, the arrays
    assemble, and it serves one known file over SMB; then power off. Schedule this test before the
    cutover, not after (expect the 2010-era drives to need a check when they wake).
 
 **Verify:** the standby booted, served one file, and is powered off again at its new address;
-the test date recorded in the execution record.
+the test date recorded in the execution record. (The §1 staging pass boots it again for the
+copy — that pass carries its own mount/verify/shutdown steps.)
 
 ## 4. Pre-flight gate — superseding TrueNAS ADR Accepted
 
 The TrueNAS cutover **supersedes [ADR 29](../decisions/29-nas-backup-target-beetle-m3-omv.md)'s
 OS choice** and amends [ADR 31](../decisions/31-static-address-scheme.md) (ML110 retained as
 standby, not retired). That ADR — the #187 Record item — must be **Accepted before any pool
-destruction** (it hard-blocks M2 together with §1). It also settles the appliance-tax questions
-this runbook deliberately does not: the Ansible exception for `nas` (do **not** run
-`playbook-nas.yml` against TrueNAS — see §8), the Netdata/Fluent Bit posture, and the monitoring
-story.
+destruction** (it hard-blocks M2 together with §1). It also settles the Ansible exception for
+`nas` (do **not** run `playbook-nas.yml` against TrueNAS — see §8); the monitoring/log-shipping
+posture remains deferred to #278.
 
-**Verify:** the superseding ADR — [ADR 62](../decisions/62-truenas-scale-on-beetle.md), authored in
-the same PR, status Proposed pending review — reaches status **Accepted**; its number and link
-recorded in the execution record. (This checkbox is ticked at execution, once the ADR is
-Accepted — not before.)
+**Verify:** the superseding ADR — [ADR 62](../decisions/62-truenas-scale-on-beetle.md) — is
+**Accepted** (operator acceptance at PR #279 review, 2026-12-31); its number and link recorded
+in the execution record. **This gate is satisfied; M2 still requires §1 as well.**
 
 ## 5. Install TrueNAS SCALE on the SanDisk SSD
 
@@ -205,33 +223,53 @@ With **only the SanDisk SSD attached**:
 4. Boot mode: the board is **`LEGACY`** — install in the mode the installer offers for a BIOS
    boot; do not change the board's boot-mode setting.
 5. On completion the machine reboots — **remove the USB stick**.
-6. The console setup menu shows the **DHCP-assigned IP** and the URL for the web UI. Note it.
+6. The console setup menu shows the **DHCP-assigned IP** and the URL for the web UI. Note it —
+   but **do not log in over the network yet**: §6 requires a console-local first login and the
+   TLS certificate in place before any network login ([ADR 34](../decisions/34-lan-tls-only.md)).
 
-**Verify:** the console menu shows a lease; the UI answers on the DHCP IP; **the Seagates are
-still disconnected** (power off, visual check, power on) before continuing.
+**Verify:** the console menu shows a lease; **the Seagates are still disconnected** (power off,
+visual check, power on) before continuing. The UI is not logged into from the network at this
+point — §6 comes first.
 
-## 6. First login, admin access, updates
+## 6. Console-local first login, TLS before any network login, admin access, updates
 
-Confirm the exact first-login flow and menu paths against the **pinned release** at execution —
-appliance screens move between versions.
+> ⚠ **[ADR 34](../decisions/34-lan-tls-only.md): no credential ever crosses the LAN in
+> plaintext.** The first login is **console-local** (keyboard + monitor on the Beetle), and the
+> UI certificate is in place **before any network login**. Do not browse to `http://<dhcp-ip>`
+> and submit the admin credential — that submits it in plaintext.
 
-1. **First login** at the DHCP IP (`http://<dhcp-ip>` — the UI redirects to HTTPS once §8
-   configures the certificate). Log in with the administrative credential created at install
-   (root password from §5; recent SCALE releases prompt for or offer a dedicated admin user on
-   first login — follow the UI). **Change the password immediately** if the flow used a default.
-2. **Dedicated admin account** — create a named administrator user for day-to-day UI access
+Confirm the exact console-menu options and menu paths against the **pinned release** at
+execution — appliance screens move between versions.
+
+1. **Console-local first login** — at the Beetle's console, open the console setup menu's local
+   shell (confirm the exact option on the pinned release) and authenticate **locally** with the
+   install credential (root password from §5). No credential crosses the LAN.
+2. **Issue the UI certificate before any network login** — from the console-local session where
+   the pinned release allows; if certificate management is UI-only, reach the UI once over the
+   release's **default HTTPS** (encrypted — never HTTP) solely to issue the certificate:
+   - issue a certificate with an **IP SAN `192.168.2.209`** — an IP address must be an
+     `iPAddress` SAN; a DNS SAN alone does **not** cover `https://192.168.2.209` — plus a
+     **DNS SAN `nas.internal`** for name-based access;
+   - enable **HTTPS with HTTP → HTTPS redirect** on the UI.
+3. **First network login — HTTPS only** — at `https://<dhcp-ip>` (a certificate name-mismatch
+   warning is expected until §7 sets the static IP; the credential still travels encrypted) or,
+   after §7, at **`https://192.168.2.209`** / `https://nas.internal`. Log in with the install
+   credential; **change the password immediately** if the flow used a default. Never over
+   `http://`.
+4. **Dedicated admin account** — create a named administrator user for day-to-day UI access
    (root stays break-glass), store the credential in the fleet password manager
    ([runbook 60](60-deploy-bitwarden.md)); enable MFA for the admin user if the pinned release
    offers it for local users.
-3. **Updates** — apply all pending updates for the pinned release train (System → Update in the
+5. **Updates** — apply all pending updates for the pinned release train (System → Update in the
    UI). **Appliance upgrades are whole-system events** ([idea 17](../ideas/17-truenas-vs-omv-nas-os.md)
    risks): take a config backup first (§8), and prefer staying on the release the ISO installed
    unless a fix is needed.
-4. **Timezone + NTP** — set the timezone and confirm time sync (the fleet standard is `Etc/UTC`;
+6. **Timezone + NTP** — set the timezone and confirm time sync (the fleet standard is `Etc/UTC`;
    Kerberos later will need <5 min skew — [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md)).
 
-**Verify:** UI reachable on HTTPS after the update; admin login works; the update page reports
-no pending updates; time synchronized.
+**Verify:** no login was ever submitted over plaintext HTTP; the UI certificate carries the
+`192.168.2.209` IP SAN (inspect it in the browser); admin login works over HTTPS; the update
+page reports no pending updates; time synchronized.
 
 ## 7. Static IP `192.168.2.209` and hostname `nas`
 
@@ -255,32 +293,47 @@ confirm it still does; the `omv.internal` Caddy site re-point/rename is fleet pr
 ## 8. First-login hardening
 
 1. **HTTPS-only UI** — mandated by [ADR 34](../decisions/34-lan-tls-only.md): no plaintext
-   management. Issue/install a certificate for the UI (self-signed for `nas.local` covers the
-   direct `https://192.168.2.209` access, the [runbook 32 §4d](32-beetle-m3-omv-setup.md#4d-https-only-web-ui)
-   pattern; the fleet-facing name is served by the `edge` Caddy with a `step-ca` leaf — that
-   re-point is #278). Enable **HTTP → HTTPS redirect**; verify nothing serves plaintext content.
+   management. The certificate was issued in §6 with an **IP SAN `192.168.2.209`** (an IP address
+   must be an `iPAddress` SAN — a DNS SAN for `nas.local` does **not** cover
+   `https://192.168.2.209`) and a **DNS SAN `nas.internal`** — `nas.internal` is the name to use
+   for name-based access, and the fleet-facing name is served by the `edge` Caddy with a
+   `step-ca` leaf (that re-point is #278). Verify the **HTTP → HTTPS redirect** is enabled and
+   nothing serves plaintext content; inspect the served certificate in the browser (IP SAN
+   present).
 2. **SSH stays disabled** — the fleet's Ansible enrollment (`playbook-nas.yml`: `common →
    security → nut_client → netdata`) **must not be run against TrueNAS**: the appliance replaces
    system files on update and the roles install Debian packages and manage systemd/UFW
-   (`fleetadm`, [ADR 28](../decisions/28-fleet-admin-account-and-key.md)). The supported access
-   path for `nas` (SSH or not, monitoring, log shipping) is settled by the **superseding ADR
-   (§4)** and fleet propagation (#278) — until then the management plane is **console + UI only**.
+   (`fleetadm`, [ADR 28](../decisions/28-fleet-admin-account-and-key.md)). The Ansible exclusion
+   is settled by [ADR 62](../decisions/62-truenas-scale-on-beetle.md) (§4); the supported access
+   path and the monitoring/log-shipping exception remain with fleet propagation
+   ([#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278)) — until then the management
+   plane is **console + UI only**.
 3. **Config backup** — save the system configuration file (System → General → Save Config on
    recent releases; confirm the path on the pinned version) after base configuration, and store
    it **offline** (CA kit / password manager) — an appliance config restores in minutes where a
    reinstall does not. Retake after every change.
 4. **UPS (NUT) secondary** — TrueNAS ships a **native UPS service**, so [ADR 39](../decisions/39-nut-host-native.md)
-   is unaffected: configure it (Services → UPS) as a **secondary** of the host-native NUT server
-   on `pve1` (`192.168.2.201`), shutdown on low battery — the [runbook 30](30-deploy-nut-clients.md)
-   secondary pattern, natively. The modified-sine pull-the-plug test for the Beetle's active-PFC
+   is unaffected: configure it (Services → UPS; confirm field names on the pinned release) as a
+   **secondary** of the host-native NUT server on `pve1` — the [runbook 30](30-deploy-nut-clients.md)
+   secondary pattern, natively. Fields: **remote host** `192.168.2.201`, **port** `3493`,
+   **UPS name** `ups` (the `pve1` server's UPS name, per `upsc ups@192.168.2.201`), **mode**
+   secondary/slave, **shutdown on low battery** enabled, and the **upsmon monitor account +
+   password** — the existing fleet NUT credentials from runbook 30, retrieved at execution from
+   the secret store of record (AKV today; the Vault migration is #269) or the fleet password
+   manager ([runbook 60](60-deploy-bitwarden.md)) — **never embedded in this runbook**. The
+   modified-sine pull-the-plug test for the Beetle's active-PFC
    supply ([runbook 29 §7](29-nut-ups-shutdown.md), [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117))
    stays a follow-up — now testable against the TrueNAS UPS service.
 5. **Leave the Seagates disconnected.** No pool, no dataset, no share, no export, no directory
    service, no Kerberos — all of that is M2 / #278.
 
 **Verify:** UI serves HTTPS only (plaintext port redirects, no content); SSH not listening;
-config backup file saved offline; UPS status visible in the UI and `upsc` from the LAN shows the
-Beetle as a client of `ups@192.168.2.201`.
+config backup file saved offline; **UPS verified from the Beetle itself** — the UI's UPS status
+shows the secondary connected and `OL`, and the UPS service log (UI → Services → UPS, or
+`journalctl` in the console shell) shows it polling `ups@192.168.2.201:3493`. (Running
+`upsc ups@192.168.2.201` **on the Beetle**, if the pinned release ships it, proves reachability
+from the Beetle; running it from the LAN only proves the server answers, not that the Beetle is
+connected as a secondary client.)
 
 ---
 
@@ -288,10 +341,10 @@ Beetle as a client of `ups@192.168.2.201`.
 
 - [ ] §1 `md0` working set measured; disposition decided and recorded; rollback copy staged and **verified** (restore proof, not copy exit code)
 - [ ] §2 Rehearsal done on a VM/spare SSD; throwaway environment destroyed
-- [ ] §3 ML110 re-addressed to a free `20x` with NIC unplugged; boot-and-serve-one-file test passed; powered off
-- [ ] §4 Superseding TrueNAS ADR **Accepted** (amends ADR 29/31) — M2 unblocked together with §1
+- [ ] §3 ML110 re-addressed to a free static `20x` with NIC unplugged; boot-and-serve-one-file test passed; powered off
+- [x] §4 Superseding TrueNAS ADR 62 **Accepted** (amends ADR 29/31; PR #279 review, 2026-12-31) — M2 unblocked together with §1
 - [ ] §5 TrueNAS SCALE installed on the SanDisk SSD (serial `191702804011` confirmed); Seagates disconnected throughout
-- [ ] §6 First login done; dedicated admin account created; pending updates applied; time synced
+- [ ] §6 Console-local first login; TLS certificate (IP SAN `192.168.2.209` + DNS SAN `nas.internal`) issued before any network login; dedicated admin account created; pending updates applied; time synced
 - [ ] §7 Static `192.168.2.209` + hostname `nas`/`nas.internal` verified from the LAN
 - [ ] §8 HTTPS-only UI; SSH disabled; config backup offline; UPS secondary live
 - [ ] **No pool created on the Seagates; no share/export/identity configured** — M2 and #278 remain gated
@@ -314,10 +367,12 @@ Beetle as a client of `ups@192.168.2.201`.
 - **RAM upgrade 8 → 16 GB** — deferred (operator decision 2026-12-31); one free DDR4 SODIMM slot
   (CHA1); schedule once the cutover is stable. Re-check the TrueNAS hardware guide's RAM
   guidance at that point.
-- **Ansible/monitoring exception for `nas`** — settled by the superseding ADR (§4): exclude `nas`
-  from `playbook-nas.yml` entirely or document a per-role exclusion; amend
+- **Ansible exception for `nas`** — decided by [ADR 62](../decisions/62-truenas-scale-on-beetle.md)
+  (§4): `nas` is excluded from `playbook-nas.yml` — never run it against TrueNAS. The
+  **monitoring/log-shipping exception remains DEFERRED to
+  [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278)** (its owner) —
   [ADR 27](../decisions/27-monitoring-strategy.md)/[ADR 36](../decisions/36-log-collector-fluentbit.md)
-  with the documented exception. A silent exception is the one outcome to avoid (idea 17).
+  are not amended here. A silent exception is the one outcome to avoid (idea 17).
 - **Runbook 32 rewrite + state docs** — #187 Record item (separate work, not this PR):
   rewritten runbook 32, `docs/overview.md` / `docs/hardware.md` updated when the cutover
   actually executes.
