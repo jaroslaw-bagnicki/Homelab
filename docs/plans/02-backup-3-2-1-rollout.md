@@ -55,7 +55,7 @@ local leg waits for the TrueNAS cutover (#187). **OMV is treated as dead** (oper
 | # | Milestone | Owner | Depends on | Exit gate |
 |---|---|---|---|---|
 | **M0** | Decisions | — | — | ADR 49 + ADR 50 **Accepted** ✅; the TrueNAS ADR **Accepted** (not merely written) before M3's pool destruction |
-| **M1** | **Off-site foundation (B2)** — account, bucket, keys, Key Vault secrets; Azure Blob POC retired | [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) | — | restic repo initialized at the stream path runbook 59 uses (concrete path in [runbook 58](../runbooks/58-b2-offsite-foundation.md) — bucket names live only in runbooks); backup + restore proven from a LAN workstation |
+| **M1** | **Off-site foundation (B2)** — account, bucket, keys, Key Vault secrets; Azure Blob POC retired ✅ executed 2026-12-27 | [#241](https://github.com/jaroslaw-bagnicki/Homelab/issues/241) | — | `restic init` + backup + restore proven from a LAN workstation — gate section in [runbook 59](../runbooks/59-authentik-backup.md) §1 (moved from runbook 58 per operator decision); records in [runbook 58](../runbooks/58-b2-offsite-foundation.md) |
 | **M2** | **First protected workload — the Authentik pair** — PostgreSQL dump + `AUTHENTIK_SECRET_KEY` | [runbook 59](../runbooks/59-authentik-backup.md) (#226 M7) | M1 | restore rehearsal + rebuild gate proven; RTO recorded |
 | **M3** | **TrueNAS cutover** — #187 rescoped (identity leg, OMV-dead, RAM) | [#187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) | M1–M2 + Accepted TrueNAS ADR + resolved rollback/identity decisions | ZFS mirror on the Beetle; consumers re-pointed over Kerberos SMB (ADR 56) or an explicit ADR 34 exception row — NFS `krb5p` needs its own accepted identity decision (ADR 56 leaves NFS withdrawn) |
 | **M4** | **Local copy leg (copy 2) on TrueNAS** — restic local repo + `vzdump` datastore | [#243](https://github.com/jaroslaw-bagnicki/Homelab/issues/243) | M3 | a `vzdump` of a pve guest lands on `nas`; file-level restic restore from the NAS proven |
@@ -74,11 +74,15 @@ direction is settled; what was missing is execution tracking, now
 open decisions below are **parked** — the operator takes them when able; each names the milestone it
 blocks.
 
-## M1 — Off-site foundation (B2) (#241)
+## M1 — Off-site foundation (B2) (#241) ✅ executed 2026-12-27
+
+Execution records: [runbook 58](../runbooks/58-b2-offsite-foundation.md) · gate proof:
+[runbook 59](../runbooks/59-authentik-backup.md) §1 (section moved there per operator decision).
 
 - **Operator-only first step**: create the Backblaze account (console signup + billing).
-- Bucket in EU-Central (Frankfurt) with Object Lock **governance mode, 30-day default
-  retention** (ADR 50); concrete name/endpoint in
+- Bucket in EU-Central (Frankfurt) with Object Lock **compliance mode, 30-day default
+  retention** (ADR 50 amendment 2026-12-27 — governance dropped, operator decision);
+  concrete name/endpoint in
   [runbook 58](../runbooks/58-b2-offsite-foundation.md) — bucket names are transient,
   runbooks only.
 - Bucket-scoped application key, least privilege, **no `bypassGovernance`** (that stays with
@@ -87,15 +91,17 @@ blocks.
   runbooks only).
 - Secrets in Azure Key Vault `homelab-bysxdb-kv`: the B2 S3 credentials + the restic repo key —
   looked up at execution, never printed.
-- **Retire the Azure Blob POC** per [runbook 58](../runbooks/58-b2-offsite-foundation.md) §5:
-  migrate the non-restic backups (every container on `homelabcloud5`, incl. `backups` and
-  `opencode-backups`) to B2 first — restic-encrypted and verified — then retire each container,
-  the Arc managed-identity RBAC assignment, and the account `homelabcloud5` itself, each on an
-  explicit operator confirm (destructive). runbook 15 / ADR 17: re-point the OpenCode path to
-  B2 if still in use, else mark retired.
-- Exit gate: `restic init` + a backup + a restore proven from a LAN workstation against the B2
-  stream repo runbook 59 uses — concrete repo path in
-  [runbook 58](../runbooks/58-b2-offsite-foundation.md) §4.
+- **Retire the Azure Blob POC** per [runbook 58](../runbooks/58-b2-offsite-foundation.md)
+  §4–§5 — **executed 2026-12-27**: existing backup files migrated to B2 as a plain folder copy
+  (operator decision) and SHA256-verified, then storage account `homelabcloud5` decommissioned
+  (containers, orphaned RBAC assignment, account deleted — each on explicit operator confirm).
+  OpenCode path: marked retired — runbook 15 / ADR 17 dormant, OpenCode moving to K3s
+  (separate effort).
+- Exit gate: `restic init` + a backup + a restore proven from a LAN workstation — **passed
+  2026-12-27**; the gate section moved to
+  [runbook 59](../runbooks/59-authentik-backup.md) §1 (operator decision), repo path generic
+  (`gate/` prefix in the script; the executed run used the `authentik/` prefix — see its
+  execution record).
 
 ## M2 — First protected workload — the Authentik pair (runbook 59, #226 M7)
 
@@ -103,8 +109,9 @@ blocks.
   unreadable without the key (ADR 44 item 7).
 - Interim target restic → B2 (ADR 44 amendment 2026-12-20) until the TrueNAS target exists; the
   re-point lands at M4.
-- Reuses the M1-initialized repository — runbook 59's `restic init` is a no-op after M1 (idempotent
-  guard in the runbook).
+- Repository: **fresh B2 bucket** for runbook 59 (operator decision 2026-12-27) — `restic init`
+  runs there at M2 execution, not a reuse of the M1 bucket's repos. The gate repo is generic
+  (`gate/` prefix, runbook 59 §1); the Authentik repo setup lives in runbook 59 §2.
 - The gate is the **restore rehearsal + rebuild gate** (ADR 44 item 11): stand a throwaway stack
   from the repo + the restored pair, prove a login works, record the RTO.
 - Why this workload first: runbook 59 is authored, it is #226's M7 consumer, and it proves the M1
