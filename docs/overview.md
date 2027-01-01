@@ -16,7 +16,7 @@ identity & auth model see [Identity & Auth Model](identity.md).
 | **Beetle NAS** | backup target (successor to ML110) | Wincor Beetle M-III · OMV 8.5 | `nas` | `192.168.2.209` | 🔨 |
 | **Edge Ingress** | LAN DNS + reverse proxy + cluster QDevice arbitrator (public ingress held) | Dell Wyse 3040 · Debian 13 minimal | `edge` | `192.168.2.240` | ✅ |
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 · Proxmox VE 9.2.26 | `pve1` | `192.168.2.201` · guests `.210`–`.212`, `.214`–`.215` | ✅ |
-| **Proxmox VE (second node)** | second virtualisation host — `homelab` cluster member with the `edge` QDevice | Dell OptiPlex 7050 MFF · Proxmox VE 9.2.26 | `pve2` | `192.168.2.202` · guests `.250`–`.254` | ✅ |
+| **Proxmox VE (second node)** | second virtualisation host — `homelab` cluster member with the `edge` QDevice | Dell OptiPlex 7050 MFF · Proxmox VE 9.2.26 | `pve2` | `192.168.2.202` · guests `.217`–`.219`, `.250` (LXC `210–229` / VM `250–254` pools per [ADR 31](decisions/31-static-address-scheme.md)) | ✅ |
 | **LLM server** | local LLM inference | Minisforum X1 Lite | — | TBD | 🧠 |
 | **Cloudlab VPS** | 🪦 former Docker workload host — stack migrated to `lab`, host stripped, powered off and cancelled 2026-11-29 (termination 2026-12-16) ([runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)); **no new workloads** | Contabo VPS 10 · Ubuntu 24.04 | `cloudlab` | `173.249.27.13` | 🪦 |
 
@@ -36,6 +36,7 @@ identity & auth model see [Identity & Auth Model](identity.md).
 | Guest | Workload | Hostname | Address | Status |
 |---|---|---|---|---|
 | LXC 218 | HashiCorp Vault secret store ([ADR 61](decisions/61-hashicorp-vault-secret-store.md)) — native systemd service, integrated Raft, `vault.internal` via edge Caddy; [runbook 61](runbooks/61-deploy-vault.md) §1–§8 executed 2026-12-27/31, restore drill passed | `vault` | `.218` | ✅ |
+| LXC 219 | Ansible control node + Komodo control plane, co-located ([ADR 63](decisions/63-common-control-plane-node.md)) — guest, base provision and identity re-key executed 2027-01-01 ([runbook 63](runbooks/63-deploy-control-plane.md) §1–§3); `control.internal` A record live | `control` | `.219` | ✅ |
 | VM 250 | FreeIPA Linux domain (AlmaLinux 9) — the lab's first VM 🪦 retired 2026-12-20 ([runbook 52](runbooks/52-retire-freeipa-domain.md)) | `ipa` | `.250` | 🪦 |
 | LXC 250 | Authentik IdP (milestone 3, [ADR 44](decisions/44-authentik-identity-provider.md)) — guest created + running 2026-12-20, stack deployed and `auth.internal` live ([runbook 54](runbooks/54-deploy-authentik.md) §1–§7 done) | `auth` | `.250` | ✅ |
 
