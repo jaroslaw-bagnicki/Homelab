@@ -274,17 +274,6 @@ ssh netadmin@192.168.2.209                                 # operator certificat
 - **Modified-sine UPS re-test** — [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117) against the TrueNAS native UPS service once M2 has the NAS under real load.
 - **Runbook 32 rewrite** — #187 Record item, separate work.
 
-## Troubleshooting
-
-- **Installer sees a second disk** — the Seagates are still attached. Stop, power off, disconnect them (ports 1 *blue* / 2 *black*), restart the install. Never proceed on an ambiguous disk list.
-- **Ventoy won't boot the ISO in LEGACY mode** — retry Ventoy's *normal* (safe) mode for that ISO, or `dd` a dedicated stick.
-- **UI unreachable after the §3 address change** — console setup menu **option 1** re-sets the interface address; confirm the interface name (`enp0s31f6` per research 32, verify at the console).
-- **A §2 midclt call fails on method/field names** — list live methods (`midclt call core.get_methods`), check shapes at `https://api.truenas.com/v25.10/`, record the deviation in the execution record. Nothing has touched the network.
-- **A UI change reverted itself** — unconfirmed changes roll back automatically; re-apply and confirm inside the window (`system.general.checkin` from the console shell).
-- **Wrong disk letter assumptions** — letters rotate between boots; match every disk by **serial** (`191702804011` = the OS SSD).
-- **`playbook-nas.yml` was run against TrueNAS by mistake** — stop. The base roles manage middleware-owned config; assess at the console, retake the config backup (§7), record the incident in the execution record.
-- **No playbook output visible** — execution runs step-by-step in a visible foreground terminal with operator confirmation after each step; a detached run reads as a hung step.
-
 ## References
 
 - [Issue #187 — Replace Beetle NAS OS: OMV to TrueNAS Scale](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) (this runbook = M1) · [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) (fleet propagation + identity leg) · [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117) (UPS re-test)
