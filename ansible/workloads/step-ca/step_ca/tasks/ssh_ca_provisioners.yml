@@ -219,8 +219,11 @@
     - name: Compute the rollback list (removed OK, not already re-added)
       ansible.builtin.set_fact:
         step_ca_ssh_rollback_list: >-
-          {{ (step_ca_ssh_rekey_removed.results | default([]) | rejectattr('failed', 'equalto', true) | map(attribute='item') | list)
-             | rejectattr('name', 'in', (step_ca_ssh_rekeyed.results | default([]) | rejectattr('failed', 'equalto', true) | map(attribute='item') | map(attribute='name') | list)) | list }}
+          {{ (step_ca_ssh_rekey_removed.results | default([])
+              | rejectattr('failed', 'equalto', true) | map(attribute='item') | list)
+             | rejectattr('name', 'in', (step_ca_ssh_rekeyed.results | default([])
+              | rejectattr('failed', 'equalto', true) | map(attribute='item')
+              | map(attribute='name') | list)) | list }}
 
     - name: Write the previous public JWK files (rollback)
       ansible.builtin.copy:
