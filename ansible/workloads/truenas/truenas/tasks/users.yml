@@ -1,0 +1,132 @@
+---
+# Admin user — created only if missing, with the administrator assignment part
+# of the create path (PR #279 review round 2): the primary group is created
+# (group_create) and the built-in administrators group is assigned as an
+# auxiliary group, so the account is a full administrator from creation.
+# Existing users are never modified (password rotation is a separate,
+# deliberate operation). All API tasks are no_log — the bearer token and the
+# password must never appear in verbose output. Field names follow the
+# long-stable TrueNAS user schema; the post-create verify fails loud if the
+# 25.10.10 shapes differ — check the live /api/docs then.
+- name: Read the current users
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/user"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_users
+  delegate_to: localhost
+  no_log: true
+
+- name: Read the current groups
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/group"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_groups
+  delegate_to: localhost
+  no_log: true
+
+- name: Resolve the built-in administrators group id
+  ansible.builtin.set_fact:
+    tn_admin_group_id: >-
+      {{ tn_groups.json | selectattr('group', 'equalto', truenas_admin_builtin_group) | map(attribute='id') | first | default('') }}
+  delegate_to: localhost
+
+- name: Assert the built-in administrators group exists
+  ansible.builtin.assert:
+    that:
+      - tn_admin_group_id | string | length > 0
+    fail_msg: >-
+      Group '{{ truenas_admin_builtin_group }}' was not returned by
+      {{ truenas_api_base }}/group — verify the group list shape against the
+      live /api/docs.
+  delegate_to: localhost
+
+- name: Record whether the admin user must be created
+  ansible.builtin.set_fact:
+    tn_user_missing: "{{ truenas_admin_user not in (tn_users.json | map(attribute='username') | list) }}"
+  delegate_to: localhost
+
+- name: Assert a password is available when the user must be created
+  ansible.builtin.assert:
+    that:
+      - truenas_admin_password | length > 0 or not (tn_user_missing | bool)
+    fail_msg: >-
+      truenas_admin_password is empty and the user does not exist yet. Inject
+      the password at run time as TRUENAS_ADMIN_PASSWORD from the secret store
+      of record (never commit it), or create the user once manually per
+      runbook 62 §4.
+  delegate_to: localhost
+
+- name: Create the admin user if missing (administrator assignment in the create path)
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/user"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    body_format: json
+    body:
+      username: "{{ truenas_admin_user }}"
+      full_name: "{{ truenas_admin_user }}"
+      password: "{{ truenas_admin_password }}"
+      shell: "/bin/bash"
+      home: "/home/{{ truenas_admin_user }}"
+      home_mode: "750"
+      locked: false
+      password_disabled: false
+      group_create: true
+      groups:
+        - "{{ tn_admin_group_id }}"
+    status_code: 200
+  register: tn_user_create
+  delegate_to: localhost
+  no_log: true
+  when: tn_user_missing | bool
+
+- name: Re-read users after create
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/user"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_users_after
+  delegate_to: localhost
+  no_log: true
+  when: tn_user_missing | bool
+
+- name: Resolve the created user entry
+  ansible.builtin.set_fact:
+    tn_created_user: >-
+      {{ tn_users_after.json | selectattr('username', 'equalto', truenas_admin_user) | first | default({}) }}
+  delegate_to: localhost
+  when: tn_user_missing | bool
+
+- name: Verify the administrator assignment took effect
+  ansible.builtin.assert:
+    that:
+      - tn_admin_group_id | int in (tn_created_user.groups | default([]))
+    fail_msg: >-
+      {{ truenas_admin_user }} was created without the
+      '{{ truenas_admin_builtin_group }}' membership — the 25.10.10 user
+      schema may name the auxiliary-groups field differently. Verify the
+      create payload and the user object shape against the live /api/docs and
+      adjust this role.
+  delegate_to: localhost
+  when: tn_user_missing | bool
+
+- name: Ensure additional admin group membership (opt-in, see defaults)
+  ansible.builtin.include_tasks: admin_group.yml
+  when: truenas_manage_admin_group | bool

@@ -8,6 +8,10 @@
 **Status**: 🧠 Idea — **leaning to a full TrueNAS cutover on the Beetle** (option C), with the ML110 kept on
 OMV as a cold standby. No decision taken, nothing installed.
 **Date**: 2026-11-07
+
+> ⚠ **Decision authority: [ADR 62](../decisions/62-truenas-scale-on-beetle.md) (Accepted
+> 2026-12-31).** This idea remains the analysis that fed the decision — the "leaning" and the
+> options below are historical; where the two differ, the ADR owns.
 **Sources**: operator request, 2026-11-07 ("Homelab is my playground — experience TrueNAS as an enterprise-grade
 NAS solution compared to OMV, which seems casual for less tech-oriented hobbyists") ·
 [ADR 29](../decisions/29-nas-backup-target-beetle-m3-omv.md) (the OS decision this would supersede) ·

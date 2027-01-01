@@ -1,0 +1,29 @@
+---
+# TrueNAS SCALE API convergence workload.
+#
+# Single-writer design: everything the TrueNAS middleware tracks in its internal
+# DB (hostname, domain, gateway, timezone, services, UPS, users) is converged
+# through the API — the same writer the UI uses — so manual UI edits cannot
+# silently drift from the repo-declared desired state. Re-run anytime to
+# re-converge; the playbook is idempotent (GET -> merge -> PUT only on drift).
+#
+# All tasks are delegated to the controller: configuration goes through the
+# TrueNAS API, never over SSH. `hosts: nas` gives inventory-enrollment semantics
+# (nas must be un-commented in ansible/inventory.ini — runbook 62 §5 step 1);
+# gather_facts is off so no SSH connection to the appliance is ever made.
+#
+# Secret handling: TRUENAS_API_KEY, TRUENAS_ADMIN_PASSWORD (first create only)
+# and TRUENAS_UPS_MONITOR_USER / TRUENAS_UPS_MONITOR_PASSWORD are read from
+# the controller environment at run time (create the key once in the UI, store
+# all secrets in the secret store of record). Never committed. Every API task
+# is no_log so the bearer token never appears in verbose output. See README.md.
+- name: Converge nas TrueNAS DB-tracked state via the API
+  hosts: nas
+  gather_facts: false
+  vars:
+    truenas_api_key: "{{ lookup('ansible.builtin.env', 'TRUENAS_API_KEY') }}"
+    truenas_admin_password: "{{ lookup('ansible.builtin.env', 'TRUENAS_ADMIN_PASSWORD') }}"
+    truenas_ups_monitor_user: "{{ lookup('ansible.builtin.env', 'TRUENAS_UPS_MONITOR_USER') }}"
+    truenas_ups_monitor_password: "{{ lookup('ansible.builtin.env', 'TRUENAS_UPS_MONITOR_PASSWORD') }}"
+  roles:
+    - role: truenas

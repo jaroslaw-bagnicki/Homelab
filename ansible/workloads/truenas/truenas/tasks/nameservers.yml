@@ -1,0 +1,43 @@
+---
+# Nameservers — OPT-IN ONLY (truenas_manage_nameservers, default false). The
+# REST payload shape for DNS (flat nameserver1..3 fields vs a nameservers
+# list) must be verified against the live /api/docs on 25.10.10 before
+# enabling. Fleet resolver: 192.168.2.240 (edge, ADR 40).
+- name: Read the current network configuration
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/network/configuration"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_net_current_dns
+  delegate_to: localhost
+  no_log: true
+
+- name: Build the desired network configuration with nameservers (merge over live state)
+  ansible.builtin.set_fact:
+    tn_net_desired_dns: >-
+      {{ tn_net_current_dns.json | combine({
+           'nameserver1': truenas_nameservers[0] | default(''),
+           'nameserver2': truenas_nameservers[1] | default(''),
+           'nameserver3': truenas_nameservers[2] | default('')
+         }) }}
+  delegate_to: localhost
+
+- name: Converge nameservers on drift
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/network/configuration"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    body_format: json
+    body: "{{ tn_net_desired_dns }}"
+    status_code: 200
+  register: tn_dns_put
+  delegate_to: localhost
+  no_log: true
+  when: tn_net_desired_dns != tn_net_current_dns.json

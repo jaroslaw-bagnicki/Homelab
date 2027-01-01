@@ -78,7 +78,7 @@ The guard is **provisioning-only**: it governs whether the service is (re)starte
 
 ## Hosts
 
-Applied by the base playbooks `playbook-pve1.yml` (primary) and `playbook-pve2.yml` / `playbook-lab.yml` / `playbook-edge.yml` / `playbook-nas.yml` (secondaries). The `nas` node (Wincor Beetle M-III OMV NAS) joins when OMV is installed ([#98](https://github.com/jaroslaw-bagnicki/Homelab/issues/98), [runbook 32](../../../docs/runbooks/32-beetle-m3-omv-setup.md) §8); the Futro S930 runs FreeBSD ([#96](https://github.com/jaroslaw-bagnicki/Homelab/issues/96)), and the ML110 is not enrolled. `cloudlab` is never targeted.
+Applied by the base playbooks `playbook-pve1.yml` (primary) and `playbook-pve2.yml` / `playbook-lab.yml` / `playbook-edge.yml` (secondaries). The `nas` node (Beetle M-III) joins as a secondary per [runbook 62](../../../docs/runbooks/62-truenas-scale-install.md) §5 after the TrueNAS cutover (#187) — TrueNAS native UPS service, not this role; the Futro S930 runs FreeBSD ([#96](https://github.com/jaroslaw-bagnicki/Homelab/issues/96)), and the ML110 is not enrolled. `cloudlab` is never targeted.
 
 ## Operational runbook
 

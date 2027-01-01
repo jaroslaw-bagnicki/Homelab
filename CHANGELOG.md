@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
+- **(docs)** TrueNAS SCALE on the Beetle supersedes OMV; ML110 kept as standby — [ADR 62](docs/decisions/62-truenas-scale-on-beetle.md) · [runbook 62](docs/runbooks/62-truenas-scale-install.md)
 - **(feat)** Runbook 61 executed — Vault live as the fleet secret store: OIDC operator login gate proven, off-site backups with rehearsed restore — [runbook 61](docs/runbooks/61-deploy-vault.md)
 - **(docs)** Add on-demand LLM power-controller idea — WoL start, guarded shutdown and a prominent S3 fast-resume evaluation track — [idea 25](docs/ideas/25-llm-power-controller.md)
 - **(feat)** Plan 02 M1 executed — off-site B2 foundation live, restic gate proven, Azure Blob POC migrated + decommissioned — [runbook 58](docs/runbooks/58-b2-offsite-foundation.md)

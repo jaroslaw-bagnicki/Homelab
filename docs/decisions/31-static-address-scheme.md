@@ -3,6 +3,7 @@
 **Date:** 2026-09-13
 **Status:** Accepted
 **Amended:** 2026-11-06 — `pve` → `pve1`; `pve2` takes `.202`; the Beetle NAS moves to `.209`; `pve2`'s guest block is `25x` (`.250–.254`).
+**Amended:** 2026-12-31 — the ML110 is retained as a powered-off standby ([ADR 62](62-truenas-scale-on-beetle.md)): it re-addresses from `.210` to a free `20x` (`.203–.208`) before its next boot, freeing `.210` for VM 210. See the amendment note below.
 
 ---
 
@@ -20,7 +21,9 @@ Two things have moved since:
   a VM and three LXCs planned, none of which had a home in the scheme. A second hypervisor (`pve2`)
   now needs its own guest block as well ([ADR 47](47-second-proxmox-node-cluster-qdevice.md)).
 - **The NAS role left the `21x` block.** The ML110 was the block's only member
-  ([ADR 23](23-nas-on-ml110.md)) and is retiring ([ADR 29](29-nas-backup-target-beetle-m3-omv.md)),
+  ([ADR 23](23-nas-on-ml110.md)) and is retiring ([ADR 29](29-nas-backup-target-beetle-m3-omv.md)) —
+  *amended 2026-12-31: retained as a powered-off standby, see the amendment note below, which
+  overrides this statement*,
   while its successor is a physical server in its own right. Reusing the vacated block for virtual
   guests renumbers nothing — and the NUT container ([ADR 30](30-ups-nut-graceful-shutdown.md))
   needed an address immediately.
@@ -51,7 +54,9 @@ is a restore, not an edit.
   as the address plan, and a new guest's address is known from the ID it is handed. `pve2` guests
   therefore use VMIDs/CTIDs `250–254`.
 - **Each role sits in a block of its own class.** The Beetle takes a `20x` address as the physical
-  NAS; the ML110 vacates `.210` when it retires.
+  NAS; the ML110 — retained as a powered-off standby per [ADR 62](62-truenas-scale-on-beetle.md) —
+  vacates `.210` when it re-addresses to a free `20x` (`.203`–`.208`) before its next boot.
+  *(Amended 2026-12-31 — the amendment note below overrides the original retirement rule.)*
 - **The numbering follows the addresses, not a shared counter.** A second hypervisor gets its
   **own guest block allocated before it exists** — `pve2` takes `25x` (`.250–.254`), which is the
   last free tens-block in the `/24`. `22x` stays the Phase 2 LLM server's block. The `/24` is now
@@ -61,11 +66,13 @@ is a restore, not an edit.
   addresses are stable by design: it is the price of the identity.
 - **The Beetle NAS moved from `.202` to `.209`** on 2026-11-06 so `pve2` can take `.202`; the
   `20x` block still has `.203–.208` free for future physical servers.
-- **`.210` stays occupied until the ML110 is retired** — powered off is not the same as released.
-  It is configured static at `.210` ([runbook 23](../runbooks/23-ml110-omv-setup.md)), so any boot
-  before retirement, most likely the data migration onto the Beetle, collides with the HA VM:
-  change its address or set it to DHCP *before* that boot. Leaving it occupied is the more expensive
-  mistake now — re-addressing the HA VM would cost it its VMID too.
+- **`.210` frees for VM 210 at the standby's re-address, not at a retirement** — *(amended
+  2026-12-31 by [ADR 62](62-truenas-scale-on-beetle.md); the amendment note below overrides the
+  original text of this bullet)*. The ML110 is configured static at `.210`
+  ([runbook 23](../runbooks/23-ml110-omv-setup.md)), so it must be re-addressed to a free
+  **static** `20x` (`.203`–`.208`) at the console with the NIC unplugged **before its next boot** —
+  any boot at `.210` collides with the HA VM, and re-addressing the HA VM would cost it its VMID
+  too. No DHCP alternative: the scheme is deterministic static.
 - **Only infrastructure is static.** The house, the work laptop dock, and anything without a
   reservation keep taking a DHCP lease from the mesh.
 - **The scheme lives in one place per audience** — this ADR owns the policy,
@@ -89,6 +96,17 @@ is a restore, not an edit.
   addresses still have to be derived from the VMIDs on the host.
 
 ---
+
+### Amendment — 2026-12-31 — the ML110 standby re-addresses off `.210`
+
+[ADR 62](62-truenas-scale-on-beetle.md) retains the ML110 as a powered-off standby instead of
+retiring it. What changes: the consequence "`.210` stays occupied until the ML110 is retired"
+becomes "`.210` frees when the standby **re-addresses** to a free `20x` (`.203`–`.208`) at the
+console with the NIC unplugged, before its next boot" — so `.210` is released for VM 210 at the
+re-address, not at a retirement that no longer happens. The earlier normative sections (Context,
+Consequences) are updated in place above and explicitly marked as overridden by this amendment.
+What does not change: the block scheme,
+the ID-is-the-address rule, and the Beetle NAS at `.209`.
 
 ## References
 

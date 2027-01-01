@@ -13,6 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
+| 62 | 2026-12-31 | [TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Retained as Standby](62-truenas-scale-on-beetle.md) | Accepted (amended 2026-12-31) |
 | 61 | 2026-12-27 | [HashiCorp Vault as the Fleet Secret Store — Azure Key Vault Replacement](61-hashicorp-vault-secret-store.md) | Accepted |
 | 60 | 2026-12-26 | [Deployment Authority Split — Ansible Owns Host State, a Control Plane Owns Container Workloads](60-ansible-hosts-control-plane-workloads.md) | Accepted |
 | 59 | 2026-12-26 | [Bitwarden Lite Implementation — Host, Database, Access, Exposure and Backup Decisions](59-bitwarden-lite-implementation.md) | Accepted |
@@ -43,9 +44,9 @@ Significant architectural and technology choices recorded in
 | 34 | 2026-09-20 | [LAN Services Are TLS-Only — No Plaintext HTTP](34-lan-tls-only.md) | Accepted |
 | 33 | 2026-09-19 | [Fleet Node Hostnames Name the Host Role](33-fleet-node-hostnames.md) | Accepted |
 | 32 | 2026-09-16 | [No Hosted CI — Verification Stays Local](32-no-hosted-ci.md) | Accepted |
-| 31 | 2026-09-13 | [Static Address Scheme — Server and Guest Blocks](31-static-address-scheme.md) | Accepted |
+| 31 | 2026-09-13 | [Static Address Scheme — Server and Guest Blocks](31-static-address-scheme.md) | Accepted (amended 2026-12-31) |
 | 30 | 2026-09-12 | [UPS Graceful Shutdown — NUT on the pve1 Node](30-ups-nut-graceful-shutdown.md) | Superseded by [ADR 39](39-nut-host-native.md) |
-| 29 | 2026‑09‑12 | [NAS Backup Target — Wincor Beetle M-III (OpenMediaVault)](29-nas-backup-target-beetle-m3-omv.md) | Accepted |
+| 29 | 2026‑09‑12 | [NAS Backup Target — Wincor Beetle M-III (OpenMediaVault)](29-nas-backup-target-beetle-m3-omv.md) | Superseded by [ADR 62](62-truenas-scale-on-beetle.md) |
 | 28 | 2026‑08‑30 | [Dedicated Fleet-Wide SSH Admin Account & Key](28-fleet-admin-account-and-key.md) | Accepted |
 | 27 | 2026‑08‑15 | [Homelab Monitoring & Observability Strategy — Two-Tier Model (Azure Monitor via Arc + Local Monitoring Stack)](27-monitoring-strategy.md) | Accepted |
 | 26 | 2026‑08‑15 | [Zigbee Energy Monitoring — Z2M → Prometheus, Independent of Home Assistant](26-zigbee-energy-monitoring.md) | Accepted |

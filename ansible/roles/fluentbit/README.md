@@ -95,7 +95,7 @@ script with `-Force`, then re-run the playbooks.
 
 ## Hosts
 
-Applied by `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-lab.yml`, `playbook-nas.yml` and
+Applied by `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-lab.yml` and
 `playbook-logs.yml` (`vtstack`). `cloudlab` is never targeted — off-LAN, and Tier A already covers
 it ([ADR 27](../../../docs/decisions/27-monitoring-strategy.md)). The OPNsense router is out of scope
 (FreeBSD, no journald — [research 34 §8](../../../docs/research/34-log-collector-options.md)).
