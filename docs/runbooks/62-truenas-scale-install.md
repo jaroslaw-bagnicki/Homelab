@@ -369,6 +369,14 @@ operator SSH certificate logs in; `https://nas.internal` answers.
   actually executes.
 - **Modified-sine UPS re-test** — [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117)
   against the TrueNAS native UPS service once M2 has the NAS under real load.
+- **UI SSO (Authentik OIDC)** — TrueNAS SCALE 25.10.10 has **no native OIDC login for the web
+  UI** (open upstream feature request:
+  [forums.truenas.com #66149](https://forums.truenas.com/t/native-oidc-openid-connect-azure-entra-id-authentication-for-web-ui-login/66149));
+  the fleet SSO pattern ([ADR 44](../decisions/44-authentik-identity-provider.md), runbooks
+  55/56/61) is native-OIDC-per-service, which this release cannot do. Options: re-check at every
+  TrueNAS upgrade for upstream OIDC support and then wire it to Authentik like runbooks 55/56/61;
+  or gate the UI at the edge (Authentik proxy outpost / Caddy forward-auth — new infrastructure,
+  candidate for #278). Interim: local admin + TOTP 2FA (§2 step 4).
 
 ## Troubleshooting
 
