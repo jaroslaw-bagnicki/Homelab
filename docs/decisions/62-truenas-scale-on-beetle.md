@@ -29,41 +29,26 @@ backup streams only, not `md0`.
 
 ## Decision
 
-1. **TrueNAS SCALE is the Beetle's NAS OS**, superseding ADR 29's OMV choice. The M1 install
-   procedure is [runbook 62](../runbooks/62-truenas-scale-install.md); the static `192.168.2.209`
-   and hostname `nas` are unchanged ([ADR 31](31-static-address-scheme.md),
-   [ADR 33](33-fleet-node-hostnames.md) untouched in that respect).
-2. **The ML110 is retained as a powered-off standby**, amending ADR 29's "ML110 retires"
-   consequence and ADR 31's "`.210` occupied until retirement": the standby re-addresses to a
-   free `20x` (`.203`–`.208`) at the console with the NIC unplugged **before its next boot**,
-   freeing `.210` for VM 210, and is boot-tested (boot-and-serve-one-file) before the cutover.
-3. **Milestone delivery with hard gates.** M1 (runbook 62) is non-destructive — the Seagates stay
-   disconnected. M2 (the destructive ZFS mirror re-pool of the 2× Seagate ST1000VT001 + first
-   workload backup) is gated on **this ADR being Accepted** and on the **`md0` working-set
-   disposition resolved with a staged, verified rollback copy** (a restore proof, not a copy exit
-   code). After the re-pool the rollback is the staged copy only. The M2 procedure takes the next
-   free runbook number.
-4. **The cutover proceeds on the current 8 GB** — the 8 → 16 GB DDR4 upgrade is deferred
-   (operator decision 2026-12-31) to a post-cutover follow-up; 8 GB is TrueNAS's documented
-   floor and the risk is accepted knowingly.
-5. **The appliance tax is accepted explicitly.** `nas` leaves uniform Ansible management —
-   `playbook-nas.yml` must not run against TrueNAS; console + UI are the management plane until
-   [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) defines the supported access
-   path. The **Ansible exclusion is decided here**; the **monitoring/log-shipping exception for
-   the TrueNAS appliance remains DEFERRED to #278 (its owner)** —
-   [ADR 27](27-monitoring-strategy.md) and [ADR 36](36-log-collector-fluentbit.md) are **not
-   amended** by this ADR. NUT survives natively — TrueNAS ships a UPS service, so
-   [ADR 39](39-nut-host-native.md) is unaffected.
-6. **No identity configuration at cutover.** FreeIPA stays withdrawn (ADR 55); the identity leg —
-   [ADR 56](56-mit-kdc-kerberized-smb.md)'s bare MIT KDC POC vs an interim plain share with an
-   [ADR 34](34-lan-tls-only.md) exception row — is **undecided** and tracked in #278. ADR 34's
-   storage requirement (NFSv4 `krb5p` / encrypted SMB) still binds consumers when they re-point.
-7. **Backup coverage is unchanged in shape**: restic + B2 off-site
-   ([ADR 49](49-backup-3-2-1-strategy.md)/[ADR 50](50-backblaze-b2-offsite-backup.md)) cover the
-   backup streams, not `md0`; the `md0` rollback is the staged copy from gate 3.
-8. **Record**: runbook 62 (M1) ships with this ADR; the runbook 32 rewrite and the
-   `docs/overview.md` / `docs/hardware.md` updates are separate #187 Record work, done when the
-   cutover executes.
+1. **TrueNAS SCALE is the Beetle's NAS OS**, superseding
+   [ADR 29](29-nas-backup-target-beetle-m3-omv.md)'s OMV choice. Addressing and hostname are
+   unchanged ([ADR 31](31-static-address-scheme.md) /
+   [ADR 33](33-fleet-node-hostnames.md)); the M1 procedure is
+   [runbook 62](../runbooks/62-truenas-scale-install.md).
+2. **The ML110 is retained as a powered-off standby**, amending ADR 29's retirement consequence
+   and [ADR 31](31-static-address-scheme.md)'s `.210` rule (amendment recorded in ADR 31); the
+   re-address procedure lives in runbook 62 §3.
+3. **Delivery is milestone-gated**: M1 is non-destructive; the M2 destructive re-pool runs only
+   after this ADR is Accepted **and** a staged, verified rollback copy of the `md0` working set
+   exists (or its disposal is explicitly decided). After the re-pool, the rollback is that copy
+   only.
+4. **The cutover proceeds on 8 GB**; the 16 GB upgrade is a post-cutover follow-up.
+5. **The appliance tax is accepted**: `nas` leaves uniform Ansible management —
+   `playbook-nas.yml` must not run against TrueNAS. The monitoring/log-shipping exception stays
+   deferred to [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278); NUT rides
+   TrueNAS's native UPS service ([ADR 39](39-nut-host-native.md) unaffected).
+6. **No identity configuration at cutover** — the identity leg stays with #278;
+   [ADR 34](34-lan-tls-only.md)'s encrypted-storage requirement still binds consumers when they
+   re-point.
 
 ## Consequences
 
