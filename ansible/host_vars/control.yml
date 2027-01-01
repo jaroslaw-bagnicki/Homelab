@@ -1,0 +1,27 @@
+---
+# Control plane guest (ADR 63 / #281, runbook 63) — unprivileged LXC on `pve2` with
+# `nesting=1` for the co-located Docker stack. Activated together with the inventory
+# entry at runbook 63 §1–§2 execution (CTID/address pinned from the free 251–254
+# slots per ADR 31, ID = last octet).
+
+common_enable_avahi: true
+
+# OS patching class (ADR 57) — standard origins, automatic reboot at 04:00.
+common_patch_class: standard
+
+security_ufw_deny_inbound_tcp_80: true
+security_ufw_allow_ssh_from: "192.168.2.0/24"
+security_ufw_allow_tcp_from: "192.168.2.0/24"
+# No inbound workload ports on the control plane guest itself. Komodo's UI later
+# arrives via `edge` Caddy + step-ca leaf (ADR 34 pattern), not a published port here.
+# Cutover (runbook 63 §5) narrows managed-node SSH origin to this guest's address
+# plus the break-glass workstation.
+
+# Netdata child streaming to the pve1 parent (fleet pattern; RAM watch per ADR 63).
+netdata_role: child
+netdata_stream_target: "192.168.2.201:19996"
+
+# Fluent Bit collector (ADR 36) — journald plus container logs. The redaction rule
+# for unattended --check/--diff output is applied at runbook 63 §5 cutover (CR round 1:
+# secret-bearing diffs must never reach VictoriaLogs).
+fluentbit_collect_docker: true

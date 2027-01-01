@@ -1,0 +1,21 @@
+---
+# Control plane guest (`control`, unprivileged LXC on pve2) base provision — ADR 63 / #281.
+#
+# Base roles ONLY: no control-plane tooling, no workloads (AGENTS.md — per-host
+# playbooks under ansible/playbooks/ do not list workloads). The tooling layer is the
+# self-contained recipe ansible/workloads/control-plane/ (runbook 63 §3); Komodo host
+# prep follows in its own PR after #265 validation (ADR 60).
+#
+# Run from the workstation at bootstrap (runbook 63 §2), then self-applied from
+# `control` once its automation certificate works:
+#   ansible-playbook ansible/playbooks/playbook-control.yml --diff
+- name: Configure control (management guest on pve2) base
+  hosts: control
+  become: true
+  roles:
+    - common
+    - ca_trust
+    - security
+    - docker_host
+    - netdata
+    - fluentbit

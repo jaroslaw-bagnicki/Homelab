@@ -7,11 +7,12 @@ description: >-
   (opencode, Copilot, …) that need to reach a node. Covers the step-ca SSH
   certificate (the daily path, ADR 41), the break-glass fleet key, ssh-agent
   setup, per-host reachability, known connectivity pitfalls, and verification.
-  USE FOR: running ansible-playbook against lab/pve1/pve2/edge/nas/vtstack/ca,
-  SSH/SCP to a fleet node, getting an agent-ai or automation certificate, loading the
-  break-glass fleet key, AI agent SSH access to a node, troubleshooting SSH to a
-  fleet node.
-  DO NOT USE FOR: setting up the physical nodes (use runbooks 24/25/28/32/42).
+  USE FOR: SSH/SCP to a fleet node, getting an agent-ai or automation certificate,
+  loading the break-glass fleet key, AI agent SSH access to a node, troubleshooting
+  SSH to a fleet node, per-host reachability.
+  DO NOT USE FOR: the deployment workflow — where and how playbooks are run, the
+  control-node session ritual, drift reports (use ansible-deploy); setting up the
+  physical nodes (use runbooks 24/25/28/32/42).
 when:
   - "ansible-playbook lab"
   - "ansible-playbook edge"
@@ -45,6 +46,10 @@ when:
 ---
 
 # Fleet SSH Connectivity
+
+> **Deployment workflow** (where and how playbooks run, the control-node session
+> ritual, drift reports, break-glass deploys): see the **`ansible-deploy`** skill.
+> This skill owns connectivity only.
 
 Every fleet node (`lab`, `pve1`, `pve2`, `edge`, `nas`, `vtstack`, `ca`) accepts SSH as
 **`fleetadm`**. Since [ADR 41](../../../docs/decisions/41-ssh-certificates-step-ca.md) you
