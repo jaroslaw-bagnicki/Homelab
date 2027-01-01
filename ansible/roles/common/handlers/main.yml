@@ -19,5 +19,5 @@
 - name: Restart smartd
   when: common_smartd_enabled | bool
   ansible.builtin.service:
-    name: smartd
+    name: "{{ common_smartd_unit | default('smartd.service') }}"
     state: restarted

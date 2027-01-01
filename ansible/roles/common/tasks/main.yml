@@ -242,6 +242,24 @@
     - common_smartd_enabled | bool
     - ansible_facts['os_family'] == 'Debian'
 
+# The systemd unit name is distro-dependent: Debian 13 ships smartmontools.service,
+# Ubuntu ships smartd.service (the daemon binary is smartd either way). Detect it from
+# the live service facts after the install instead of hardcoding a distro map.
+- name: Re-gather service facts after the smartmontools install
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.service_facts:
+
+- name: Determine the smartd unit name
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.set_fact:
+    common_smartd_unit: >-
+      {{ 'smartmontools.service' if 'smartmontools.service' in ansible_facts.services
+         else 'smartd.service' }}
+
 - name: Deploy the role-owned smartd configuration
   ansible.builtin.copy:
     content: |
@@ -251,8 +269,9 @@
       # -a                  monitor all SMART attributes
       # -o on               enable automatic offline data collection
       # -S on               autosave attribute values
-      # -s (S/../.././02)   short self-test daily at 02:00 — ahead of the 03:00/04:00/04:30
-      #                     patch-reboot windows (ADR 57), so a test never collides with one
+      # -s (S/../.././02)   short self-test daily at 02:00 — ahead of the ADR 57 patch-reboot
+      #                     windows (03:00 pve1, 04:00 standard, 04:30 edge, 05:00 pve2),
+      #                     so a test never collides with one
       DEVICESCAN -a -o on -S on -s (S/../.././02) -m nomail
     dest: /etc/smartd.conf
     owner: root
@@ -265,7 +284,7 @@
 
 - name: Enable smartd
   ansible.builtin.service:
-    name: smartd
+    name: "{{ common_smartd_unit }}"
     state: started
     enabled: true
   when:
@@ -273,13 +292,24 @@
     - ansible_facts['os_family'] == 'Debian'
 
 # Active off-switch, mirroring the patching block: a host that opted out after previously
-# converging must not keep smartd running on the old configuration.
-- name: Disable smartd on hosts that opt out
-  ansible.builtin.service:
-    name: smartd
-    state: stopped
-    enabled: false
+# converging must not keep smartd running on the old configuration. The unit name is
+# detected from the service facts gathered at the start of the role (the package is not
+# installed on this path), checking both distro spellings.
+- name: Determine the smartd unit name on hosts that opt out
   when:
     - not common_smartd_enabled | bool
     - ansible_facts['os_family'] == 'Debian'
-    - "'smartd.service' in ansible_facts.services"
+  ansible.builtin.set_fact:
+    common_smartd_unit: >-
+      {{ 'smartmontools.service' if 'smartmontools.service' in ansible_facts.services
+         else ('smartd.service' if 'smartd.service' in ansible_facts.services else '') }}
+
+- name: Disable smartd on hosts that opt out
+  when:
+    - not common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+    - common_smartd_unit | default('') | length > 0
+  ansible.builtin.service:
+    name: "{{ common_smartd_unit }}"
+    state: stopped
+    enabled: false
