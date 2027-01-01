@@ -6,8 +6,8 @@
 > **passwordless per-node JWK provisioner** for the SSH identity. Full analysis:
 > [research 66](../research/66-ansible-control-node.md).
 >
-> ⚠ **Scope.** [#281](https://github.com/jaroslaw-bagnicki/Homelab/issues/281) —
-> **provisioning of the Ansible control node only** (issue phases 1–3 + 5). **Komodo
+> ⚠ **Scope.** This runbook **implements [#281](https://github.com/jaroslaw-bagnicki/Homelab/issues/281)** —
+> issue **phases 1–3 + 5** (provisioning of the Ansible control node only). **Komodo
 > co-location is out of scope** — issue #281 phase 4, gated on
 > [#265](https://github.com/jaroslaw-bagnicki/Homelab/issues/265) validation, future
 > runbook. No real secret is stored in this runbook; the JWK private key is generated
