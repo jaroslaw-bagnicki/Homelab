@@ -13,7 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
-| 62 | 2026-12-31 | [TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Retained as Standby](62-truenas-scale-on-beetle.md) | Accepted |
+| 62 | 2026-12-31 | [TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Retained as Standby](62-truenas-scale-on-beetle.md) | Accepted (amended 2026-12-31) |
 | 61 | 2026-12-27 | [HashiCorp Vault as the Fleet Secret Store — Azure Key Vault Replacement](61-hashicorp-vault-secret-store.md) | Accepted |
 | 60 | 2026-12-26 | [Deployment Authority Split — Ansible Owns Host State, a Control Plane Owns Container Workloads](60-ansible-hosts-control-plane-workloads.md) | Accepted |
 | 59 | 2026-12-26 | [Bitwarden Lite Implementation — Host, Database, Access, Exposure and Backup Decisions](59-bitwarden-lite-implementation.md) | Accepted |

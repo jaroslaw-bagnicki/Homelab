@@ -3,7 +3,11 @@
 **Date:** 2026-12-31  
 **Status:** Accepted (operator acceptance at PR #279 review, 2026-12-31)  
 **Supersedes:** [ADR 29](29-nas-backup-target-beetle-m3-omv.md) (the OS choice and the ML110-retirement consequence)  
-**Amends:** [ADR 31](31-static-address-scheme.md) (the ML110's `.210` occupancy)
+**Amends:** [ADR 31](31-static-address-scheme.md) (the ML110's `.210` occupancy)  
+**Amended:** 2026-12-31 — decision 5 **reversed at operator direction**: fleet integration
+(SSH CA host certificate + user-CA trust, Netdata child, Fluent Bit, `nas.internal`) **is**
+performed per runbook 62 §5; the shared base roles stay excluded; the update-overwrite risk is
+accepted and recorded in Consequences.
 
 ---
 
@@ -40,10 +44,13 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
    first workload backup. **After the re-pool, data previously on `md0` is unrecoverable** —
    operator-accepted risk (2026-12-31); no rollback copy is staged.
 4. **The cutover proceeds on 8 GB**; the 16 GB upgrade is a post-cutover follow-up.
-5. **The appliance tax is accepted**: `nas` leaves uniform Ansible management —
-   `playbook-nas.yml` must not run against TrueNAS. The monitoring/log-shipping exception stays
-   deferred to [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278); NUT rides
-   TrueNAS's native UPS service ([ADR 39](39-nut-host-native.md) unaffected).
+5. **Fleet integration is performed** per runbook 62 §5: step-ca SSH host certificate + fleet
+   user-CA trust, Netdata child streaming to the `pve1` parent, Fluent Bit shipping to
+   VictoriaLogs, and `nas.internal` exposure. The shared base roles still must not run against
+   TrueNAS (middleware owns `/etc`); the integrations are applied on top of the appliance and
+   **re-verified after every TrueNAS update** — sshd drop-ins and apt packages may be overwritten;
+   that risk is accepted (2026-12-31 reversal of the earlier exclusion). NUT rides TrueNAS's
+   native UPS service ([ADR 39](39-nut-host-native.md) unaffected).
 6. **No identity configuration at cutover** — the identity leg stays with #278;
    [ADR 34](34-lan-tls-only.md)'s encrypted-storage requirement still binds consumers when they
    re-point.
@@ -54,9 +61,12 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
   backup target; ADR 34's encrypted-storage requirement becomes a supported product feature once
   the identity leg lands.
 - **Appliance upgrades are whole-system events** — a failed TrueNAS upgrade takes the backup
-  target with it; config backups (runbook 62 §4) are the mitigation.
-- **An explicit automation exception for `nas`** — a role that "sort of runs" against an appliance
-  is worse than a documented exclusion; this ADR is that record.
+  target with it; config backups (runbook 62 §4) are the mitigation, and the §5 integrations
+  (sshd drop-in, apt-installed Netdata/Fluent Bit) must be **re-verified after every update** —
+  middleware may overwrite them; that risk is accepted (2026-12-31).
+- **Base roles stay excluded for `nas`** — the shared roles manage middleware-owned config, so
+  they must not run against TrueNAS; the §5 integrations are applied manually on top. A role that
+  "sort of runs" against an appliance is worse than a documented exclusion.
 - **8 GB sits at the documented floor** — performance risk accepted; the 16 GB upgrade is
   scheduled once the cutover is stable.
 - **After M2, data previously on `md0` is unrecoverable** — operator-accepted risk (2026-12-31);

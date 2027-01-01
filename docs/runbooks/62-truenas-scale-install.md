@@ -38,6 +38,8 @@
   hostname **`nas`**, admin access, pending updates applied, first-login hardening
   (HTTPS-only UI per [ADR 34](../decisions/34-lan-tls-only.md), dedicated admin account,
   config backup taken, native UPS secondary per [ADR 39](../decisions/39-nut-host-native.md)).
+- **Fleet integration** (§5): step-ca SSH host certificate + fleet user-CA trust, Netdata child
+  streaming to the `pve1` parent, Fluent Bit shipping to VictoriaLogs, `nas.internal` exposure.
 - **No pool, no share, no export, no identity configuration** — all M2 / #278.
 
 ## Status
@@ -49,6 +51,7 @@ Authored 2026-12-31, before execution — the checklist fills in as the install 
 - [ ] §2 Console-local first login done; TLS certificate issued before any network login; admin access hardened; pending updates applied
 - [ ] §3 Static IP `192.168.2.209` + hostname `nas` set and verified from the LAN
 - [ ] §4 First-login hardening complete (HTTPS-only UI, config backup offline, UPS secondary)
+- [ ] §5 Fleet integration done — SSH CA host cert + user-CA trust, Netdata child on the pve1 dashboard, Fluent Bit logs in VictoriaLogs, `nas.internal` answers
 - [ ] No pool created on the Seagates; no share/export/identity configured (M2 / #278)
 
 ---
@@ -202,14 +205,13 @@ confirm it still does; the `omv.internal` Caddy site re-point/rename is fleet pr
    `step-ca` leaf (that re-point is #278). Verify the **HTTP → HTTPS redirect** is enabled and
    nothing serves plaintext content; inspect the served certificate in the browser (IP SAN
    present).
-2. **SSH stays disabled** — the fleet's Ansible enrollment (`playbook-nas.yml`: `common →
+2. **Base roles stay excluded** — the fleet's Ansible enrollment (`playbook-nas.yml`: `common →
    security → nut_client → netdata`) **must not be run against TrueNAS**: the appliance replaces
    system files on update and the roles install Debian packages and manage systemd/UFW
-   (`fleetadm`, [ADR 28](../decisions/28-fleet-admin-account-and-key.md)). The Ansible exclusion
-   is settled by [ADR 62](../decisions/62-truenas-scale-on-beetle.md) (decision 5); the supported
-   access path and the monitoring/log-shipping exception remain with fleet propagation
-   ([#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278)) — until then the management
-   plane is **console + UI only**.
+   (`fleetadm`, [ADR 28](../decisions/28-fleet-admin-account-and-key.md)). SSH itself is enabled
+   in §5.1 with step-ca certificate trust (no password auth); the Ansible exclusion
+   is settled by [ADR 62](../decisions/62-truenas-scale-on-beetle.md) (decision 5) — until the
+   §5 integrations are done, the management plane is **console + UI only**.
 3. **Config backup** — save the system configuration file (System → General → Save Config on
    recent releases; confirm the path on the pinned version) after base configuration, and store
    it **offline** (CA kit / password manager) — an appliance config restores in minutes where a
@@ -229,13 +231,103 @@ confirm it still does; the `omv.internal` Caddy site re-point/rename is fleet pr
 5. **Leave the Seagates disconnected.** No pool, no dataset, no share, no export, no directory
    service, no Kerberos — all of that is M2 / #278.
 
-**Verify:** UI serves HTTPS only (plaintext port redirects, no content); SSH not listening;
-config backup file saved offline; **UPS verified from the Beetle itself** — the UI's UPS status
+**Verify:** UI serves HTTPS only (plaintext port redirects, no content); SSH not enabled yet
+(§5.1 enables it with certificate trust); config backup file saved offline; **UPS verified from the Beetle itself** — the UI's UPS status
 shows the secondary connected and `OL`, and the UPS service log (UI → Services → UPS, or
 `journalctl` in the console shell) shows it polling `ups@192.168.2.201:3493`. (Running
 `upsc ups@192.168.2.201` **on the Beetle**, if the pinned release ships it, proves reachability
 from the Beetle; running it from the LAN only proves the server answers, not that the Beetle is
 connected as a secondary client.)
+
+## 5. Fleet integration — SSH CA, Netdata, Fluent Bit, internal domain
+
+> ⚠ **Appliance caveat — accepted risk (ADR 62 decision 5, amended 2026-12-31).** TrueNAS
+> middleware owns `/etc` and regenerates it on UI changes and updates. Everything in this section
+> is applied **on top of** the appliance: re-verify each subsection after every TrueNAS update
+> and after any UI change to the affected service. apt-installed packages (Netdata, Fluent Bit)
+> are unsupported by iXsystems and may break on updates. The shared base roles
+> (`common`/`security`/`nut_client`/`netdata`/`fluentbit` via `playbook-nas.yml`) still must not
+> run against TrueNAS — this section applies only their SSH/monitoring/logging pieces manually.
+> Confirm exact UI paths and file locations on the pinned 25.10.10 at execution.
+
+### 5.1 SSH + step-ca host certificate
+
+1. **Enable the SSH service** — UI → Services → SSH (confirm the path on 25.10.10).
+2. **Re-enable `nas` in `ansible/inventory.ini`** (uncomment the `nas` line under `[physical]`) —
+   this restores the step-ca SSH host allow-list derivation
+   (`ansible/host_vars/ca.yml`: `step_ca_ssh_hosts = groups['physical'] + groups['proxmox_guests']`).
+   **Caution first:** check that no fleet playbook targets `groups['all']`/`['physical']` with the
+   base roles before re-enabling; if one does, use a dedicated inventory group and extend
+   `step_ca_ssh_hosts` in `host_vars/ca.yml` instead.
+3. **Rebuild the CA allow-list** — from the controller, with `AZURE_*` exported:
+   ```powershell
+   ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
+   ```
+4. **Issue the host certificate** — the fleet pattern ([runbook 40](40-deploy-ssh-certificates.md));
+   normally done by the `security` role's issuance tasks, applied manually here: on the controller,
+   sign the Beetle's `/etc/ssh/ssh_host_ed25519_key.pub` with the step-ca **`hosts` provisioner**
+   (password from the AKV secret `step-ca-ssh-hosts-password`), principals **`nas`, `nas.internal`,
+   `192.168.2.209`**; install the result as `/etc/ssh/ssh_host_ed25519_key-cert.pub` on the Beetle.
+   Confirm the exact `step ca sign` flags against runbook 40 at execution.
+5. **Trust the fleet user CA for operator logins** — drop-in
+   `/etc/ssh/sshd_config.d/99-homelab-hardening.conf` mirroring the `security` role template
+   (`ansible/roles/security/templates/99-homelab-hardening.conf.j2`): `TrustedUserCAKeys <fleet
+   user CA public key>`, `AuthorizedPrincipalsFile /etc/ssh/auth_principals/%u`, `HostCertificate
+   /etc/ssh/ssh_host_ed25519_key-cert.pub`, `PermitRootLogin prohibit-password`; plus
+   `/etc/ssh/auth_principals/<admin-user>` containing the operator principal (`jarek`, runbook 57
+   pattern) mapping to the §2 admin account. **Caveat:** middleware regenerates sshd config —
+   re-apply the drop-in after UI SSH changes and after every update; confirm 25.10.10 honors
+   `sshd_config.d`.
+6. **Renewal** — the fleet uses a SSHPOP renewal timer (`homelab-ssh-host-cert-renew`, runbook 40);
+   install the same unit/timer manually, or re-issue before expiry. Confirm at execution.
+
+**Verify:** `ssh-keygen -L -f /etc/ssh/ssh_host_ed25519_key-cert.pub` lists `nas`, `nas.internal`,
+`192.168.2.209`; an operator certificate (runbook 57 path) logs in as the §2 admin account;
+`sshd -T | grep -E 'hostcertificate|trustedusercakeys|authorizedprincipalsfile'` shows the drop-in
+active.
+
+### 5.2 Netdata child
+
+1. **Install the Netdata agent** on TrueNAS (apt; unsupported on the appliance — accepted risk;
+   confirm the install method on 25.10.10).
+2. **Configure streaming to the `pve1` parent** — `/etc/netdata/stream.conf` per the shared role's
+   contract (`ansible/roles/netdata/defaults/main.yml`): `enabled = yes`,
+   `destination = 192.168.2.201:19996:SSL` (the parent forces TLS), `api key = <from AKV secret
+   netdata-stream-api-key>`. Restart netdata.
+3. **Verify** — the `pve1` parent dashboard (`https://192.168.2.201:19999`) lists **`nas` at
+   hops=1** (runbook 31 pattern).
+
+### 5.3 Fluent Bit
+
+1. **Install Fluent Bit** (apt repo per the Debian codename, the shared role's pattern;
+   unsupported on the appliance — accepted risk).
+2. **Configure the store output** per the fleet contract (`ansible/roles/fluentbit/defaults/main.yml`,
+   ADR 35/36): journald input → VictoriaLogs HTTP output at **`192.168.2.214:9428`** (vtstack),
+   **TLS**, basic auth from the AKV secret `victorialogs-basic-auth-password`, filesystem buffering
+   per the role's contract.
+3. **Verify** — `nas` journald lines appear in VictoriaLogs (runbook 33/34 pattern).
+
+### 5.4 Internal domain — `nas.internal`
+
+1. **Direct access (primary)** — the Technitium `nas.internal` A record already points at
+   `192.168.2.209` (host record from the OMV era) and the §2 UI certificate carries DNS SAN
+   `nas.internal`: verify `curl https://nas.internal` from a LAN machine (expect the
+   self-signed-issuer warning only).
+2. **Edge-proxied access (fleet single-Caddy pattern, optional)** — add to `caddy_workload_sites`
+   in `ansible/host_vars/edge.yml`:
+   ```yaml
+   - name: nas.internal
+     upstream: "https://192.168.2.209:443"
+     tls_skip_verify: true
+   ```
+   and repoint the Technitium `nas.internal` A record from `.209` to `.240` (edge) so the name
+   resolves to the proxy; then run `ansible-playbook ansible/playbooks/playbook-caddy.yml --diff`
+   and verify `curl https://nas.internal` serves a **step-ca leaf**. (The OMV era used
+   `omv.internal` via edge + `nas.internal` direct; picking one name per path avoids DNS
+   ambiguity — decide at execution, rename under #278 if wanted.)
+
+**Verify:** `nas` appears on the `pve1` Netdata dashboard; `nas` logs arrive in VictoriaLogs; an
+operator SSH certificate logs in; `https://nas.internal` answers.
 
 ---
 
@@ -246,6 +338,7 @@ connected as a secondary client.)
 - [ ] §2 Console-local first login; TLS certificate (IP SAN `192.168.2.209` + DNS SAN `nas.internal`) issued before any network login; dedicated admin account created; pending updates applied; time synced
 - [ ] §3 Static `192.168.2.209` + hostname `nas`/`nas.internal` verified from the LAN
 - [ ] §4 HTTPS-only UI; SSH disabled; config backup offline; UPS secondary live
+- [ ] §5 Fleet integration verified — host cert lists nas/nas.internal/.209, operator cert login works, Netdata child visible on pve1, logs in VictoriaLogs, `nas.internal` answers
 - [ ] **No pool created on the Seagates; no share/export/identity configured** — M2 and #278 remain out of scope
 - [ ] No credential or secret committed anywhere in this repo
 
@@ -266,12 +359,11 @@ connected as a secondary client.)
 - **RAM upgrade 8 → 16 GB** — deferred (operator decision 2026-12-31); one free DDR4 SODIMM slot
   (CHA1); schedule once the cutover is stable. Re-check the TrueNAS hardware guide's RAM
   guidance at that point.
-- **Ansible exception for `nas`** — decided by [ADR 62](../decisions/62-truenas-scale-on-beetle.md)
-  (decision 5): `nas` is excluded from `playbook-nas.yml` — never run it against TrueNAS. The
-  **monitoring/log-shipping exception remains DEFERRED to
-  [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278)** (its owner) —
-  [ADR 27](../decisions/27-monitoring-strategy.md)/[ADR 36](../decisions/36-log-collector-fluentbit.md)
-  are not amended here. A silent exception is the one outcome to avoid (idea 17).
+- **Base roles stay excluded for `nas`** — decided by [ADR 62](../decisions/62-truenas-scale-on-beetle.md)
+  (decision 5, amended 2026-12-31): `playbook-nas.yml` must never run against TrueNAS; the §5
+  integrations are applied manually and **re-verified after every TrueNAS update** (middleware may
+  overwrite sshd drop-ins and apt packages — accepted risk). A silent exception is the one outcome
+  to avoid (idea 17).
 - **Runbook 32 rewrite + state docs** — #187 Record item (separate work, not this PR):
   rewritten runbook 32, `docs/overview.md` / `docs/hardware.md` updated when the cutover
   actually executes.
@@ -303,5 +395,6 @@ connected as a secondary client.)
 - [ADR 29 — NAS backup target, Beetle M-III (OMV)](../decisions/29-nas-backup-target-beetle-m3-omv.md) (the OS choice this supersedes) · [ADR 31 — static address scheme](../decisions/31-static-address-scheme.md) · [ADR 33 — fleet node hostnames](../decisions/33-fleet-node-hostnames.md) · [ADR 34 — LAN TLS-only](../decisions/34-lan-tls-only.md) · [ADR 37 — `.internal` name space](../decisions/37-lan-name-space-internal.md)
 - [ADR 55 — withdraw FreeIPA](../decisions/55-withdraw-freeipa-domain.md) · [ADR 56 — bare MIT KDC for Kerberized SMB](../decisions/56-mit-kdc-kerberized-smb.md) (identity leg, deferred) · [ADR 02 — backup strategy](../decisions/02-backup-strategy-restic-blob.md) (restic/B2 do not cover the Beetle's `md0`)
 - [ADR 39 — NUT host-native](../decisions/39-nut-host-native.md) · [runbook 29 — UPS graceful shutdown](29-nut-ups-shutdown.md) · [runbook 30 — NUT clients](30-deploy-nut-clients.md)
+- [Runbook 40 — SSH certificates](40-deploy-ssh-certificates.md) (host-cert issuance, renewal, sshd drop-in pattern) · [runbook 57 — Authentik SSH certs](57-authentik-stepca.md) (operator principal path) · [runbook 31 — Netdata](31-deploy-netdata.md) · [runbooks 33/34 — VictoriaLogs + Fluent Bit](33-deploy-victorialogs.md)
 - [Runbook 32 — Beetle OMV setup](32-beetle-m3-omv-setup.md) (the install this replaces; serial-not-letter discipline; §4d TLS pattern) · [runbook 38 — NAS disk replacement](38-nas-disk-replacement.md) · [runbook 23 — ML110 OMV setup](23-ml110-omv-setup.md) · [runbook 60 — Bitwarden](60-deploy-bitwarden.md) (credential custody)
 - Upstream: [TrueNAS SCALE documentation](https://www.truenas.com/docs/scale/) · [TrueNAS hardware guide](https://www.truenas.com/docs/scale/25.10/gettingstarted/scalehardwareguide/) (RAM floor) · [download](https://www.truenas.com/download/)
