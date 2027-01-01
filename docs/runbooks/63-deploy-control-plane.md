@@ -130,19 +130,17 @@ ansible-playbook ansible/playbooks/playbook-control.yml --diff
 - **`netdata`** — child streaming to the pve1 parent `192.168.2.201:19996` (RAM watch).
 - **`fluentbit`** — journald + container logs → VictoriaLogs (ADR 36).
 
-State docs in the same execution PR: `docs/overview.md` guests-on-pve2 row +
-`docs/hardware.md` per-node note. `control.internal` via `edge` Caddy + step-ca leaf
-(runbook 37 pattern) — ⚠ execution-PR change on `edge`, needed for the §3 CA URL.
+State docs in the same execution PR (AGENTS.md — "state docs stay current"):
+`docs/overview.md` guests-on-pve2 row + `docs/hardware.md` per-node note.
 
 Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` first
 (Ansible refuses to read `ansible.cfg` otherwise).
 
 **Verify gate §2:** playbook run clean; `ansible control -m ping` answers;
-`ssh fleetadm@192.168.2.219 'sudo ufw status'` active inside the guest; `control.internal`
-resolves.
+`ssh fleetadm@192.168.2.219 'sudo ufw status'` active inside the guest.
 
 > **Execution record — §2 (___)** · inventory/host_vars activated: ___ · playbook run
-> (changed/failed): ___ · state-docs PR: ___ · `control.internal`: ___ · gate: ___
+> (changed/failed): ___ · state-docs PR: ___ · gate: ___
 
 ## 3. Identity — passwordless per-node JWK provisioner ⏸ live-CA work
 
