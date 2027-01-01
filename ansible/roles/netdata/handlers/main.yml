@@ -1,5 +1,8 @@
 ---
 - name: Restart netdata
+  # 'always' so tagged runs (e.g. --tags smartctl / --tags upsd) still restart the
+  # agent when a feature task notifies this handler — handlers are tag-filtered too.
+  tags: [always]
   ansible.builtin.systemd_service:
     name: netdata
     state: restarted
