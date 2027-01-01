@@ -36,7 +36,7 @@ backup streams only, not `md0`.
    [runbook 62](../runbooks/62-truenas-scale-install.md).
 2. **The ML110 is retained as a powered-off standby**, amending ADR 29's retirement consequence
    and [ADR 31](31-static-address-scheme.md)'s `.210` rule (amendment recorded in ADR 31); the
-   re-address procedure lives in runbook 62 §3.
+   re-address procedure lives in runbook 62's Prerequisites (gate 1).
 3. **Delivery is milestone-gated**: M1 is non-destructive; the M2 destructive re-pool runs only
    after this ADR is Accepted **and** a staged, verified rollback copy of the `md0` working set
    exists (or its disposal is explicitly decided). After the re-pool, the rollback is that copy
@@ -56,7 +56,7 @@ backup streams only, not `md0`.
   backup target; ADR 34's encrypted-storage requirement becomes a supported product feature once
   the identity leg lands.
 - **Appliance upgrades are whole-system events** — a failed TrueNAS upgrade takes the backup
-  target with it; config backups (runbook 62 §8) are the mitigation.
+  target with it; config backups (runbook 62 §4) are the mitigation.
 - **An explicit automation exception for `nas`** — a role that "sort of runs" against an appliance
   is worse than a documented exclusion; this ADR is that record.
 - **8 GB sits at the documented floor** — performance risk accepted; the 16 GB upgrade is
