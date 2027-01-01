@@ -40,6 +40,8 @@
   config backup taken, native UPS secondary per [ADR 39](../decisions/39-nut-host-native.md)).
 - **Fleet integration** (§5): step-ca SSH host certificate + fleet user-CA trust, Netdata child
   streaming to the `pve1` parent, Fluent Bit shipping to VictoriaLogs, `nas.internal` exposure.
+- **API convergence** (§6): DB-tracked state converged via `ansible/workloads/truenas/` — the
+  API as single writer, re-runnable to correct manual drift.
 - **No pool, no share, no export, no identity configuration** — all M2 / #278.
 
 ## Status
@@ -52,6 +54,7 @@ Authored 2026-12-31, before execution — the checklist fills in as the install 
 - [ ] §3 Static IP `192.168.2.209` + hostname `nas` set and verified from the LAN
 - [ ] §4 First-login hardening complete (HTTPS-only UI, config backup offline, UPS secondary)
 - [ ] §5 Fleet integration done — SSH CA host cert + user-CA trust, Netdata child on the pve1 dashboard, Fluent Bit logs in VictoriaLogs, `nas.internal` answers
+- [ ] §6 API convergence run clean (`truenas-playbook.yml`); immediate re-run performs no PUTs
 - [ ] No pool created on the Seagates; no share/export/identity configured (M2 / #278)
 
 ---
@@ -164,7 +167,8 @@ execution — appliance screens move between versions.
 4. **Dedicated admin account** — create a named administrator user for day-to-day UI access
    (root stays break-glass), store the credential in the fleet password manager
    ([runbook 60](60-deploy-bitwarden.md)); enable MFA for the admin user if the pinned release
-   offers it for local users.
+   offers it for local users. API alternative: §6 (`truenas_admin_user`, password injected at
+   run time).
 5. **Updates** — apply all pending updates for the pinned release train (System → Update in the
    UI). **Appliance upgrades are whole-system events** ([idea 17](../ideas/17-truenas-vs-omv-nas-os.md)
    risks): take a config backup first (§4), and prefer staying on the release the ISO installed
@@ -189,6 +193,10 @@ Per [ADR 31](../decisions/31-static-address-scheme.md), the NAS owns `192.168.2.
   so the FQDN is **`nas.internal`** ([ADR 33](../decisions/33-fleet-node-hostnames.md) — the node
   is named for its fleet role; `omv` names the ML110's workload and is not reused).
 - Apply. The UI session drops — reconnect at **`https://192.168.2.209`**.
+
+> **API alternative:** hostname, domain and gateway converge via §6
+> (`ansible/workloads/truenas/`); the static interface IP stays manual until
+> `truenas_manage_interface` is verified against the live `/api/docs`.
 
 **Verify from a LAN workstation:** `ping 192.168.2.209`; `nslookup nas.internal` resolves via the
 fleet resolver (the Technitium `nas.internal` A record already points at `.209` from the OMV era —
@@ -227,7 +235,8 @@ confirm it still does; the `omv.internal` Caddy site re-point/rename is fleet pr
    manager ([runbook 60](60-deploy-bitwarden.md)) — **never embedded in this runbook**. The
    modified-sine pull-the-plug test for the Beetle's active-PFC
    supply ([runbook 29 §7](29-nut-ups-shutdown.md), [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117))
-   stays a follow-up — now testable against the TrueNAS UPS service.
+   stays a follow-up — now testable against the TrueNAS UPS service. API alternative: §6
+   (`truenas_ups.*`).
 5. **Leave the Seagates disconnected.** No pool, no dataset, no share, no export, no directory
    service, no Kerberos — all of that is M2 / #278.
 
@@ -253,6 +262,7 @@ connected as a secondary client.)
 ### 5.1 SSH + step-ca host certificate
 
 1. **Enable the SSH service** — UI → Services → SSH (confirm the path on 25.10.10).
+   API alternative: §6 (`truenas_ssh_enabled`).
 2. **Re-enable `nas` in `ansible/inventory.ini`** (uncomment the `nas` line under `[physical]`) —
    this restores the step-ca SSH host allow-list derivation
    (`ansible/host_vars/ca.yml`: `step_ca_ssh_hosts = groups['physical'] + groups['proxmox_guests']`).
@@ -329,6 +339,39 @@ active.
 **Verify:** `nas` appears on the `pve1` Netdata dashboard; `nas` logs arrive in VictoriaLogs; an
 operator SSH certificate logs in; `https://nas.internal` answers.
 
+## 6. API convergence — DB-tracked state via `ansible/workloads/truenas`
+
+The manual steps above are the fallback. The primary path for everything the
+middleware tracks in its **internal DB** is the API-driven workload recipe
+[`ansible/workloads/truenas/`](../../ansible/workloads/truenas/README.md) —
+the API is the same writer the UI uses, so it is the **single writer** for
+DB-tracked state and manual UI edits cannot silently drift from the
+repo-declared desired state:
+
+```powershell
+# Controller, repo root; nas un-commented in inventory (§5.1 step 2).
+$env:TRUENAS_API_KEY = "<from the secret store of record>"
+ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
+```
+
+- **Converges unconditionally:** hostname `nas`, domain `internal`, gateway
+  `192.168.2.1`, timezone `Etc/UTC` (§3); admin user create-if-missing (§2);
+  SSH service enable (§5.1); UPS secondary config + service (§4 item 4).
+- **Opt-in flags** (verify payload shapes against the live `/api/docs` first):
+  static interface IP (§3), nameservers, admin group membership — see the
+  workload README.
+- **Drift check:** re-run after any manual UI edit — drift in DB-tracked state
+  appears as a PUT; the report tasks read the state back as evidence.
+- **Transport:** REST `/api/v2.0` on the pinned 25.10.10 (deprecated upstream,
+  removed in 27.0 — WebSocket migration required before any 27.x upgrade);
+  preflight fails loud if REST is not served or the key is rejected.
+- **Honest status:** authored 2026-12-31, not yet executed against a live
+  appliance — ansible-lint and the first live run are due in the dev container
+  at M1 execution (see the workload README).
+
+**Verify:** first run converges; an immediate re-run performs no PUTs; the
+report tasks show hostname/domain/gateway/timezone as declared.
+
 ---
 
 ## Verification Checklist
@@ -339,6 +382,7 @@ operator SSH certificate logs in; `https://nas.internal` answers.
 - [ ] §3 Static `192.168.2.209` + hostname `nas`/`nas.internal` verified from the LAN
 - [ ] §4 HTTPS-only UI; SSH disabled; config backup offline; UPS secondary live
 - [ ] §5 Fleet integration verified — host cert lists nas/nas.internal/.209, operator cert login works, Netdata child visible on pve1, logs in VictoriaLogs, `nas.internal` answers
+- [ ] §6 API convergence verified — report tasks show the declared hostname/domain/gateway/timezone; re-run is a no-op
 - [ ] **No pool created on the Seagates; no share/export/identity configured** — M2 and #278 remain out of scope
 - [ ] No credential or secret committed anywhere in this repo
 

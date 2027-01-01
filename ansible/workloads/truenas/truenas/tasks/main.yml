@@ -1,0 +1,25 @@
+---
+# Role entrypoint. Every task is delegated to the controller: configuration
+# goes through the TrueNAS API, never over SSH.
+- name: Preflight — transport probe and API key check (fails loud, never silent)
+  ansible.builtin.include_tasks: preflight.yml
+
+- name: Converge general settings (hostname, domain, gateway, timezone)
+  ansible.builtin.include_tasks: general.yml
+
+- name: Ensure the admin user exists
+  ansible.builtin.include_tasks: users.yml
+
+- name: Converge services (SSH, UPS secondary)
+  ansible.builtin.include_tasks: services.yml
+
+- name: Converge the static interface address (opt-in, see defaults)
+  ansible.builtin.include_tasks: interface.yml
+  when: truenas_manage_interface | bool
+
+- name: Converge nameservers (opt-in, see defaults)
+  ansible.builtin.include_tasks: nameservers.yml
+  when: truenas_manage_nameservers | bool
+
+- name: Report the converged state
+  ansible.builtin.include_tasks: report.yml

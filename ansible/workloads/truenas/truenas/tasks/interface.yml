@@ -1,0 +1,58 @@
+---
+# Static interface address — OPT-IN ONLY (truenas_manage_interface, default
+# false). Two reasons: applying a static IP through the API drops the
+# connection mid-run, and the interface payload shape (aliases[] with
+# type/address/netmask vs ipv4_addresses[] + disable_dhcp) differs across
+# releases — it MUST be verified against the live /api/docs on 25.10.10 before
+# enabling. Until then runbook 62 §3 remains the manual procedure.
+# WARNING: enabling this changes the appliance address; run it from the
+# console session and expect the API session to drop.
+- name: Read the current interfaces
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/interface"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    return_content: true
+  register: truenas_interfaces
+  delegate_to: localhost
+
+- name: Resolve the target interface
+  ansible.builtin.set_fact:
+    truenas_interface: >-
+      {{ truenas_interfaces.json | selectattr('name', 'equalto', truenas_interface_name) | first | default({}) }}
+  delegate_to: localhost
+
+- name: Assert the interface exists
+  ansible.builtin.assert:
+    that:
+      - truenas_interface | length > 0
+    fail_msg: "Interface '{{ truenas_interface_name }}' not found — confirm the name at the console (research 32 records enp0s31f6, but verify)."
+  delegate_to: localhost
+
+- name: Converge the static address on drift
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/interface/{{ truenas_interface.id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    body_format: json
+    body: >-
+      {{ truenas_interface | combine({
+           'dhcp': false,
+           'aliases': [
+             {
+               'type': 'IPV4',
+               'address': truenas_interface_address,
+               'netmask': truenas_interface_netmask | int
+             }
+           ] | union(truenas_interface.aliases | default([]) | rejectattr('type', 'equalto', 'IPV4') | list)
+         }) }}
+    status_code: 200
+  register: truenas_interface_put
+  delegate_to: localhost
+  when: >-
+    (truenas_interface.aliases | default([]) | selectattr('type', 'equalto', 'IPV4') | map(attribute='address') | list)
+    != [truenas_interface_address] or truenas_interface.dhcp | default(true) | bool

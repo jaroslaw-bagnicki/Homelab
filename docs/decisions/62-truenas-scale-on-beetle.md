@@ -8,6 +8,10 @@
 (SSH CA host certificate + user-CA trust, Netdata child, Fluent Bit, `nas.internal`) **is**
 performed per runbook 62 §5; the shared base roles stay excluded; the update-overwrite risk is
 accepted and recorded in Consequences.
+**Amended:** 2026-12-31 — DB-tracked state is converged via the API-driven recipe
+`ansible/workloads/truenas/` (runbook 62 §6): the API is the single writer for middleware state,
+re-runnable to correct manual drift; REST transport on the 25.10 pin, WebSocket migration
+required before any 27.x upgrade.
 
 ---
 

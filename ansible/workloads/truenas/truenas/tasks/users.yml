@@ -1,0 +1,52 @@
+---
+# Admin user — created only if missing. The password is used solely on create,
+# is never logged (no_log on the create task) and never committed; inject it at
+# run time from the secret store of record. Existing users are never modified
+# (password rotation is a separate, deliberate operation).
+- name: Read the current users
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/user"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    return_content: true
+  register: truenas_users
+  delegate_to: localhost
+
+- name: Assert a password is available when the user must be created
+  ansible.builtin.assert:
+    that:
+      - truenas_admin_password | length > 0 or truenas_admin_user in (truenas_users.json | map(attribute='username') | list)
+    fail_msg: >-
+      truenas_admin_password is empty and the user does not exist yet. Inject
+      the password at run time from the secret store of record (never commit
+      it), or create the user once manually per runbook 62 §2.
+  delegate_to: localhost
+
+- name: Create the admin user if missing
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/user"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    body_format: json
+    body:
+      username: "{{ truenas_admin_user }}"
+      full_name: "{{ truenas_admin_user }}"
+      password: "{{ truenas_admin_password }}"
+      shell: "/bin/bash"
+      home: "/home/{{ truenas_admin_user }}"
+      home_mode: "750"
+      locked: false
+      password_disabled: false
+    status_code: 200
+  register: truenas_user_create
+  delegate_to: localhost
+  no_log: true
+  when: truenas_admin_user not in (truenas_users.json | map(attribute='username') | list)
+
+- name: Ensure admin group membership (opt-in, see defaults)
+  ansible.builtin.include_tasks: admin_group.yml
+  when: truenas_manage_admin_group | bool

@@ -1,0 +1,68 @@
+---
+# truenas role — defaults. Desired state for DB-tracked config lives here (or in
+# host_vars/nas.yml overrides); the role converges it through the TrueNAS API.
+
+# --- Connection -------------------------------------------------------------
+# REST transport on the pinned 25.10.10. Upstream status: REST /api/v2.0 is
+# DEPRECATED since 25.04 (daily appliance alerts on use from 25.10.1) and is
+# REMOVED in 27.0 (WebSocket JSON-RPC 2.0 only). Preflight fails loud if REST
+# is not served; the WebSocket migration is required before any 27.x upgrade —
+# see README.md "Transport".
+truenas_host: "192.168.2.209"
+truenas_port: 443
+truenas_api_base: "https://{{ truenas_host }}:{{ truenas_port }}/api/v2.0"
+# Injected from the controller environment (TRUENAS_API_KEY) by the playbook.
+# Create the key once in the UI, keep it in the secret store of record.
+truenas_api_key: ""
+# The §2 UI certificate is self-signed; set true (with a CA bundle) once the
+# UI serves a step-ca leaf.
+truenas_validate_certs: false
+
+# --- General settings (converged unconditionally) ---------------------------
+truenas_hostname: "nas"
+truenas_domain: "internal"
+truenas_ipv4_gateway: "192.168.2.1"
+truenas_timezone: "Etc/UTC"
+
+# Nameservers — OFF by default: the REST payload shape (flat nameserver1..3 vs
+# a nameservers list) must be verified against the live /api/docs on 25.10.10
+# before enabling. Fleet resolver is 192.168.2.240 (edge, ADR 40).
+truenas_manage_nameservers: false
+truenas_nameservers: ["192.168.2.240"]
+
+# --- Admin user --------------------------------------------------------------
+# Created only if missing; the password is used solely on create, is never
+# logged (no_log) and never committed — inject it at run time from the secret
+# store of record. Must match the account chosen in runbook 62 §2.
+truenas_admin_user: "netadmin"
+truenas_admin_password: ""
+# Group membership — OFF by default: the group payload's member field shape
+# (names vs ids) must be verified against the live /api/docs first.
+truenas_manage_admin_group: false
+truenas_admin_groups: ["builtin_administrators"]
+
+# --- Services ---------------------------------------------------------------
+truenas_ssh_enabled: true
+truenas_ups_enabled: true
+# UPS secondary of the host-native NUT server on pve1 (ADR 39, runbook 30
+# pattern). Field names follow the long-stable TrueNAS UPS schema; verify
+# against the live /api/docs at first execution. Credentials come from the
+# secret store of record at run time — never committed, never logged.
+truenas_ups:
+  mode: "SLAVE"
+  identifier: "ups"
+  remotehost: "192.168.2.201"
+  remoteport: 3493
+  user: ""
+  password: ""
+  shutdown: "LOWBATT"
+
+# --- Static interface address ------------------------------------------------
+# OFF by default, deliberately: applying a static IP through the API drops the
+# connection mid-run, and the interface payload shape (aliases[] vs
+# ipv4_addresses[]) must be verified against the live /api/docs on 25.10.10
+# first. Until enabled, runbook 62 §3 remains the manual procedure.
+truenas_manage_interface: false
+truenas_interface_name: "enp0s31f6"
+truenas_interface_address: "192.168.2.209"
+truenas_interface_netmask: 24

@@ -1,0 +1,69 @@
+---
+# General settings — GET -> merge desired keys over the live response -> PUT
+# only on drift. Starting the payload from the live GET preserves fields this
+# role does not manage, so convergence never clobbers unrelated middleware state.
+- name: Read the current network configuration
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/network/configuration"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    return_content: true
+  register: truenas_net_current
+  delegate_to: localhost
+
+- name: Build the desired network configuration (merge over live state)
+  ansible.builtin.set_fact:
+    truenas_net_desired: >-
+      {{ truenas_net_current.json | combine({
+           'hostname': truenas_hostname,
+           'domain': truenas_domain,
+           'ipv4gateway': truenas_ipv4_gateway
+         }) }}
+  delegate_to: localhost
+
+- name: Converge the network configuration on drift
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/network/configuration"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    body_format: json
+    body: "{{ truenas_net_desired }}"
+    status_code: 200
+  register: truenas_net_put
+  delegate_to: localhost
+  when: truenas_net_desired != truenas_net_current.json
+
+- name: Read the current general settings
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/system/general"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    return_content: true
+  register: truenas_general_current
+  delegate_to: localhost
+
+- name: Build the desired general settings (merge over live state)
+  ansible.builtin.set_fact:
+    truenas_general_desired: >-
+      {{ truenas_general_current.json | combine({'timezone': truenas_timezone}) }}
+  delegate_to: localhost
+
+- name: Converge the general settings on drift
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/system/general"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    body_format: json
+    body: "{{ truenas_general_desired }}"
+    status_code: 200
+  register: truenas_general_put
+  delegate_to: localhost
+  when: truenas_general_desired != truenas_general_current.json
