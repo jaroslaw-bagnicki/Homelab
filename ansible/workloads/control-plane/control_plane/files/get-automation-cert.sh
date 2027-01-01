@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mints a short-lived `automation`-principal SSH certificate on the `control` guest
-# using the per-node JWK provisioner (ADR 63 decision 3): no password file, no
+# using the single `automation` JWK provisioner re-keyed to this node (ADR 63 decision 3): no password file, no
 # AKV/Vault read. JWK provisioners cannot RENEW SSH certificates (smallstep docs) —
 # expiry means re-mint, never renew.
 #
@@ -9,7 +9,9 @@
 #   - Operator session start: `sudo /usr/local/sbin/get-automation-cert.sh` mints an
 #     ≤ 8 h day-pass into /etc/control-plane/ssh/ (group-readable root:fleetadm);
 #     the fleetadm session uses it via the ssh_config.d drop-in. Re-mint if a
-#     session runs past the lifetime; after expiry outbound SSH fails closed.
+#     session runs past the lifetime; after expiry the automation identity fails closed
+#     (other explicitly loaded identities, e.g. agent-ai break-glass, remain usable —
+#     the identity separation is procedural, not ssh-config-enforced).
 #   - Drift service run: the unit sets CONTROL_PLANE_SSH_DIR to its own root-only
 #     dir and mints via ExecStartPre, deleting the day-pass via ExecStopPost — the
 #     cert exists only during the run and never collides with a session day-pass.

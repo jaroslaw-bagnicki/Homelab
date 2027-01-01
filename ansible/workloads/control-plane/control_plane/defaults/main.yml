@@ -29,21 +29,22 @@ control_plane_repo_branch: main
 control_plane_venv_path: /opt/control-venv
 control_plane_ansible_core_pin: "ansible-core==2.22.*"
 
-# Collection Python requirements, read from the daily-run user's collections tree
-# (galaxy installs there — ansible.cfg sets no collections_path) and installed into
-# the root-owned venv. azure.azcollection ships its pins as requirements-azure.txt.
-control_plane_collection_python_requirements:
-  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/azure/azcollection/requirements-azure.txt"
-  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
+# Key Vault Python surface for the controller — curated pins mirroring
+# .devcontainer/scripts/setup-ansible.sh. NOT the collection's full
+# requirements-azure.txt: it pins azure-cli-core plus ~55 packages including
+# uamqp (a C extension with no wheel for some Pythons) — the install aborts and
+# Key Vault lookups then die with "name 'azure_cloud' is not defined".
+control_plane_keyvault_python_pins:
+  - azure-identity==1.7.0
+  - azure-core==1.28.0
+  - azure-keyvault==4.2.0
+  - azure-mgmt-keyvault==10.0.0
 
-# Mirrors ansible/requirements.yml — the idempotency guard for the collection
-# install task compares this list against `ansible-galaxy collection list`.
-control_plane_required_collections:
-  - azure.azcollection
-  - oxlorg.opnsense
-  - community.docker
-  - ansible.posix
-  - community.general
+# Remaining collection Python requirements, read from the daily-run user's
+# collections tree (galaxy installs there — ansible.cfg sets no collections_path)
+# and installed into the root-owned venv.
+control_plane_collection_python_requirements:
+  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
 
 # Wrapper + key custody paths (ADR 63 decision 3). Split-custody model (operator
 # ruling, runbook 63 §3): the JWK private key — the long-lived minting credential

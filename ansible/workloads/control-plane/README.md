@@ -51,7 +51,8 @@ standing re-issue timer** — a valid certificate exists only when needed:
 
 - **Operator session**: `sudo /usr/local/sbin/get-automation-cert.sh` at session
   start mints an ≤ 8 h day-pass into `/etc/control-plane/ssh/`; re-mint if a session
-  runs past the lifetime. After expiry, outbound SSH fails closed until the next mint.
+  runs past the lifetime. After expiry, the automation identity fails closed until the
+  next mint (other explicitly loaded identities remain usable — separation is procedural).
 - **Drift service**: mints per run into its own root-only dir
   (`/etc/control-plane/ssh-drift/`, via `ExecStartPre` + `CONTROL_PLANE_SSH_DIR`
   override) and deletes the day-pass via `ExecStopPost` — the cert exists only

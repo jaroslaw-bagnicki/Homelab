@@ -5,20 +5,25 @@
 > Komodo co-location is phase 4 — future runbook after #265 validation.
 > Analysis: [research 66](../research/66-ansible-control-node.md).
 > No real secret in this runbook — the JWK private key is generated on the guest at
-> execution and never committed. Status: ⏳ executing 2027-01-01 — §1 done ✅, §2 next.
+> execution and never committed. Status: ⏸ paused 2027-01-01 after §3 + `control.internal`
+> registration — next: revocation drill (planned maintenance), §4 (with/after #269), §5 cutover.
 
 ## What
 
 One unprivileged Debian 13 LXC on `pve2` — hostname `control`, CTID 219 / `192.168.2.219`
 (LXC guests take `210–229`, VM guests `250–254`; ID = last octet per
 [ADR 31](../decisions/31-static-address-scheme.md)) — co-hosting the Ansible host-state
-control node and (later) the Komodo workload control plane, with a passwordless per-node
-JWK SSH identity and Vault AppRole secrets. The workstation stays break-glass.
+control node and (later) the Komodo workload control plane, with a passwordless machine
+identity — the single `automation` provisioner re-keyed to a JWK generated on `control` —
+and Vault AppRole secrets. The workstation stays break-glass.
 
 ## Prerequisites
 
-- [x] Workstation fleet session loaded (`Initialize-HomelabFleetSession.ps1` — automation
-      certificate + AKV principal)
+- [x] Access model current (2027-01-01): routine Ansible runs from `control` (session
+      ritual, §3); workstation `automation` minting was retired at the §3 re-key —
+      workstation emergency/agent sessions use `agent-ai`
+      (`Get-HomelabSshAgentCert.ps1 -Agent <name>`), human login uses the `jarek` OIDC
+      certificate, break-glass = fleet key
 - [x] CTID/address: **219 / .219** — free per `pct list` on both nodes
 - [ ] ⏸ RULING — §4 timing: secrets with/after #269 (recommended, LAN-only from day one)
       or interim Azure SP on `control` — record in §4's execution record + #281
@@ -114,9 +119,10 @@ certificate works after §2).
 
 ## 2. Ansible base provision ✅ done 2027-01-01
 
-Enroll the guest: uncomment `control ansible_host=192.168.2.219 ansible_user=fleetadm`
-in `ansible/inventory.ini` (`[proxmox_guests]`) and activate `ansible/host_vars/control.yml`
-(both currently commented out). Then from the repo root on a LAN workstation:
+Verify the guest is enrolled (activated at execution 2027-01-01 — verify, do not
+duplicate): `control ansible_host=192.168.2.219 ansible_user=fleetadm` active in
+`ansible/inventory.ini` (`[proxmox_guests]`) and `ansible/host_vars/control.yml` present.
+Then from the repo root on a LAN workstation:
 
 ```powershell
 ansible-playbook ansible/playbooks/playbook-control.yml --diff
@@ -266,7 +272,9 @@ sudo /usr/local/sbin/get-automation-cert.sh   # mint ≤ 8 h day-pass (root read
 ansible-playbook … --diff                     # bare — operator watches live
 ```
 
-After expiry outbound SSH fails closed until the next mint. The drift service mints per
+After expiry the `automation` identity fails closed until the next mint (other explicitly
+loaded identities — e.g. an `agent-ai` break-glass cert — remain usable per the identity
+split; separation is procedural, not ssh-config-enforced). The drift service mints per
 run into its own root-only `/etc/control-plane/ssh-drift/` and deletes the pass after.
 
 **Revocation drill** — with one provisioner, removal stops ALL Ansible minting
@@ -283,10 +291,12 @@ sudo /usr/local/sbin/get-automation-cert.sh   # on control — must now FAIL
 ```
 
 **Verify gate §3:** mint succeeds; `id-cert.pub` exists (0644, group `fleetadm`); fleetadm
-SSH to lab works with principal `automation`; with no minted cert outbound SSH fails
-closed; non-root wrapper run refuses loudly; `step ca provisioner list` on `ca` shows
-exactly one Ansible provisioner (`automation`); after the drill, new mints fail and
-existing certs die within ≤ 8 h.
+SSH to lab works with principal `automation`; with no minted cert the `automation`
+identity fails closed (other explicitly loaded identities — e.g. an `agent-ai`
+break-glass cert — remain usable per the identity split; the separation is procedural:
+which cert is minted and loaded, not enforced by the ssh config); non-root wrapper run
+refuses loudly; `step ca provisioner list` on `ca` shows exactly one Ansible provisioner
+(`automation`); after the drill, new mints fail and existing certs die within ≤ 8 h.
 
 > **Execution record — §3 (2027-01-01)** · re-key PR: this branch (PR pending) ·
 > custody ruling confirmed: split custody — JWK 0600 root on `control`, cert

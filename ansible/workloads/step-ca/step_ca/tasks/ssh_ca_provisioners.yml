@@ -207,6 +207,59 @@
       changed_when: true
       environment:
         STEPPATH: /etc/step-ca
+  rescue:
+    # Rollback: re-register the previous public keys (slurped from the live
+    # ca.json before the re-key) so a transient remove/add failure cannot leave
+    # the one Ansible provisioner absent fleet-wide. Only runs when the remove
+    # actually happened; the run then fails loudly — re-run after fixing the
+    # public_jwk metadata (the re-run converges and restarts the CA).
+    - name: Write the previous public JWK files (rollback)
+      ansible.builtin.copy:
+        content: "{{ (step_ca_existing_provisioners | selectattr('name', 'equalto', item.name) | first).key | to_json }}\n"
+        dest: "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.rollback.pub.json"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ step_ca_ssh_rekey }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: step_ca_ssh_rekey_removed is defined and step_ca_ssh_rekey_removed is changed
+
+    - name: Re-add the previous-key provisioners (rollback)
+      ansible.builtin.command:
+        argv:
+          - step
+          - ca
+          - provisioner
+          - add
+          - "{{ item.name }}"
+          - --type
+          - JWK
+          - --public-key
+          - "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.rollback.pub.json"
+          - --ca-url
+          - "{{ step_ca_ssh_ca_url }}"
+          - --root
+          - /etc/step-ca/certs/root_ca.crt
+          - --admin-provisioner
+          - admin
+          - --admin-password-file
+          - /etc/step-ca/secrets/password
+      loop: "{{ step_ca_ssh_rekey }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: step_ca_ssh_rollback
+      changed_when: true
+      environment:
+        STEPPATH: /etc/step-ca
+      when: step_ca_ssh_rekey_removed is defined and step_ca_ssh_rekey_removed is changed
+
+    - name: Fail the run — re-key aborted, previous keys restored
+      ansible.builtin.fail:
+        msg: >-
+          Re-key failed for {{ step_ca_ssh_rekey | map(attribute='name') | list | join(', ') }};
+          the previous public keys were re-registered (rollback). Fix the public_jwk
+          metadata in the step_ca defaults and re-run.
   always:
     - name: Remove the temporary SSH provisioner key files
       ansible.builtin.file:

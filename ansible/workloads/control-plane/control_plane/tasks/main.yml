@@ -67,17 +67,6 @@
     - ansible-playbook
     - ansible-galaxy
 
-- name: Read the installed fleet collections (idempotency guard for the install below)
-  become: true
-  become_user: "{{ control_plane_run_user }}"
-  ansible.builtin.command:
-    argv:
-      - "{{ control_plane_venv_path }}/bin/ansible-galaxy"
-      - collection
-      - list
-  register: control_plane_collection_list
-  changed_when: false
-
 - name: Install the fleet collections as the daily-run user (their default collections path — ansible.cfg sets no collections_path)
   become: true
   become_user: "{{ control_plane_run_user }}"
@@ -88,14 +77,17 @@
       - install
       - -r
       - "{{ control_plane_repo_path }}/ansible/requirements.yml"
-  when: >-
-    (control_plane_required_collections | difference(
-      control_plane_collection_list.stdout_lines
-      | select('match', '^[a-z0-9]+\\.')
-      | map('split', ' ') | map('first') | list)) | length > 0
-  changed_when: true
+  register: control_plane_collection_install
+  # galaxy reconciles installed versions against the requirements.yml pins itself;
+  # with everything satisfied it prints "Nothing to do." — changed only on real installs
+  changed_when: "'Nothing to do' not in control_plane_collection_install.stdout"
 
-- name: Install collection Python requirements into the venv (azure.azcollection pins, httpx for oxlorg.opnsense)
+- name: Install the Key Vault Python requirements into the venv (curated pins — see defaults)
+  ansible.builtin.pip:
+    name: "{{ control_plane_keyvault_python_pins }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+
+- name: Install the remaining collection Python requirements into the venv (httpx for oxlorg.opnsense)
   ansible.builtin.pip:
     requirements: "{{ item }}"
     virtualenv: "{{ control_plane_venv_path }}"
