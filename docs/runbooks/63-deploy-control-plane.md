@@ -176,7 +176,13 @@ step_ca_ssh_external_provisioners:
 ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
 ```
 
-⚠ the registration command inside the role tasks is verified against the live CLI.
+The extended role's tasks run this on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`).
+Exact command shape — the extension from step 0 does not exist yet, so flags are confirmed
+at execution by running `step ca provisioner add --help` on `ca`:
+
+```sh
+step ca provisioner add control-node --type JWK --key <public JWK from step 2>
+```
 
 **4. Deploy the tooling recipe** — from the workstation, then self-applied from `control`:
 
