@@ -35,9 +35,9 @@ Two things have moved since:
 | Block | Class | Members |
 |---|---|---|
 | `200–209` | physical nodes | `lab` M910q `.200` · `pve1` Wyse 5070 `.201` · `pve2` OptiPlex 7050 `.202` · `.203–.208` free · Beetle NAS `.209` |
-| `210–229` | PVE LXC guests (any node) | in use: LXC 214 `vtstack` `.214` · LXC 215 `ca` `.215` · LXC 217 `pwdman` `.217` · LXC 218 `vault` `.218` · LXC 219 `control` `.219` · free: `.210–.213`, `.216`, `.220–.229` |
+| `210–229` | PVE LXC guests (any node) | in use: LXC 214 `vtstack` `.214` · LXC 215 `ca` `.215` · LXC 217 `pwdman` `.217` · LXC 218 `vault` `.218` · LXC 219 `control` `.219` · free: `.210–.213`, `.220–.229` (`.216` reserved for the `auth` re-address) |
 | `230–249` | non-PVE infrastructure (existing assignments) | TL-SG108E switch `.230` · `edge` Wyse 3040 `.240` |
-| `250–254` | PVE VM guests (any node; `.255` broadcast) | free — VMs take these when built. Note: LXC 250 `auth` currently sits in this range and is misplaced under this scheme (re-addressing = restore under a new ID, separate change) |
+| `250–254` | PVE VM guests (any node; `.255` broadcast) | free — VMs take these when built. Note: LXC 250 `auth` was placed here by mistake; it will be re-addressed to `.216` (LXC pool) as a separate change (restore under a new ID). Until then it remains at `.250` |
 
 The ID and the address are **the same number** — `VM 210` is `.210`, `LXC 214` is `.214` — so
 neither needs a lookup or an offset. Everything else stays on mesh DHCP. The IDs are assigned while
@@ -56,7 +56,7 @@ is a restore, not an edit.
   *(Amended 2026-12-31 — the amendment note below overrides the original retirement rule.)*
 - **The numbering follows the addresses, not a shared counter.** Guest pools are shared across
   nodes — a third hypervisor draws from the same `210–229` (LXC) and `250–254` (VM) pools. Pool
-  capacity: 20 LXC addresses (14 free at 2027-01-01) and 5 VM addresses (all free).
+  capacity: 20 LXC addresses (13 free at 2027-01-01, `.216` reserved for the `auth` re-address) and 5 VM addresses (all free).
 - **The address and the ID move together.** Re-addressing a guest means changing its ID as well, and
   Proxmox has no in-place ID change — the guest is restored under the new ID. Accepted because the
   addresses are stable by design: it is the price of the identity.
