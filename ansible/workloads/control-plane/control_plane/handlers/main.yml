@@ -1,0 +1,18 @@
+---
+# Handlers for the control-plane tooling role (ADR 63 / #281).
+
+- name: Reload systemd and enable the cert timer
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: control-automation-cert.timer
+    enabled: true
+    state: restarted
+  when: control_plane_cert_timer_enabled | bool
+
+- name: Reload systemd and enable the drift timer
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: control-drift-check.timer
+    enabled: true
+    state: restarted
+  when: control_plane_drift_timer_enabled | bool

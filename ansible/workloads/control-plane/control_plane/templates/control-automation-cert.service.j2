@@ -1,0 +1,7 @@
+[Unit]
+Description=Re-issue the control-plane automation SSH certificate (ADR 63 decision 3)
+# JWK provisioners cannot renew SSH certs — this re-issues before expiry.
+
+[Service]
+Type=oneshot
+ExecStart={{ control_plane_wrapper_path }} {{ control_plane_provisioner_name }}

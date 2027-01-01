@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily fleet drift report timer (disabled until runbook 63 §5 cutover)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

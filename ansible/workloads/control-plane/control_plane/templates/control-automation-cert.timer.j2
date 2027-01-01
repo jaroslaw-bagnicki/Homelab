@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-issue timer for the control-plane automation certificate (6 h cadence vs 8 h lifetime)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec={{ control_plane_cert_timer_interval }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

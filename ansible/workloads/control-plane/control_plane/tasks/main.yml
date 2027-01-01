@@ -1,0 +1,100 @@
+---
+# Control-plane tooling (ADR 63 / #281). ⚠ AUTHORED, NOT EXECUTED — package names,
+# step CLI syntax and collection requirement paths are verified against the live
+# guest at execution (runbook 63 §3). Idempotency notes are marked where a task
+# needs an execution-time check.
+
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-venv
+      - git
+      # ⚠ step CLI package/source on Debian 13 verified at execution
+      # (smallstep APT repo, per runbook 35's install pattern).
+      - step-cli
+    state: present
+    update_cache: true
+
+- name: Clone the Homelab repo on the guest
+  ansible.builtin.git:
+    repo: "{{ control_plane_repo_url }}"
+    dest: "{{ control_plane_repo_path }}"
+    version: "{{ control_plane_repo_branch }}"
+    force: true
+
+- name: Create the ansible venv and install ansible-core
+  ansible.builtin.pip:
+    name: "{{ control_plane_ansible_core_pin }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+    virtualenv_command: python3 -m venv
+
+- name: Install the fleet collections from the repo requirements
+  ansible.builtin.command:
+    argv:
+      - "{{ control_plane_venv_path }}/bin/ansible-galaxy"
+      - collection
+      - install
+      - -r
+      - "{{ control_plane_repo_path }}/ansible/requirements.yml"
+  # ⚠ galaxy has no clean check mode — make this idempotent at execution
+  # (compare `ansible-galaxy collection list` against requirements.yml).
+  changed_when: true
+
+- name: Install collection Python requirements (azure.azcollection pins, httpx for oxlorg.opnsense)
+  ansible.builtin.pip:
+    requirements: "{{ item }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+  loop: "{{ control_plane_collection_python_requirements }}"
+  # ⚠ requirements.txt paths verified at execution. No failed_when override: a missing
+  # pin file fails the run loudly — a silent skip is how the azure lookup runtime
+  # break happened (requirements.yml comment).
+
+- name: Create the key custody directory (0600 root content placed at execution per the #281 ruling)
+  ansible.builtin.file:
+    path: "{{ control_plane_key_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Deploy the automation-certificate wrapper
+  ansible.builtin.copy:
+    src: get-automation-cert.sh
+    dest: "{{ control_plane_wrapper_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the certificate re-issue service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - control-automation-cert.service
+    - control-automation-cert.timer
+  notify: Reload systemd and enable the cert timer
+
+- name: Deploy the drift-report service and timer (disabled until cutover)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - control-drift-check.service
+    - control-drift-check.timer
+  when: control_plane_drift_timer_enabled | bool
+  notify: Reload systemd and enable the drift timer
+
+- name: Enable the certificate re-issue timer now
+  ansible.builtin.systemd:
+    name: control-automation-cert.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: control_plane_cert_timer_enabled | bool

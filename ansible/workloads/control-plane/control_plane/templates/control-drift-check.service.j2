@@ -1,0 +1,8 @@
+[Unit]
+Description=Fleet drift report from the control plane (--check only, redacted — CR round 1 on PR #280)
+# ⚠ Scope and redaction filter decided at runbook 63 §5 execution: unattended --diff
+# can expose secret values and must never reach VictoriaLogs via fluentbit.
+
+[Service]
+Type=oneshot
+ExecStart={{ control_plane_venv_path }}/bin/ansible-playbook {{ control_plane_drift_playbook }} --check
