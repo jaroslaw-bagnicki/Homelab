@@ -30,6 +30,7 @@ technitium_records:
   - { name: "nas.internal", ip: "192.168.2.209" }
   - { name: "ca.internal", ip: "192.168.2.215" }
   - { name: "vtstack.internal", ip: "192.168.2.214" }
+  - { name: "pwdman.internal", ip: "192.168.2.217" }
   # Service names the wildcard cannot cover would go here (the CA must be explicit);
   # everything else under `.internal` resolves to the edge proxy.
   - { name: "netdata.internal", ip: "192.168.2.240" }
