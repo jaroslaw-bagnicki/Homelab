@@ -38,16 +38,22 @@ control_plane/
 ## Identity flow (ADR 63 decision 3)
 
 `control` holds the per-node JWK private key (`/etc/control-plane/automation.jwk`,
-0600 root by default until a TPM-backed signer is proven — custody ruling in #281).
-The wrapper mints a JWT with that key (`step ca token --ssh`) and signs an SSH key
-into an `automation`-principal certificate (`step ssh certificate --token <JWT>`).
-Two modes (CR round 1 redesign — systemd services have no ssh-agent):
+**0600 root** — the long-lived minting credential ADR 63's custody gate covers;
+custody ruling in #281). The wrapper — which **must run as root** (the timer does;
+manual mints via `sudo`; it refuses non-root) — mints a JWT with that key
+(`step ca token --ssh`) and signs an SSH key into an `automation`-principal
+certificate (`step ssh certificate --token <JWT>`).
 
-- **default (on-disk)** — key+cert written to `/etc/control-plane/ssh/` (0700 root);
-  outbound SSH (including systemd units) uses them via the deployed
-  `/etc/ssh/ssh_config.d/10-control-automation.conf` drop-in. This is the timer mode.
-- **`--agent`** — interactive operator mode: ephemeral key in `/dev/shm`, `ssh-add`
-  into the caller's agent (the `Get-HomelabSshAutomationCert.ps1` pattern).
+**Split-custody model** (CR round 2 on PR #282, operator ruling "Option C"): the
+certificate **derivatives** (≤ 8 h, refreshed every 6 h by the root timer) are
+**group-readable root:fleetadm** — `/etc/control-plane/ssh/` dir 0750, key 0640,
+cert 0644 — so daily Ansible runs as `fleetadm` and systemd units (no ssh-agent)
+authenticate via the deployed `/etc/ssh/ssh_config.d/10-control-automation.conf`
+drop-in. The former `--agent` mode was removed: an interactive fleetadm shell cannot
+read the root-only JWK, and interactive use does not need to mint — it uses the
+drop-in certificate. ⚠ ADR 63's published "0600 root file custody" wording is read
+as gating the JWK; a stricter reading is an ADR amendment (runbook 63 §3 records the
+ruling in #281).
 
 The public JWK is registered on `ca` as a dedicated provisioner whose metadata is
 declared in the step_ca role defaults (Git-owned; private key never in Git) — the

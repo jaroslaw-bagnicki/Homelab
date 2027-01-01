@@ -31,12 +31,20 @@ control_plane_collection_python_requirements:
   - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
 
 # Wrapper + key custody paths (ADR 63 decision 3 — custody is an implementation gate;
-# the ruling is recorded in #281 at runbook 63 §3 execution).
+# the ruling is recorded in #281 at runbook 63 §3 execution). Split-custody model
+# (CR round 2 on PR #282, operator ruling): the JWK private key — the long-lived
+# minting credential ADR 63's custody gate covers — stays 0600 root (minting only via
+# the root timer or a sudo-run wrapper). The short-lived certificate derivatives
+# (≤ 8 h, refreshed every 6 h by the timer) are group-readable root:fleetadm so daily
+# runs as fleetadm can use them via the ssh_config.d drop-in. ⚠ ADR 63's published
+# wording ("0600 root file custody") is read here as gating the JWK; if the operator
+# reads it as covering the cert files too, that is an ADR amendment (draft on request).
+control_plane_identity_group: fleetadm
 control_plane_wrapper_path: /usr/local/sbin/get-automation-cert.sh
-control_plane_key_dir: /etc/control-plane
-control_plane_jwk_path: "{{ control_plane_key_dir }}/automation.jwk"   # 0600 root — placed at execution per the custody ruling
-control_plane_ssh_dir: "{{ control_plane_key_dir }}/ssh"               # on-disk cert+key (CR round 1 redesign)
-control_plane_vault_env: "{{ control_plane_key_dir }}/vault.env"       # 0600 root — placed at §4 (never committed)
+control_plane_key_dir: /etc/control-plane                                   # 0750 root:fleetadm — traverse-only for the group
+control_plane_jwk_path: "{{ control_plane_key_dir }}/automation.jwk"       # 0600 root — minting credential, placed at execution per the custody ruling
+control_plane_ssh_dir: "{{ control_plane_key_dir }}/ssh"                   # 0750 root:fleetadm
+control_plane_vault_env: "{{ control_plane_key_dir }}/vault.env"           # 0640 root:fleetadm — placed at §4 (never committed)
 control_plane_provisioner_name: control-node   # ⚠ pinned at execution; must match the step_ca declarative entry
 
 # Re-issue timer: JWK provisioners cannot renew SSH certs (smallstep docs), so the

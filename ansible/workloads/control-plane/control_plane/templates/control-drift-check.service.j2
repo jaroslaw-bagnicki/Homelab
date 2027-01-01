@@ -10,12 +10,21 @@ Description=Fleet drift report from the control plane (--check only, root-only f
 #     so the secret-bearing-output leak path is closed structurally. --check does not
 #     itself redact; the operator reads the file manually.
 #   - SSH auth comes from the on-disk certificate via the ssh_config.d drop-in
-#     (systemd services have no ssh-agent).
+#     (systemd services have no ssh-agent); the cert files are group-readable
+#     root:fleetadm (CR round 2 split-custody model).
+#   - ANSIBLE_COLLECTIONS_PATH points at the daily-run user's collections tree —
+#     this service runs as root but the recipe installs collections as fleetadm
+#     (CR round 2).
+#   - ANSIBLE_LOG_PATH overrides the repo ansible.cfg's ansible/ansible.log so
+#     sensitive check output cannot land in the checkout outside the protected
+#     drift directory (CR round 2).
 
 [Service]
 Type=oneshot
 WorkingDirectory={{ control_plane_repo_path }}
 EnvironmentFile=-{{ control_plane_vault_env }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ control_plane_run_user_home }}/.ansible/collections
+Environment=ANSIBLE_LOG_PATH={{ control_plane_drift_log }}
 ExecStart={{ control_plane_venv_path }}/bin/ansible-playbook {{ control_plane_drift_playbook }} --check
 StandardOutput=append:{{ control_plane_drift_log }}
 StandardError=append:{{ control_plane_drift_log }}

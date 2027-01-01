@@ -24,6 +24,14 @@
     state: present
     update_cache: true
 
+- name: Create the repo checkout directory for the daily-run user (/opt is root-owned — CR round 2)
+  ansible.builtin.file:
+    path: "{{ control_plane_repo_path }}"
+    state: directory
+    owner: "{{ control_plane_run_user }}"
+    group: "{{ control_plane_run_user }}"
+    mode: "0755"
+
 - name: Clone the Homelab repo on the guest (owned by the daily-run user — root-level ansible.cfg log_path/retry files need write access)
   become: true
   become_user: "{{ control_plane_run_user }}"
@@ -81,29 +89,29 @@
   # fails the run loudly — a silent skip is how the azure lookup runtime break
   # happened (requirements.yml comment). ⚠ paths verified at execution.
 
-- name: Create the key custody directory (0600 root; content placed at execution per the custody ruling)
+- name: Create the key custody directory (0750 root:fleetadm — traverse-only for the group; the JWK inside stays 0600 root)
   ansible.builtin.file:
     path: "{{ control_plane_key_dir }}"
     state: directory
     owner: root
-    group: root
-    mode: "0700"
+    group: "{{ control_plane_identity_group }}"
+    mode: "0750"
 
-- name: Create the on-disk certificate directory (wrapper default mode — CR round 1 redesign)
+- name: Create the on-disk certificate directory (group-readable derivatives — CR round 2 split-custody model)
   ansible.builtin.file:
     path: "{{ control_plane_ssh_dir }}"
     state: directory
     owner: root
-    group: root
-    mode: "0700"
+    group: "{{ control_plane_identity_group }}"
+    mode: "0750"
 
-- name: Create the drift log directory (root-only file output — never journald)
+- name: Create the drift log directory (root-only file output, group-readable for the daily-run user — never journald)
   ansible.builtin.file:
     path: "{{ control_plane_drift_log | dirname }}"
     state: directory
     owner: root
-    group: root
-    mode: "0700"
+    group: "{{ control_plane_identity_group }}"
+    mode: "0750"
 
 - name: Deploy the automation-certificate wrapper
   ansible.builtin.copy:
