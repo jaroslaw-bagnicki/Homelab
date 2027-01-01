@@ -90,3 +90,8 @@ fluentbit_cursor_tmpfs: true
 corosync_qnetd_client_ips:
   - 192.168.2.201
   - 192.168.2.202
+
+# Disk health: edge's only disk is the soldered eMMC (mmcblk0) — SMART does not cover
+# eMMC, so smartd would have nothing to watch. The node's health path is the EXT_CSD
+# wear read (research 28); opt out of the common role's smartd block.
+common_smartd_enabled: false

@@ -228,3 +228,58 @@
     - not common_patch_enabled | bool
     - ansible_facts['os_family'] == 'Debian'
   notify: Reload systemd after posture removal
+
+# Disk health (SMART) — smartmontools + smartd on bare-metal hosts. LXC guests skip
+# (a container cannot see the host's physical disks) and `edge` opts out in host_vars
+# (its only disk is eMMC, which SMART does not cover — health path is the EXT_CSD wear
+# read, research 28). smartd logs to journald → Fluent Bit → VictoriaLogs (ADR 36);
+# the fleet has no local MTA, so the configuration mails nothing (-m nomail).
+- name: Install smartmontools
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Deploy the role-owned smartd configuration
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible — common role (fleet disk health, SMART).
+      # smartd logs to syslog/journald → Fluent Bit → VictoriaLogs (ADR 36); the fleet
+      # has no local MTA, so -m nomail — alerting rides the log pipeline, not email.
+      # -a                  monitor all SMART attributes
+      # -o on               enable automatic offline data collection
+      # -S on               autosave attribute values
+      # -s (S/../.././02)   short self-test daily at 02:00 — ahead of the 03:00/04:00/04:30
+      #                     patch-reboot windows (ADR 57), so a test never collides with one
+      DEVICESCAN -a -o on -S on -s (S/../.././02) -m nomail
+    dest: /etc/smartd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  notify: Restart smartd
+
+- name: Enable smartd
+  ansible.builtin.service:
+    name: smartd
+    state: started
+    enabled: true
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+# Active off-switch, mirroring the patching block: a host that opted out after previously
+# converging must not keep smartd running on the old configuration.
+- name: Disable smartd on hosts that opt out
+  ansible.builtin.service:
+    name: smartd
+    state: stopped
+    enabled: false
+  when:
+    - not common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+    - "'smartd.service' in ansible_facts.services"

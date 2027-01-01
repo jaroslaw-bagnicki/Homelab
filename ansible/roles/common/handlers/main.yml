@@ -15,3 +15,9 @@
 - name: Reload systemd after posture removal
   ansible.builtin.systemd_service:
     daemon_reload: true
+
+- name: Restart smartd
+  when: common_smartd_enabled | bool
+  ansible.builtin.service:
+    name: smartd
+    state: restarted
