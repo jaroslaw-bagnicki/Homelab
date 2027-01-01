@@ -149,6 +149,19 @@ The workload re-run rewrites the allow-list from `host_vars/ca.yml`
 (`physical` + `proxmox_guests` + `truenas`; `control` is in `[proxmox_guests]`),
 restarts step-ca once — existing certificates unaffected — and changes no versions.
 
+**Name registration** — explicit A record in Technitium (runbook 37 pattern: the
+record lives in code, the run is the targeted DNS play, not the whole edge play).
+Add `{ name: "control.internal", ip: "192.168.2.219" }` to `technitium_records`
+in `ansible/roles/technitium/defaults/main.yml`, then:
+
+```powershell
+ansible-playbook ansible/playbooks/playbook-technitium.yml --diff
+```
+
+Verify: `dig @192.168.2.240 control.internal +short` → `192.168.2.219`. Without the
+explicit record the wildcard points the name at `edge` (`.240`) — wrong host for a
+name the host certificate already carries as a principal.
+
 **Verify gate §2:** playbook run clean; `ansible control -m ping` answers;
 `ssh fleetadm@192.168.2.219 'sudo ufw status'` active inside the guest.
 
@@ -157,7 +170,8 @@ restarts step-ca once — existing certificates unaffected — and changes no ve
 > guest); step-ca workload re-run `ok=81 changed=3 failed=0`; base re-run
 > `ok=115 changed=38 failed=0` · gate: ping OK, automation-cert SSH OK
 > (`sudo -n whoami` → root), UFW active (22/tcp from 192.168.2.0/24), host
-> certificate valid to 2027-01-08
+> certificate valid to 2027-01-08 · name registration: `control.internal → .219`
+> explicit A record via the `technitium` role + `playbook-technitium.yml`, dig OK
 
 ## 3. Identity — `automation` provisioner tightened to `control` ✅ done 2027-01-01 (revocation drill scheduled separately)
 
