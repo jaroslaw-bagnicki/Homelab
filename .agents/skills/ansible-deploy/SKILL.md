@@ -28,10 +28,13 @@ when:
 
 # Ansible deployment workflow
 
-> ⏸ **Status: effective after runbook 63 §5 cutover.** Until `control` exists and
-> cutover completes, the **workstation remains the control node** — use the
-> `fleet-connect` preflight as today. This skill describes the target workflow;
-> the execution PR flips this banner. (Authored with PR #282, tracks #281.)
+> ⏸ **Status: `control` exists and its `automation` path is proven (runbook 63
+> §1–§3 executed 2027-01-01); the §5 cutover (drift timer, SSH origin narrowing,
+> default flip) is still open.** Until §5 completes, the workstation remains a
+> valid entry point via break-glass — fleet key, `agent-ai` (agent sessions,
+> `Get-HomelabSshAgentCert.ps1 -Agent <name>`) or `jarek` OIDC (human login);
+> workstation `automation` minting is retired. This skill describes the target
+> workflow; the §5 execution flips this banner. (Authored with PR #282, tracks #281.)
 
 **AGENTS.md remains the authority** — this skill must never contradict it; where
 they overlap, AGENTS.md wins (bare live runs, operator watching,
@@ -80,9 +83,11 @@ whenever it is used.
 ## Identity split — ruled 2027-01-01 (runbook 63 §5.2)
 
 - **Ansible deployments → `automation` identity**: all Ansible runs go through `control`
-  by default via the session ritual above; the `automation` provisioner is tightened to
-  `control` — its JWK exists only on that node (operator ruling 2027-01-01: one Ansible
-  provisioner). Workstation `automation` minting is retired.
+  via the session ritual above — the default from §5 cutover; until then run from
+  `control` explicitly or use the workstation break-glass paths in the banner above.
+  The `automation` provisioner is tightened to `control` — its JWK exists only on that
+  node (operator ruling 2027-01-01: one Ansible provisioner). Workstation `automation`
+  minting is retired.
 - **Manual inspection + urgent in-place fixes on nodes → `agent-ai` identity**: an
   agent SSHes directly to the node with an `agent-ai` certificate (≤ 8 h, principal
   mapped to `fleetadm` per ADR 41; issuance per `fleet-connect`) — ad-hoc shell
