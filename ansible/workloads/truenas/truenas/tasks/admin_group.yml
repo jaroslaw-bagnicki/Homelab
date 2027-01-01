@@ -11,19 +11,19 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     return_content: true
-  register: truenas_groups
+  register: tn_groups
   delegate_to: localhost
 
 - name: Resolve the target groups
   ansible.builtin.set_fact:
-    truenas_target_groups: >-
-      {{ truenas_groups.json | selectattr('group', 'in', truenas_admin_groups) | list }}
+    tn_target_groups: >-
+      {{ tn_groups.json | selectattr('group', 'in', truenas_admin_groups) | list }}
   delegate_to: localhost
 
 - name: Assert every desired group exists
   ansible.builtin.assert:
     that:
-      - truenas_target_groups | map(attribute='group') | list | sort == truenas_admin_groups | sort
+      - tn_target_groups | map(attribute='group') | list | sort == (truenas_admin_groups | sort)
     fail_msg: >-
       Not all of {{ truenas_admin_groups }} exist on the appliance. Create the
       group in the UI first or fix truenas_admin_groups.
@@ -37,11 +37,11 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     body_format: json
-    body: "{{ item | combine({'users': (item.users | default([]) | union([truenas_admin_user])) | unique }) }}"
+    body: "{{ item | combine({'users': (item.users | default([]) | union([truenas_admin_user])) | unique}) }}"
     status_code: 200
-  register: truenas_group_put
+  register: tn_group_put
   delegate_to: localhost
-  loop: "{{ truenas_target_groups }}"
+  loop: "{{ tn_target_groups }}"
   loop_control:
     label: "{{ item.group }}"
   when: truenas_admin_user not in (item.users | default([]))

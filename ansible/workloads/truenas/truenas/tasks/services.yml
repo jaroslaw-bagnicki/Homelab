@@ -11,38 +11,38 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     return_content: true
-  register: truenas_services
+  register: tn_services
   delegate_to: localhost
 
 - name: Resolve the SSH service entry
   ansible.builtin.set_fact:
-    truenas_ssh_service: >-
-      {{ truenas_services.json | selectattr('service', 'equalto', 'ssh') | first | default({}) }}
+    tn_ssh_service: >-
+      {{ tn_services.json | selectattr('service', 'equalto', 'ssh') | first | default({}) }}
   delegate_to: localhost
 
 - name: Assert the SSH service exists on the appliance
   ansible.builtin.assert:
     that:
-      - truenas_ssh_service | length > 0
+      - tn_ssh_service | length > 0
     fail_msg: "No 'ssh' service entry returned by {{ truenas_api_base }}/service — verify the service list shape against the live /api/docs."
   delegate_to: localhost
   when: truenas_ssh_enabled | bool
 
 - name: Converge the SSH service (enabled + running)
   ansible.builtin.uri:
-    url: "{{ truenas_api_base }}/service/{{ truenas_ssh_service.id }}"
+    url: "{{ truenas_api_base }}/service/{{ tn_ssh_service.id }}"
     method: PUT
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     body_format: json
-    body: "{{ truenas_ssh_service | combine({'enable_at_boot': true, 'state': 'RUNNING'}) }}"
+    body: "{{ tn_ssh_service | combine({'enable_at_boot': true, 'state': 'RUNNING'}) }}"
     status_code: 200
-  register: truenas_ssh_put
+  register: tn_ssh_put
   delegate_to: localhost
   when:
     - truenas_ssh_enabled | bool
-    - not (truenas_ssh_service.enable_at_boot | default(false) | bool and truenas_ssh_service.state | default('') == 'RUNNING')
+    - not (tn_ssh_service.enable_at_boot | default(false) | bool and tn_ssh_service.state | default('') == 'RUNNING')
 
 - name: Read the current UPS configuration
   ansible.builtin.uri:
@@ -52,15 +52,15 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     return_content: true
-  register: truenas_ups_current
+  register: tn_ups_current
   delegate_to: localhost
   failed_when: false
   when: truenas_ups_enabled | bool
 
 - name: Build the desired UPS configuration (merge over live state)
   ansible.builtin.set_fact:
-    truenas_ups_desired: >-
-      {{ (truenas_ups_current.json | default({})) | combine(truenas_ups) }}
+    tn_ups_desired: >-
+      {{ (tn_ups_current.json | default({})) | combine(truenas_ups) }}
   delegate_to: localhost
   when: truenas_ups_enabled | bool
 
@@ -84,35 +84,35 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     body_format: json
-    body: "{{ truenas_ups_desired }}"
+    body: "{{ tn_ups_desired }}"
     status_code: 200
-  register: truenas_ups_put
+  register: tn_ups_put
   delegate_to: localhost
   no_log: true
   when:
     - truenas_ups_enabled | bool
-    - truenas_ups_desired != (truenas_ups_current.json | default({}))
+    - tn_ups_desired != (tn_ups_current.json | default({}))
 
 - name: Resolve the UPS service entry
   ansible.builtin.set_fact:
-    truenas_ups_service: >-
-      {{ truenas_services.json | selectattr('service', 'equalto', 'ups') | first | default({}) }}
+    tn_ups_service: >-
+      {{ tn_services.json | selectattr('service', 'equalto', 'ups') | first | default({}) }}
   delegate_to: localhost
   when: truenas_ups_enabled | bool
 
 - name: Converge the UPS service (enabled + running)
   ansible.builtin.uri:
-    url: "{{ truenas_api_base }}/service/{{ truenas_ups_service.id }}"
+    url: "{{ truenas_api_base }}/service/{{ tn_ups_service.id }}"
     method: PUT
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     body_format: json
-    body: "{{ truenas_ups_service | combine({'enable_at_boot': true, 'state': 'RUNNING'}) }}"
+    body: "{{ tn_ups_service | combine({'enable_at_boot': true, 'state': 'RUNNING'}) }}"
     status_code: 200
-  register: truenas_ups_service_put
+  register: tn_ups_service_put
   delegate_to: localhost
   when:
     - truenas_ups_enabled | bool
-    - truenas_ups_service | length > 0
-    - not (truenas_ups_service.enable_at_boot | default(false) | bool and truenas_ups_service.state | default('') == 'RUNNING')
+    - tn_ups_service | length > 0
+    - not (tn_ups_service.enable_at_boot | default(false) | bool and tn_ups_service.state | default('') == 'RUNNING')

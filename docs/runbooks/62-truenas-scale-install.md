@@ -365,8 +365,9 @@ ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
 - **Transport:** REST `/api/v2.0` on the pinned 25.10.10 (deprecated upstream,
   removed in 27.0 — WebSocket migration required before any 27.x upgrade);
   preflight fails loud if REST is not served or the key is rejected.
-- **Honest status:** authored 2026-12-31, not yet executed against a live
-  appliance — ansible-lint and the first live run are due in the dev container
+- **Status:** `ansible-lint` passed (26.11.1, production profile, 0 failures,
+  0 warnings) and `--syntax-check` passed in the dev container on 2026-12-31;
+  **not yet executed against a live appliance** — the first live run happens
   at M1 execution (see the workload README).
 
 **Verify:** first run converges; an immediate re-run performs no PUTs; the

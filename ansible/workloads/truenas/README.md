@@ -79,9 +79,19 @@ procedure (§3 static IP, §2 admin group).
 
 ## Verification status (honest)
 
-Authored 2026-12-31 on the `docs/add-truenas-install-runbook` branch. **Not yet
-executed against a live appliance** — the Beetle is still shut down on OMV.
-YAML-validated; `ansible-lint` and a live first run must happen in the dev
-container at M1 execution (runbook 62 §6) before this is considered proven.
-Payload field names that could not be verified from here are flag-gated (above)
-or covered by the fail-loud preflight.
+Authored 2026-12-31 on the `docs/add-truenas-install-runbook` branch.
+
+- **`ansible-lint` passed** — 2026-12-31, in the repo dev container
+  (`funny_goodall`): ansible-lint 26.11.1 / ansible-core 2.22.1,
+  `ansible-lint ansible/workloads/truenas/truenas-playbook.yml
+  ansible/workloads/truenas/truenas` → **0 failures, 0 warnings, 12 files,
+  production profile** (repo `ansible.cfg` honored). The first run found
+  5 violations — 3× `literal-compare` false-positives (the rule's regex reads
+  the `true` prefix of `!= truenas_…` variable names), 1× jinja spacing,
+  1× line-length — fixed by renaming registered facts to the `tn_` prefix and
+  reformatting; re-run clean.
+- **`ansible-playbook --syntax-check` passed** with a stub `nas` inventory.
+- **Not yet executed against a live appliance** — the Beetle is still shut
+  down on OMV; the first live run happens at M1 execution (runbook 62 §6).
+  Payload field names that could not be verified from here remain flag-gated
+  (above) or covered by the fail-loud preflight.

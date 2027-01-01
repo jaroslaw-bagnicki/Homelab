@@ -10,7 +10,7 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     return_content: true
-  register: truenas_report_net
+  register: tn_report_net
   delegate_to: localhost
 
 - name: Read back the converged general settings
@@ -21,13 +21,15 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     return_content: true
-  register: truenas_report_general
+  register: tn_report_general
   delegate_to: localhost
 
 - name: Show the converged state
   ansible.builtin.debug:
     msg:
-      - "hostname={{ truenas_report_net.json.hostname | default('?') }} domain={{ truenas_report_net.json.domain | default('?') }} gateway={{ truenas_report_net.json.ipv4gateway | default('?') }}"
-      - "timezone={{ truenas_report_general.json.timezone | default('?') }}"
-      - "Re-run this playbook after any manual UI edit: drift in DB-tracked state appears here as a PUT."
+      - "hostname={{ tn_report_net.json.hostname | default('?') }}"
+      - "domain={{ tn_report_net.json.domain | default('?') }}"
+      - "gateway={{ tn_report_net.json.ipv4gateway | default('?') }}"
+      - "timezone={{ tn_report_general.json.timezone | default('?') }}"
+      - "Re-run after any manual UI edit: drift in DB-tracked state appears here as a PUT."
   delegate_to: localhost

@@ -11,13 +11,13 @@
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
     return_content: true
-  register: truenas_users
+  register: tn_users
   delegate_to: localhost
 
 - name: Assert a password is available when the user must be created
   ansible.builtin.assert:
     that:
-      - truenas_admin_password | length > 0 or truenas_admin_user in (truenas_users.json | map(attribute='username') | list)
+      - truenas_admin_password | length > 0 or truenas_admin_user in (tn_users.json | map(attribute='username') | list)
     fail_msg: >-
       truenas_admin_password is empty and the user does not exist yet. Inject
       the password at run time from the secret store of record (never commit
@@ -42,10 +42,10 @@
       locked: false
       password_disabled: false
     status_code: 200
-  register: truenas_user_create
+  register: tn_user_create
   delegate_to: localhost
   no_log: true
-  when: truenas_admin_user not in (truenas_users.json | map(attribute='username') | list)
+  when: truenas_admin_user not in (tn_users.json | map(attribute='username') | list)
 
 - name: Ensure admin group membership (opt-in, see defaults)
   ansible.builtin.include_tasks: admin_group.yml
