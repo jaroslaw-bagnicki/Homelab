@@ -5,13 +5,12 @@
 > Komodo co-location is phase 4 — future runbook after #265 validation.
 > Analysis: [research 66](../research/66-ansible-control-node.md).
 > No real secret in this runbook — the JWK private key is generated on the guest at
-> execution and never committed. Status: ⏳ executing 2027-01-01 — §1 detection done,
-> creation pending.
+> execution and never committed. Status: ⏳ executing 2027-01-01 — §1 done ✅, §2 next.
 
 ## What
 
 One unprivileged Debian 13 LXC on `pve2` — hostname `control`, CTID 219 / `192.168.2.219`
-(the 25x block is VM-reserved; LXC guests take 21x; ID = last octet per
+(LXC guests take `210–229`, VM guests `250–254`; ID = last octet per
 [ADR 31](../decisions/31-static-address-scheme.md)) — co-hosting the Ansible host-state
 control node and (later) the Komodo workload control plane, with a passwordless per-node
 JWK SSH identity and Vault AppRole secrets. The workstation stays break-glass.
@@ -24,7 +23,7 @@ JWK SSH identity and Vault AppRole secrets. The workstation stays break-glass.
 - [ ] ⏸ RULING — §4 timing: secrets with/after #269 (recommended, LAN-only from day one)
       or interim Azure SP on `control` — record in §4's execution record + #281
 
-## 1. Detection + guest creation ⏳
+## 1. Detection + guest creation ✅ done 2027-01-01
 
 On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
@@ -59,11 +58,13 @@ lxc.cgroup2.devices.allow: c 252:65536 rwm    # /dev/tpmrm0 on pve2
 lxc.mount.entry: /dev/tpmrm0 dev/tpmrm0 none bind,optional,create=file
 ```
 
-Host-side ownership rule (reboot-durable; the container root maps to host subuid 100000):
+Host-side ownership rule (reboot-durable; the container root maps to host subuid 100000).
+Rule name `99-` on pve2: the system `60-tpm-udev.rules` there resets tpmrm owner to `tss`
+and sorts after `60-` names (pve1 lacks that file, which is why the `60-` pattern works there):
 
 ```sh
-cat >/etc/udev/rules.d/60-tpm-lxc.rules <<'EOF'
-SUBSYSTEM=="tpmrm", KERNEL=="tpm*", RUN+="/bin/chown 100000:100000 /dev/%k"
+cat >/etc/udev/rules.d/99-tpm-lxc.rules <<'EOF'
+SUBSYSTEM=="tpmrm", KERNEL=="tpm*", RUN+="/bin/chown 100000:100000 /dev/%k", MODE="0600"
 EOF
 udevadm control --reload-rules
 udevadm trigger --action=add --subsystem-match=tpmrm   # --action=add required (runbook 35 §1)
@@ -95,14 +96,21 @@ passwd -l fleetadm
 
 **Verify gate §1:** `pct exec 219 -- ls -l /dev/tpmrm0` shows container-root ownership;
 `systemctl --failed` inside the guest is empty (nesting proof); from the workstation
-`ssh fleetadm@192.168.2.219 'sudo -n whoami'` → `root` (first login over the break-glass
-fleet key, 1 h — the guest has no CA trust until §3; drop the key after §3).
+`ssh fleetadm@192.168.2.219 'sudo -n whoami'` → `root` (verified via `pct exec` at §1 —
+the guest has no CA trust until §2 configures it; workstation SSH with the automation
+certificate works after §2).
 
-> **Execution record — §1 (2027-01-01)** · CTID/address ruling: **219 / .219** (25x
-> VM-reserved, LXC guests take 21x) · detection: `/dev/tpmrm0` present (252,65536, owner
-> `tss:tss` on host), template in `local:vztmpl`, `local-lvm` active · Nuvoton manufacturer
-> check pending (`tpm2_getcap` absent on host) · creation, passthrough, udev, bootstrap:
-> PENDING
+> **Execution record — §1 (2027-01-01)** · CTID/address: **219 / .219** (LXC pool 210–229
+> per ADR 31) · created: `pct create 219` clean (disk, template extract, SSH host keys) ·
+> TPM passthrough: conf appended (`c 252:65536` + bind mount); device inside container
+> `root:root` 0600, host owner `100000:100000` 0600 · udev deviation: rule deployed as
+> `99-tpm-lxc.rules` with `MODE="0600"` — pve2's system `60-tpm-udev.rules` resets tpmrm
+> owner to `tss` and sorts after `60-` names; pve1 lacks that file, hence the `60-` pattern
+> works there · bootstrap: sudo 1.9.16p2-3+deb13u9, fleetadm uid=1000 groups
+> `fleetadm,sudo`, NOPASSWD → `root`, `.ssh` 700 / `authorized_keys` 600 `fleetadm:fleetadm`,
+> password locked · nesting: `systemctl --failed` empty · Nuvoton manufacturer check still
+> pending (`tpm2_getcap` absent on host) · workstation SSH verify deferred to §2 (no CA
+> trust in the guest yet)
 
 ## 2. Ansible base provision
 
@@ -304,7 +312,7 @@ break-glass drill (fleet key load → SSH → playbook `--check` against one hos
 
 ## Verification Checklist (mirrors #281 phases 1–3 + 5)
 
-- [ ] §1 guest created (CTID 219), TPM passthrough proven, bootstrap SSH works
+- [x] §1 guest created (CTID 219), TPM passthrough proven, bootstrap done ✅ 2027-01-01
 - [ ] §2 base provision clean, verify gate passed
 - [ ] §3 JWK provisioner registered, mint+SSH gate passed, revocation drill done
 - [ ] §4 Vault AppRole live, offline lookup gate passed
