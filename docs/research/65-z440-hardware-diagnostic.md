@@ -62,7 +62,7 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
   operator feared — this leaves 6 free DIMM slots, so the 64 GB expansion is an add, not a
   replace (headroom to 128 GB)
 
-## Cost summary (as of 2026-12-29)
+## Cost summary (as of 2027-01-01)
 
 | Item | Source / order | Status | Cost (PLN) |
 |---|---|---|---|
@@ -74,12 +74,10 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
 | Arctic P8 MAX 4-pin fan (shroud) | electric_Midas, 2026-12-29 | Paid | 23,99 |
 | Arctic PST REV2 4-fan PWM splitter | electric_Midas, 2026-12-29 | Paid | 13,89 |
 | Kolink Schuko-C13 power cord ×1 | electric_Midas, 2026-12-29 | Paid | 8,99 |
-| WD PC SN7100S 512 GB 2242 Gen4×4 NVMe (Lenovo OEM pull, SMART-verified 1% wear) | Allegro | Paid (279,00 + 10,95 shipping) | 289,95 |
+| WD PC SN7100S 512 GB 2242 Gen4×4 NVMe (Lenovo OEM pull, SMART-verified 1% wear) | SOKOL-PC, 2027-01-01 | Paid, ETA ~2027-01-05 (279,00 + 10,95 shipping) | 289,95 |
 | Goodram C40 120 GB SSD (OS disk) | reused from decommissioned ML110 | Reused | 0,00 |
-| **Committed subtotal** | | | **2 503,05** |
-| 2× 16 GB ECC RDIMM (HMA42GR7AFR4N-TF / `752369-081`) | TrustComp cart | **Pending** | 618,00 |
-| **Pending subtotal** | | | **618,00** |
-| **Grand total if pending items are purchased** | | | **3 121,05** |
+| 2× 16 GB ECC RDIMM (HMA42GR7AFR4N-TF / `752369-081`) | TrustComp, 2027-01-01 | Paid, ETA ~2027-01-08, free SMART delivery | 618,00 |
+| **Total — all hardware paid** | | | **3 121,05** |
 
 Notes: most orders shipped free via Allegro SMART; the workstation's 17,22 shipping is included
 in its 880,68.
@@ -188,7 +186,8 @@ before the P100 arrives.
 - [ ] P100 arrival gates: adapter input pinout vs the 2× 6-pin leads, card socket PCIe-vs-EPS,
   shroud/fan fit, sustained-load temperatures, possible `nvidia-smi -pl` cap
 - [ ] AMT/MEBx provisioning check (M2)
-- [ ] 64 GB RAM expansion purchase + install (2× HMA42GR7AFR4N-TF / HP 752369-081 or spec-equal)
+- [x] 64 GB RAM expansion **purchased** (TrustComp, 2027-01-01, 618,00 PLN, ETA ~2027-01-08) —
+  install pending: 2× HMA42GR7AFR4N-TF / HP 752369-081 into the free DIMM slots, memtest after
 
 ---
 
