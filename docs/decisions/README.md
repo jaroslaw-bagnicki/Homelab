@@ -13,7 +13,7 @@ Significant architectural and technology choices recorded in
 
 | # | Date | ADR | Status |
 |---|------|-----|--------|
-| 63 | 2027-01-01 | [Common Control Plane Node — Ansible and Komodo Co-located on One Management VM](63-common-control-plane-node.md) | Accepted |
+| 63 | 2027-01-01 | [Common Control Plane Node — Ansible and Komodo Co-located on One Management Guest](63-common-control-plane-node.md) | Accepted (amended 2027-01-01: LXC instead of VM) |
 | 62 | 2026-12-31 | [TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Retained as Standby](62-truenas-scale-on-beetle.md) | Accepted (amended 2026-12-31) |
 | 61 | 2026-12-27 | [HashiCorp Vault as the Fleet Secret Store — Azure Key Vault Replacement](61-hashicorp-vault-secret-store.md) | Accepted |
 | 60 | 2026-12-26 | [Deployment Authority Split — Ansible Owns Host State, a Control Plane Owns Container Workloads](60-ansible-hosts-control-plane-workloads.md) | Accepted |

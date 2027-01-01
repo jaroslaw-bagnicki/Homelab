@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2027‑01
 
-- **(docs)** ADR 63 — dedicated control plane VM `control` on pve2 co-hosting Ansible + Komodo with a passwordless per-node SSH identity — [ADR 63](docs/decisions/63-common-control-plane-node.md)
+- **(docs)** ADR 63 — dedicated control plane LXC `control` on pve2 co-hosting Ansible + Komodo with a passwordless per-node SSH identity — [ADR 63](docs/decisions/63-common-control-plane-node.md)
 
 ## 2026‑12
 
