@@ -2,7 +2,7 @@
 
 > Roll the **NUT client** (`nut-client` + `upsmon`) out to `pve1`, `pve2`, `lab`, and `edge` with the
 > `nut_client` base role, so every node stops itself in order when the shared UPS battery runs down.
-> The role is applied by the base playbooks (`playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-lab.yml`, `playbook-edge.yml`, `playbook-nas.yml`); the NUT **server**
+> The role is applied by the base playbooks (`playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-lab.yml`, `playbook-edge.yml`); the NUT **server**
 > (host-native on `pve1`, `nutdrv_qx`) is built by [runbook 29](29-nut-ups-shutdown.md) §1–§3. This
 > runbook is the client half, tracked in
 > [issue #116](https://github.com/jaroslaw-bagnicki/Homelab/issues/116) under
@@ -67,11 +67,11 @@ ansible-playbook ansible/playbooks/playbook-pve1.yml    # pve1 — upsmon primar
 ansible-playbook ansible/playbooks/playbook-pve2.yml    # pve2 — secondary
 ansible-playbook ansible/playbooks/playbook-lab.yml   # lab — secondary
 ansible-playbook ansible/playbooks/playbook-edge.yml  # edge — secondary
-ansible-playbook ansible/playbooks/playbook-nas.yml   # nas — secondary (Beetle NAS, once OMV is up)
+# nas — TrueNAS SCALE: UPS secondary converges via ansible/workloads/truenas (runbook 62 §5), not a base playbook
 ```
 
 `pve1` is the sole `primary` (`host_vars/pve1.yml`: `FINALDELAY 30`, `HOSTSYNC 30`, account
-`upsmon-host`); `pve2`/`lab`/`edge`/`nas` are `secondary` on the role defaults (`HOSTSYNC 15`, `FINALDELAY 0`,
+`upsmon-host`); `pve2`/`lab`/`edge` are `secondary` on the role defaults (`HOSTSYNC 15`, `FINALDELAY 0`,
 account `upsmon-fleet`).
 
 Each node installs `nut-client`, fetches its password from Key Vault at run time, and writes

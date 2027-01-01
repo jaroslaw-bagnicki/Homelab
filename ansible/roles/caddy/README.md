@@ -21,7 +21,7 @@ Extracted from `edge_host` so the routing layer can run wherever it is needed (e
 | `caddy_keyvault_name` | `homelab-bysxdb-kv` | Vault holding the CA root. |
 | `caddy_ca_root_secret_name` | `ca-root-cert` | Secret name. |
 | `caddy_ca_root` | `""` | Override to skip the AKV lookup (tests). |
-| `caddy_sites` | `dns`, `netdata`, `logs`, `proxmox`, `omv` | `name` + `upstream` (or `upstreams` list), optional `lb_policy`, `health_uri`/`health_interval`/`health_timeout`/`fail_duration`/`max_fails`, and `tls_skip_verify`. |
+| `caddy_sites` | `dns`, `netdata`, `logs`, `proxmox` | `name` + `upstream` (or `upstreams` list), optional `lb_policy`, `health_uri`/`health_interval`/`health_timeout`/`fail_duration`/`max_fails`, and `tls_skip_verify`. |
 | `caddy_public_sites` | `[]` | Public zone (ADR 24 (2026-11-14 amendment)): `name` (may be a wildcard) + `upstream` origin, rendered as `http://` blocks on loopback :80 for the cloudflared tunnel. |
 | `caddy_workload_sites` | `[]` | Names inside `.internal` whose routing belongs to a workload (the lab Docker stack's own Caddy): same shape as `caddy_sites`, concatenated after it so a host extends the fleet list instead of replacing it. The migration's names live in `host_vars/edge.yml` (runbook 47 §3a-bis). |
 | `caddy_after_service` | `dns.service` | Systemd unit Caddy starts after. |

@@ -1,6 +1,7 @@
 ---
 # truenas role — defaults. Desired state for DB-tracked config lives here (or in
-# host_vars/nas.yml overrides); the role converges it through the TrueNAS API.
+# host_vars/nas.yml overrides, created at re-enrollment if ever needed); the role
+# converges it through the TrueNAS API.
 
 # --- Connection -------------------------------------------------------------
 # REST transport on the pinned 25.10.10. Upstream status: REST /api/v2.0 is

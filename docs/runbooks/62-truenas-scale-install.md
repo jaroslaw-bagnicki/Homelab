@@ -166,7 +166,7 @@ nslookup nas.internal    # the Technitium A record from the OMV era already poin
 
 From the **controller**, repo root:
 
-1. **Re-enroll `nas` under a dedicated `[truenas]` inventory group** — **not** `[physical]`: the base-role playbooks target `all`/`physical` (`playbook-ca-trust.yml`, `playbook-security.yml`, `playbook-netdata.yml`) and would SSH to the appliance and apply Debian roles it must never receive. This PR already excludes `!truenas` from the `all`-targeting playbooks and retired the OMV-era `playbook-nas.yml`. Add to `ansible/inventory.ini` (uncomment the prepared block):
+1. **Re-enroll `nas` under a dedicated `[truenas]` inventory group** — **not** `[physical]`: the base-role playbooks target `all`/`physical` (`playbook-ca-trust.yml`, `playbook-security.yml`, `playbook-netdata.yml`) and would SSH to the appliance and apply Debian roles it must never receive. This PR already excludes `!truenas` from the `all`-targeting playbooks. Add to `ansible/inventory.ini` (uncomment the prepared block):
    ```ini
    [truenas]
    nas ansible_host=192.168.2.209 ansible_user=fleetadm
@@ -191,7 +191,7 @@ From the **controller**, repo root:
 
 ## 6. Fleet integration — SSH CA, Netdata, Fluent Bit, `nas.internal`
 
-> ⚠ **Appliance caveat — accepted risk (ADR 62).** TrueNAS middleware owns `/etc` and regenerates it on UI changes and updates. Everything in this section is applied **on top of** the appliance and must be **re-verified after every TrueNAS update** and after any UI change to the affected service. apt-installed packages (Netdata, Fluent Bit) are unsupported by iXsystems. The shared base roles (`common`/`security`/`nut_client`/`netdata`/`fluentbit` via `playbook-nas.yml`) **must not run against TrueNAS** — this section applies only their SSH/monitoring/logging pieces manually.
+> ⚠ **Appliance caveat — accepted risk (ADR 62).** TrueNAS middleware owns `/etc` and regenerates it on UI changes and updates. Everything in this section is applied **on top of** the appliance and must be **re-verified after every TrueNAS update** and after any UI change to the affected service. apt-installed packages (Netdata, Fluent Bit) are unsupported by iXsystems. The shared base roles (`common`/`security`/`nut_client`/`netdata`/`fluentbit` via the base playbooks) **must not run against TrueNAS** — this section applies only their SSH/monitoring/logging pieces manually.
 
 ### 6.1 SSH + step-ca host certificate
 

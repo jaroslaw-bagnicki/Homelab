@@ -61,8 +61,9 @@ after `security`:
 | `pve2` | `ansible/playbooks/playbook-pve2.yml` |
 | `lab` | `ansible/playbooks/playbook-lab.yml` |
 | `edge` | `ansible/playbooks/playbook-edge.yml` |
-| `nas` | `ansible/playbooks/playbook-nas.yml` |
 | `vtstack` | `ansible/playbooks/playbook-logs.yml` |
+
+`nas` is excluded from this rollout: it runs TrueNAS SCALE, API-managed per [runbook 62](62-truenas-scale-install.md), and does not receive the `ca_trust` role.
 
 Run the rollout **twice**: the first run installs the root and fires `update-ca-certificates`; the
 second must report `changed=0` for the `ca_trust` tasks.

@@ -13,7 +13,8 @@ middleware regeneration. This workload makes the **API the single writer** for
 that state:
 
 - Desired state is declared in `truenas/defaults/main.yml` (overridable via
-  `host_vars/nas.yml`) — i.e. in Git, reviewable.
+  `host_vars/nas.yml`, created at re-enrollment if overrides are ever needed) —
+  i.e. in Git, reviewable.
 - The playbook converges it through the same API the UI uses
   (GET → merge desired keys over the live response → PUT only on drift), so
   fields the role does not manage are never clobbered.

@@ -123,11 +123,11 @@ every streaming child — so the controller needs `AZURE_CLIENT_ID` / `AZURE_CLI
 
 ## Hosts
 
-Applied by `playbook-pve1.yml` (parent), `playbook-pve2.yml` / `playbook-lab.yml` / `playbook-edge.yml` / `playbook-nas.yml`
+Applied by `playbook-pve1.yml` (parent), `playbook-pve2.yml` / `playbook-lab.yml` / `playbook-edge.yml`
 (children). **The LAN fleet only** — `cloudlab` is never targeted (it sits outside the LAN and Tier A
 already covers it, [ADR 27](../../../docs/decisions/27-monitoring-strategy.md)). The `nas` node (Beetle
-M-III OMV) joins as a child when OMV is installed ([runbook 32](../../../docs/runbooks/32-beetle-m3-omv-setup.md)
-§8); the OPNsense router runs FreeBSD and needs its own path.
+M-III) joins as a child per [runbook 62](../../../docs/runbooks/62-truenas-scale-install.md) §6.2 after
+the TrueNAS cutover (#187); the OPNsense router runs FreeBSD and needs its own path.
 
 ## Updating
 

@@ -8,7 +8,7 @@ Workloads are a separate concern: self-contained recipes run on demand (see [`..
 |---|---|---|---|
 | `common` | Hostname, `/etc/hosts`, UTC, NTP service selection, optional Avahi, fleet SSH key, OS patching (ADR 57) | all Debian/Ubuntu playbooks | [README](common/README.md) |
 | `security` | UFW, fail2ban, sshd hardening, host certificates and SSHPOP renewal | all Debian/Ubuntu playbooks | [README](security/README.md) |
-| `ca_trust` | Fleet CA root and SSH CA public keys — Key Vault → system trust store and `/etc/ssh` | `playbook-lab.yml`, `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-nas.yml`, `playbook-logs.yml`, `playbook-ca-trust.yml` | [README](ca_trust/README.md) |
+| `ca_trust` | Fleet CA root and SSH CA public keys — Key Vault → system trust store and `/etc/ssh` | `playbook-lab.yml`, `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-logs.yml`, `playbook-ca-trust.yml` | [README](ca_trust/README.md) |
 | `proxmox_cluster` | `corosync-qdevice` + Corosync UDP link from the peer node | `playbook-pve1.yml`, `playbook-pve2.yml` | [README](proxmox_cluster/README.md) |
 | `corosync_qnetd` | QDevice arbitrator on `edge` — TCP 5403 from the cluster nodes | `playbook-edge.yml` | [README](corosync_qnetd/README.md) |
 | `azure_arc` | `azcmagent` install + Azure Arc enrolment | `playbook-lab.yml` | [README](azure_arc/README.md) |
@@ -20,8 +20,8 @@ Workloads are a separate concern: self-contained recipes run on demand (see [`..
 | `cloudflared` | Cloudflare Tunnel public ingress — bare-metal systemd service on `edge`, token from Key Vault (ADR 24 (2026-11-14 amendment)) | `playbook-edge.yml` | [README](cloudflared/README.md) |
 | `nut_client` | `nut-client` + `upsmon` fleet clients | `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-lab.yml`, `playbook-edge.yml` | [README](nut_client/README.md) |
 | `nut_server` | NUT server (`upsd` + `nutdrv_qx`) host-native on `pve1` | `playbook-pve1.yml` | [README](nut_server/README.md) |
-| `netdata` | Netdata agent — parent (stream aggregator) + child modes | `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-lab.yml`, `playbook-edge.yml`, `playbook-nas.yml`, `playbook-netdata.yml` | [README](netdata/README.md) |
-| `fluentbit` | Fluent Bit log collector — journald + Docker logs into VictoriaLogs | `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-lab.yml`, `playbook-nas.yml`, `playbook-logs.yml` | [README](fluentbit/README.md) |
+| `netdata` | Netdata agent — parent (stream aggregator) + child modes | `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-lab.yml`, `playbook-edge.yml`, `playbook-netdata.yml` | [README](netdata/README.md) |
+| `fluentbit` | Fluent Bit log collector — journald + Docker logs into VictoriaLogs | `playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-lab.yml`, `playbook-logs.yml` | [README](fluentbit/README.md) |
 | `opnsense` | OPNsense router over its REST API (`oxlorg.opnsense`) — `os-netdata` plugin + syslog destination; the FreeBSD per-OS exception | `playbook-router.yml` | [README](opnsense/README.md) |
 
 ---

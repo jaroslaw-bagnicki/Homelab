@@ -19,10 +19,6 @@ ansible-playbook ansible/playbooks/playbook-pve1.yml
 # pve2 OptiPlex 7050 Proxmox host base provision (from a LAN workstation, runbook 42)
 ansible-playbook ansible/playbooks/playbook-pve2.yml
 
-# nas Beetle M-III — OMV-era playbook-nas.yml RETIRED (PR #279): the node is
-# TrueNAS SCALE, API-managed via ansible/workloads/truenas (runbook 62) —
-# never SSH-provisioned with the base roles
-
 # Netdata only — all four LAN nodes (targeted re-apply, runbook 31)
 ansible-playbook ansible/playbooks/playbook-netdata.yml
 
@@ -58,7 +54,6 @@ ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml
 | `playbooks/playbook-netdata.yml` | Targeted: the `netdata` role only — parent + children on the LAN nodes (`nas` excluded: TrueNAS SCALE, runbook 62 §6.2) (runbook 31) |
 | `playbooks/playbook-pve1.yml` | Wyse 5070 Proxmox host base provision: common → ca_trust → security → proxmox_cluster → nut_server → nut_client → netdata → fluentbit (UFW LAN allow for SSH + NUT 3493 + Proxmox UI 8006 + Netdata dashboard 19999 / streaming 19996, both TLS-only) |
 | `playbooks/playbook-pve2.yml` | OptiPlex 7050 Proxmox host base provision: common → ca_trust → security → proxmox_cluster → nut_client → netdata → fluentbit (UFW LAN allow for SSH + Proxmox UI 8006; Netdata child streaming to `pve1`) |
-| `playbooks/playbook-nas.yml` | 🪦 RETIRED (PR #279) — OMV is dead (#187); `nas` is TrueNAS SCALE, API-managed via `workloads/truenas` (runbook 62), never SSH-provisioned with the base roles |
 | `playbooks/playbook-logs.yml` | Victoria stack guest (`vtstack`, LXC 214) base provision: common → ca_trust → security → docker_host → fluentbit (Docker from the official repo, Debian) |
 | `playbooks/playbook-router.yml` | OPNsense router (`router`) onboarding **over its REST API** (`oxlorg.opnsense`): install the `os-netdata` plugin + configure the syslog-ng → VictoriaLogs destination — a FreeBSD per-OS exception, no `common`/`security`/`netdata`/`fluentbit` (runbook 45 §13) |
 | `playbooks/playbook-ca.yml` | Private CA guest (`ca`, LXC 215) base provision: common → security → fluentbit (Debian LXC on `pve1`, no Docker; rerun after the CA starts so the host certificate and SSH CA trust are applied) |
@@ -89,7 +84,6 @@ Base shared roles live in [`roles/`](roles/README.md). The [roles index](roles/R
 | `playbook-security.yml` | ca_trust → security | Re-apply only the SSH certificate trust and host hardening across the fleet — one play, so `forks` parallelises it (see [runbook 40](../docs/runbooks/40-deploy-ssh-certificates.md)) |
 | `playbook-pve1.yml` | common → ca_trust → security → proxmox_cluster → nut_server → nut_client → netdata → fluentbit | Wyse 5070 Proxmox host base provision + NUT server + Netdata Parent (see [runbook 28](../docs/runbooks/28-pve1-proxmox-node.md) / [runbook 29](../docs/runbooks/29-nut-ups-shutdown.md) / [runbook 31](../docs/runbooks/31-deploy-netdata.md)) |
 | `playbook-pve2.yml` | common → ca_trust → security → proxmox_cluster → nut_client → netdata → fluentbit | OptiPlex 7050 Proxmox host base provision — Netdata child, NUT secondary (see [runbook 42](../docs/runbooks/42-pve2-proxmox-node.md)) |
-| `playbook-nas.yml` | 🪦 RETIRED (PR #279) | OMV is dead (#187); `nas` is TrueNAS SCALE — API-managed via `workloads/truenas` (runbook 62), never via base roles |
 | `playbook-logs.yml` | common → ca_trust → security → docker_host → fluentbit | Victoria stack guest (`vtstack`, LXC 214) base provision — Debian 13 LXC on `pve1` (see [runbook 33](../docs/runbooks/33-deploy-victorialogs.md)) |
 | `playbook-router.yml` | opnsense (REST API — `connection: local`, `gather_facts: false`) | OPNsense router onboarding — `os-netdata` plugin + syslog-ng destination (see [runbook 45](../docs/runbooks/45-deploy-opnsense.md) §13); a FreeBSD per-OS exception |
 | `playbook-ca.yml` | common → security → fluentbit | Private CA guest (`ca`, LXC 215) base provision — Debian 13 LXC on `pve1`; rerun after the CA starts for the host certificate (see [runbook 35](../docs/runbooks/35-deploy-step-ca.md) / [runbook 40](../docs/runbooks/40-deploy-ssh-certificates.md)) |
