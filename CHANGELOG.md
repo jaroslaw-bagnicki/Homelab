@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2027‑01
 
+- **(docs)** Runbook 63 + control-plane recipe authored — provision the `control` management LXC (Ansible control node; Komodo follows after #265) — [runbook 63](docs/runbooks/63-deploy-control-plane.md)
 - **(docs)** ADR 63 — dedicated control plane LXC `control` on pve2 co-hosting Ansible + Komodo with a passwordless per-node SSH identity — [ADR 63](docs/decisions/63-common-control-plane-node.md)
 
 ## 2026‑12
