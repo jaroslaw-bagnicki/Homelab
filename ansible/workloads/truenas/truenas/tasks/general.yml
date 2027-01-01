@@ -14,6 +14,7 @@
     return_content: true
   register: tn_net_current
   delegate_to: localhost
+  no_log: true
 
 - name: Build the desired network configuration (merge over live state)
   ansible.builtin.set_fact:
@@ -37,6 +38,7 @@
     status_code: 200
   register: tn_net_put
   delegate_to: localhost
+  no_log: true
   when: tn_net_desired != tn_net_current.json
 
 - name: Read the current general settings
@@ -49,6 +51,7 @@
     return_content: true
   register: tn_general_current
   delegate_to: localhost
+  no_log: true
 
 - name: Build the desired general settings (merge over live state)
   ansible.builtin.set_fact:
@@ -68,4 +71,5 @@
     status_code: 200
   register: tn_general_put
   delegate_to: localhost
+  no_log: true
   when: tn_general_desired != tn_general_current.json

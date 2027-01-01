@@ -31,30 +31,39 @@ truenas_manage_nameservers: false
 truenas_nameservers: ["192.168.2.240"]
 
 # --- Admin user --------------------------------------------------------------
-# Created only if missing; the password is used solely on create, is never
-# logged (no_log) and never committed — inject it at run time from the secret
-# store of record. Must match the account used in runbook 62 §5.
+# Created only if missing, with the administrator assignment part of the
+# create path (PR #279 review round 2): the primary group is created
+# (group_create) and truenas_admin_builtin_group is assigned as an auxiliary
+# group, so the account is a full administrator from creation. The password is
+# used solely on create, is never logged (no_log) and never committed — inject
+# it at run time as TRUENAS_ADMIN_PASSWORD from the secret store of record.
+# Must match the account used in runbook 62 §5.
 truenas_admin_user: "netadmin"
 truenas_admin_password: ""
-# Group membership — OFF by default: the group payload's member field shape
-# (names vs ids) must be verified against the live /api/docs first.
+truenas_admin_builtin_group: "builtin_administrators"
+# ADDITIONAL group membership beyond the built-in administrators group — OFF
+# by default: the group payload's member field shape (names vs ids) must be
+# verified against the live /api/docs first.
 truenas_manage_admin_group: false
-truenas_admin_groups: ["builtin_administrators"]
+truenas_admin_groups: []
 
 # --- Services ---------------------------------------------------------------
 truenas_ssh_enabled: true
 truenas_ups_enabled: true
 # UPS secondary of the host-native NUT server on pve1 (ADR 39, runbook 30
 # pattern). Field names follow the long-stable TrueNAS UPS schema; verify
-# against the live /api/docs at first execution. Credentials come from the
-# secret store of record at run time — never committed, never logged.
+# against the live /api/docs at first execution. The monitor credentials are
+# injected at run time as TRUENAS_UPS_MONITOR_USER / TRUENAS_UPS_MONITOR_PASSWORD
+# from the secret store of record — never committed, never logged (no_log).
+truenas_ups_monitor_user: ""
+truenas_ups_monitor_password: ""
 truenas_ups:
   mode: "SLAVE"
   identifier: "ups"
   remotehost: "192.168.2.201"
   remoteport: 3493
-  user: ""
-  password: ""
+  user: "{{ truenas_ups_monitor_user }}"
+  password: "{{ truenas_ups_monitor_password }}"
   shutdown: "LOWBATT"
 
 # --- Static interface address ------------------------------------------------

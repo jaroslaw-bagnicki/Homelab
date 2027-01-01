@@ -17,6 +17,7 @@
     return_content: true
   register: tn_interfaces
   delegate_to: localhost
+  no_log: true
 
 - name: Resolve the target interface
   ansible.builtin.set_fact:
@@ -53,6 +54,7 @@
     status_code: 200
   register: tn_interface_put
   delegate_to: localhost
+  no_log: true
   when: >-
     (tn_interface.aliases | default([]) | selectattr('type', 'equalto', 'IPV4') | map(attribute='address') | list)
     != [truenas_interface_address] or tn_interface.dhcp | default(true) | bool

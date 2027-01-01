@@ -13,6 +13,7 @@
     return_content: true
   register: tn_services
   delegate_to: localhost
+  no_log: true
 
 - name: Resolve the SSH service entry
   ansible.builtin.set_fact:
@@ -40,6 +41,7 @@
     status_code: 200
   register: tn_ssh_put
   delegate_to: localhost
+  no_log: true
   when:
     - truenas_ssh_enabled | bool
     - not (tn_ssh_service.enable_at_boot | default(false) | bool and tn_ssh_service.state | default('') == 'RUNNING')
@@ -54,6 +56,7 @@
     return_content: true
   register: tn_ups_current
   delegate_to: localhost
+  no_log: true
   failed_when: false
   when: truenas_ups_enabled | bool
 
@@ -71,8 +74,9 @@
       - truenas_ups.password | length > 0
     fail_msg: >-
       truenas_ups.user/password are empty. Inject the upsmon monitor
-      credentials at run time from the secret store of record (runbook 30
-      pattern) — never commit them.
+      credentials at run time as TRUENAS_UPS_MONITOR_USER /
+      TRUENAS_UPS_MONITOR_PASSWORD from the secret store of record
+      (runbook 30 pattern) — never commit them.
   delegate_to: localhost
   when: truenas_ups_enabled | bool
 
@@ -112,6 +116,7 @@
     status_code: 200
   register: tn_ups_service_put
   delegate_to: localhost
+  no_log: true
   when:
     - truenas_ups_enabled | bool
     - tn_ups_service | length > 0

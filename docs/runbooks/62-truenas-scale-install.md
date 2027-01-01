@@ -170,6 +170,8 @@ From the **controller**, repo root:
    ```powershell
    $env:TRUENAS_API_KEY = "<from the secret store of record>"
    $env:TRUENAS_ADMIN_PASSWORD = "<only needed on first create>"
+   $env:TRUENAS_UPS_MONITOR_USER = "<upsmon monitor account — runbook 30>"
+   $env:TRUENAS_UPS_MONITOR_PASSWORD = "<from the secret store of record>"
    ansible-playbook ansible/workloads/truenas/truenas-playbook.yml --diff
    ```
 3. **What the run converges** (desired state declared in `truenas/defaults/main.yml`): hostname `nas`, domain `internal`, gateway `192.168.2.1`, timezone `Etc/UTC`; the admin user **`netadmin`** (create-if-missing, password `no_log`); the **SSH service** enabled; the **UPS secondary** of the `pve1` NUT server (mode slave, identifier `ups`, remote host `192.168.2.201`, port `3493`, monitor credentials from the secret store — [ADR 39](../decisions/39-nut-host-native.md), [runbook 30](30-deploy-nut-clients.md) pattern); a read-back report as evidence.

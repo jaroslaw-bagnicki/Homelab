@@ -12,6 +12,7 @@
     return_content: true
   register: tn_report_net
   delegate_to: localhost
+  no_log: true
 
 - name: Read back the converged general settings
   ansible.builtin.uri:
@@ -23,6 +24,7 @@
     return_content: true
   register: tn_report_general
   delegate_to: localhost
+  no_log: true
 
 - name: Show the converged state
   ansible.builtin.debug:

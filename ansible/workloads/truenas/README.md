@@ -31,12 +31,17 @@ never over SSH. `hosts: nas` gives inventory-enrollment semantics;
 # ansible/inventory.ini first (runbook 62 §5 step 1).
 $env:TRUENAS_API_KEY = "<from the secret store of record>"   # never committed
 $env:TRUENAS_ADMIN_PASSWORD = "<only needed on first create>"
+$env:TRUENAS_UPS_MONITOR_USER = "<upsmon monitor account — runbook 30>"
+$env:TRUENAS_UPS_MONITOR_PASSWORD = "<from the secret store of record>"
 ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
 ```
 
-Secrets (`TRUENAS_API_KEY`, admin/UPS passwords) are injected at run time from
-the secret store of record — never committed, never logged (`no_log` on the
-tasks that carry them).
+Secrets (`TRUENAS_API_KEY`, `TRUENAS_ADMIN_PASSWORD`, `TRUENAS_UPS_MONITOR_USER`,
+`TRUENAS_UPS_MONITOR_PASSWORD`) are injected at run time from the secret store
+of record — never committed. **Every API task is `no_log`** (PR #279 review
+round 2): the bearer token must never appear in verbose output, so task detail
+is censored by design — drift evidence is the changed status of the PUT tasks
+plus the report debug output (whitelisted non-secret fields only).
 
 ## What is converged
 
@@ -45,7 +50,7 @@ tasks that carry them).
 | Transport + API key probe | `tasks/preflight.yml` | Fails loud on unreachable API / rejected key / missing REST |
 | Hostname, domain, IPv4 gateway | `tasks/general.yml` | `network/configuration`, merge pattern |
 | Timezone | `tasks/general.yml` | `system/general`, merge pattern |
-| Admin user (create-if-missing) | `tasks/users.yml` | Password only on create, `no_log`; existing users never modified |
+| Admin user (create-if-missing, built-in administrators group assigned in the create path) | `tasks/users.yml` | Password only on create, `no_log`; existing users never modified; post-create verify fails loud if the 25.10.10 schema shapes differ |
 | SSH service enabled + running | `tasks/services.yml` | `service` list + `PUT /service/{id}` |
 | UPS secondary config + service | `tasks/services.yml` | `PUT /ups` merge; credentials `no_log` |
 | Converged-state report | `tasks/report.yml` | Read-back evidence |
@@ -56,7 +61,7 @@ tasks that carry them).
 |---|---|---|
 | Static interface IP | `truenas_manage_interface` | Applying it drops the API connection mid-run; payload shape (`aliases[]` vs `ipv4_addresses[]`) differs across releases |
 | Nameservers | `truenas_manage_nameservers` | REST payload shape (flat `nameserver1..3` vs `nameservers[]`) must be confirmed on 25.10.10 |
-| Admin group membership | `truenas_manage_admin_group` | Group member field shape (names vs ids) must be confirmed |
+| Additional admin groups (beyond the built-in administrators group) | `truenas_manage_admin_group` | Group member field shape (names vs ids) must be confirmed |
 | UI certificate import + activation | `truenas_manage_ui_certificate` | Import payload + `system/general` `ui_certificate` shape must be confirmed; cert generation stays a controller openssl step (runbook 62 §2) |
 
 Until a flag is enabled, the corresponding runbook 62 step stays the manual

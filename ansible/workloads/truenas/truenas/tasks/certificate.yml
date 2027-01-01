@@ -55,6 +55,7 @@
     return_content: true
   register: tn_certificates
   delegate_to: localhost
+  no_log: true
 
 - name: Import the UI certificate if missing
   ansible.builtin.uri:
@@ -86,6 +87,7 @@
     return_content: true
   register: tn_certificates_after
   delegate_to: localhost
+  no_log: true
 
 - name: Resolve the UI certificate id
   ansible.builtin.set_fact:
@@ -110,6 +112,7 @@
     return_content: true
   register: tn_general_cert
   delegate_to: localhost
+  no_log: true
 
 - name: Activate the UI certificate and HTTPS redirect on drift
   ansible.builtin.uri:
@@ -127,6 +130,7 @@
     status_code: 200
   register: tn_cert_activate
   delegate_to: localhost
+  no_log: true
   when: >-
     (tn_general_cert.json.ui_certificate | default(0) | int != tn_ui_cert_id | int)
     or (tn_general_cert.json.ui_httpsredirect | default(false) | bool != (truenas_ui_https_redirect | bool))

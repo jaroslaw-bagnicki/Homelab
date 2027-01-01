@@ -13,6 +13,7 @@
     return_content: true
   register: tn_groups
   delegate_to: localhost
+  no_log: true
 
 - name: Resolve the target groups
   ansible.builtin.set_fact:
@@ -41,6 +42,7 @@
     status_code: 200
   register: tn_group_put
   delegate_to: localhost
+  no_log: true
   loop: "{{ tn_target_groups }}"
   loop_control:
     label: "{{ item.group }}"

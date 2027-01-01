@@ -13,6 +13,7 @@
     return_content: true
   register: tn_net_current_dns
   delegate_to: localhost
+  no_log: true
 
 - name: Build the desired network configuration with nameservers (merge over live state)
   ansible.builtin.set_fact:
@@ -36,4 +37,5 @@
     status_code: 200
   register: tn_dns_put
   delegate_to: localhost
+  no_log: true
   when: tn_net_desired_dns != tn_net_current_dns.json

@@ -21,6 +21,7 @@
     return_content: true
   register: tn_system_info
   delegate_to: localhost
+  no_log: true
   failed_when: false
 
 - name: Fail loud if the REST transport is not served or the key is rejected
