@@ -93,9 +93,13 @@ workstation over SSH ([fleet-connect skill](../../.agents/skills/fleet-connect/S
 
 ### Media & tools
 
-- **TrueNAS SCALE ISO** — the current stable release from [truenas.com/download](https://www.truenas.com/download/)
-  (25.10 or later, Debian 13 base). **Pin the exact version at execution** and confirm the
-  installer/UI menu paths against that release — appliance screens move between versions.
+- **TrueNAS SCALE ISO — pinned: 25.10.10** (operator decision 2026-12-31: the mature 25.10
+  train, Debian 13 base). Download from [truenas.com/download](https://www.truenas.com/download/)
+  and **verify the SHA256 checksum** against the published value before writing the stick. Do
+  not substitute a newer train (27.x) without re-checking its release notes for legacy-BIOS boot
+  support and the RAM floor — the Beetle's video path is legacy-only (research 32) and RAM is
+  8 GB. Confirm the installer/UI menu paths against 25.10.10 — appliance screens move between
+  versions.
 - **Ventoy USB** — reuse the Kingston DataTraveler 3.0 stick; copy the ISO onto it. The board is
   in **`LEGACY`** boot mode; if the ISO fails to boot under Ventoy's default mode, retry Ventoy's
   *normal* (safe) mode for that ISO, or write a dedicated stick with `dd`.
@@ -167,8 +171,9 @@ Before the cutover day, see the TrueNAS installer and UI once already:
 - **TrueNAS in a VM on `pve2`** (or on a **spare SSD** in the Beetle's free SATA ports — mSATA (3)
   or M.2 (4); the ML110 is **not** a trial target, it is the standby), building a throwaway pool:
   installer, ZFS mirror pool, dataset/share/ACL screens, one NFS export, one SMB share.
-- Purpose: the cutover day is the **second** time these screens are seen, not the first. Nothing
-  learned here is production data; the throwaway pool is destroyed after.
+- Purpose: the cutover day is the **second** time these screens are seen, not the first. Use the
+  **same pinned 25.10.10 ISO** for the rehearsal and the §5 install — same version both times.
+  Nothing learned here is production data; the throwaway pool is destroyed after.
 
 **Verify:** rehearsal notes (installer flow, pool-creation screen, share/ACL screens) recorded in
 the execution record; the throwaway environment destroyed.
@@ -215,7 +220,7 @@ in the execution record. **This gate is satisfied; M2 still requires §1 as well
 
 With **only the SanDisk SSD attached**:
 
-1. Boot the Ventoy stick → the TrueNAS SCALE installer (console UI).
+1. Boot the Ventoy stick with the pinned **25.10.10** ISO → the TrueNAS SCALE installer (console UI).
 2. Select **Install/Upgrade** → confirm the target is the **SanDisk X600 128 GB** (verify model
    and capacity on the disk-selection screen; serial where shown).
 3. Set the **root password** when prompted — record it in the fleet password manager
