@@ -25,12 +25,13 @@
     update_cache: true
 
 - name: Clone the Homelab repo on the guest (owned by the daily-run user — root-level ansible.cfg log_path/retry files need write access)
+  become: true
+  become_user: "{{ control_plane_run_user }}"
   ansible.builtin.git:
     repo: "{{ control_plane_repo_url }}"
     dest: "{{ control_plane_repo_path }}"
     version: "{{ control_plane_repo_branch }}"
     force: true
-  become_user: "{{ control_plane_run_user }}"
 
 - name: Create the ansible venv and install ansible-core (root-owned)
   ansible.builtin.pip:
@@ -57,6 +58,8 @@
     - ansible-galaxy
 
 - name: Install the fleet collections as the daily-run user (their default collections path — ansible.cfg sets no collections_path)
+  become: true
+  become_user: "{{ control_plane_run_user }}"
   ansible.builtin.command:
     argv:
       - "{{ control_plane_venv_path }}/bin/ansible-galaxy"
@@ -64,7 +67,6 @@
       - install
       - -r
       - "{{ control_plane_repo_path }}/ansible/requirements.yml"
-  become_user: "{{ control_plane_run_user }}"
   # ⚠ galaxy has no clean check mode — make this idempotent at execution
   # (compare `ansible-galaxy collection list` against requirements.yml).
   changed_when: true
@@ -79,7 +81,7 @@
   # fails the run loudly — a silent skip is how the azure lookup runtime break
   # happened (requirements.yml comment). ⚠ paths verified at execution.
 
-- name: Create the key custody directory (0600 root content placed at execution per the #281 ruling)
+- name: Create the key custody directory (0600 root; content placed at execution per the custody ruling)
   ansible.builtin.file:
     path: "{{ control_plane_key_dir }}"
     state: directory
