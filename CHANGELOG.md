@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2027‑01
 
+- **(fix)** `pwdman.internal` now resolves to the pwdman guest (`.217`), not the edge wildcard — [technitium role](ansible/roles/technitium/defaults/main.yml)
 - **(docs)** Agent skill `ansible-deploy` — post-cutover Ansible deployment workflow from `control` (session ritual, break-glass, drift) — [skill](.agents/skills/ansible-deploy/SKILL.md)
 - **(docs)** Runbook 63 + control-plane recipe authored — provision the `control` management LXC (Ansible control node; Komodo follows after #265) — [runbook 63](docs/runbooks/63-deploy-control-plane.md)
 - **(feat)** Fleet disk health — smartd + Netdata SMART charts/alarms via the common + netdata roles on bare-metal hosts — [common role](ansible/roles/common/README.md)
