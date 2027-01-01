@@ -74,12 +74,12 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
 | Arctic P8 MAX 4-pin fan (shroud) | electric_Midas, 2026-12-29 | Paid | 23,99 |
 | Arctic PST REV2 4-fan PWM splitter | electric_Midas, 2026-12-29 | Paid | 13,89 |
 | Kolink Schuko-C13 power cord ×1 | electric_Midas, 2026-12-29 | Paid | 8,99 |
+| WD PC SN7100S 512 GB 2242 Gen4×4 NVMe (Lenovo OEM pull, SMART-verified 1% wear) | Allegro | Paid (279,00 + 10,95 shipping) | 289,95 |
 | Goodram C40 120 GB SSD (OS disk) | reused from decommissioned ML110 | Reused | 0,00 |
-| **Committed subtotal** | | | **2 213,10** |
+| **Committed subtotal** | | | **2 503,05** |
 | 2× 16 GB ECC RDIMM (HMA42GR7AFR4N-TF / `752369-081`) | TrustComp cart | **Pending** | 618,00 |
-| Polion PLND010 512 GB 2280 Gen3×4 NVMe (new, SM2263XT controller) | cart | **Pending** | 355,00 |
-| **Pending subtotal** | | | **973,00** |
-| **Grand total if pending items are purchased** | | | **3 186,10** |
+| **Pending subtotal** | | | **618,00** |
+| **Grand total if pending items are purchased** | | | **3 121,05** |
 
 Notes: most orders shipped free via Allegro SMART; the workstation's 17,22 shipping is included
 in its 880,68.
@@ -87,8 +87,8 @@ Caveats carried over from the purchase log: the P100 (P/N `699-2H400`, AgileStor
 research 60 quote, ETA ~2027-01-04; the WeebAll shroud is M40-listed — fit-check against the
 P100 on arrival; the PST REV2 splitter shares one tach/speed across fans and still needs one
 standard 4-pin signal input (proprietary-header question open); the CM465 is the adapter only —
-the NVMe drive is separate (the chosen Polion PLND010 is 2280 — the adapter's default standoff;
-2242 also supported per its labels); the Kingston Ventoy USB
+the NVMe drive is separate (the chosen WD SN7100S is 2242 — move the CM465 standoff screw
+to the 2242 position; 2280/2260/2230 also supported per its labels); the Kingston Ventoy USB
 from earlier audits (research 32/52) serves as installer/memtest media.
 
 ## Identity and factory labels
