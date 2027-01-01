@@ -141,37 +141,64 @@ Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` fi
 
 ## 3. Identity — passwordless per-node JWK provisioner ⏸ live-CA work
 
-On `control`, authenticated to the fleet by its own JWK provisioner (ADR 63 decision 3):
-no password file, no AKV/Vault read at mint time.
+Authenticate `control` to the fleet with its own JWK provisioner (ADR 63 decision 3):
+no password file, no AKV/Vault read at mint time. ⚠ step CLI syntax below is verified
+against the live CA at execution — smallstep docs are the authority.
 
-1. **step_ca role extension** (⚠ verify every command against the live CA — smallstep
-   docs are the authority): today's role only knows `--create --password-file` (keys
-   generated on `ca`). Add a default-empty `step_ca_ssh_external_provisioners` list
-   (name, public JWK, template, durations) + registration tasks — an empty list is a
-   no-op on `ca` until populated. Role-code PR follows this verification.
-2. **Generate the keypair on `control`** (⚠ exact `step crypto jwk` syntax at execution):
-   private JWK → `/etc/control-plane/automation.jwk` (**0600 root** — custody ruled:
-   the JWK is the long-lived minting credential; short-lived cert derivatives are
-   group-readable `root:fleetadm`); public JWK exported for registration.
-3. **Declare the provisioner metadata** in the step_ca defaults (Git-owned; private key
-   never in Git): name `control-node` (⚠ pin at execution), template fixing principals
-   to `automation` (ADR 41 mechanism), ≤ 8 h user lifetime. Revocation/DR are PRs
-   against this metadata.
-4. **Register on `ca`** via the extended role (from the workstation:
-   `ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml`) — ⚠ live CLI.
-5. **Deploy the tooling recipe** (from the workstation, then self-applied from `control`):
+**0. Code first** — extend the step-ca workload role before running this section (⚠ PR):
+add a default-empty `step_ca_ssh_external_provisioners` list (name, public JWK,
+template, durations) + registration tasks to `ansible/workloads/step-ca/` — today it only
+knows `--create --password-file` (keys generated on `ca`). Empty list = no-op on `ca`.
 
-   ```powershell
-   ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml --diff
-   ```
+**1. On `control` — generate the keypair** (`ssh fleetadm@192.168.2.219`, then `sudo -i`):
 
-   Installs the ansible venv + fleet collections (as `fleetadm`), symlinks the venv
-   binaries into `/usr/local/bin`, deploys the mint wrapper
-   (`/usr/local/sbin/get-automation-cert.sh`, root-only — the JWK is 0600 root) and the
-   outbound-SSH drop-in `/etc/ssh/ssh_config.d/10-control-automation.conf`.
-   Then place the private JWK per the custody ruling — the one manual secret motion.
+```sh
+install -d -m 0700 /etc/control-plane
+step crypto jwk create /etc/control-plane/automation.jwk   # ⚠ exact flags per live CLI
+chmod 0600 /etc/control-plane/automation.jwk               # custody: JWK stays 0600 root
+step crypto jwk public /etc/control-plane/automation.jwk   # ⚠ prints public JWK → step 2
+```
 
-**Session ritual** (operator ruling 2027-01-01 — on-demand minting, no standing timer;
+**2. Declare the provisioner metadata** (Git, execution PR — public only, private key
+never in Git); add to the step-ca role defaults (⚠ schema confirmed against the
+extended role):
+
+```yaml
+step_ca_ssh_external_provisioners:
+  - name: control-node        # ⚠ pin at execution
+    public_jwk: <from step 1>
+    template: automation      # principals fixed to `automation` (ADR 41), ≤ 8 h lifetime
+```
+
+**3. Register on `ca`** — from the workstation repo root:
+
+```powershell
+ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
+```
+
+⚠ the registration command inside the role tasks is verified against the live CLI.
+
+**4. Deploy the tooling recipe** — from the workstation, then self-applied from `control`:
+
+```powershell
+ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml --diff
+```
+
+Installs the venv + collections (as `fleetadm`), symlinks binaries into `/usr/local/bin`,
+deploys the mint wrapper `/usr/local/sbin/get-automation-cert.sh` (root-only) and the
+outbound-SSH drop-in `/etc/ssh/ssh_config.d/10-control-automation.conf`. The private JWK
+from step 1 is already at `/etc/control-plane/automation.jwk` (0600 root) — the one
+manual secret motion.
+
+**5. Mint + verify** — on `control`:
+
+```sh
+sudo /usr/local/sbin/get-automation-cert.sh     # root mints ≤ 8 h day-pass
+ls -l /etc/control-plane/ssh/                   # id 0640, id-cert.pub 0644, group fleetadm
+sudo -u fleetadm ssh fleetadm@192.168.2.200 'hostname'   # principal `automation` via drop-in
+```
+
+**Session ritual** (operator ruling 2027-01-01 — on-demand mint, no standing timer;
 code freshness: session + drift auto-pull):
 
 ```sh
@@ -181,15 +208,20 @@ ansible-playbook … --diff                     # bare — operator watches live
 ```
 
 After expiry outbound SSH fails closed until the next mint. The drift service mints per
-run into its own root-only `/etc/control-plane/ssh-drift/` and deletes the pass after
-the run.
+run into its own root-only `/etc/control-plane/ssh-drift/` and deletes the pass after.
 
-**Verify gate §3:** `sudo /usr/local/sbin/get-automation-cert.sh` →
-`/etc/control-plane/ssh/id-cert.pub` exists (0644, group `fleetadm`); as `fleetadm` with
-a clean environment, `ssh fleetadm@192.168.2.200` (lab) works with principal `automation`;
-with no minted cert outbound SSH fails closed; a non-root wrapper run refuses loudly.
-**Revocation drill:** PR removes the declarative entry + `step ca provisioner remove` on
-`ca` (⚠ live CLI) → new mints fail, existing cert dies within ≤ 8 h.
+**Revocation drill** — PR removes the declarative entry (step 2), then on `ca`
+(⚠ live CLI):
+
+```sh
+step ca provisioner remove control-node       # ⚠ exact flags per live CLI
+sudo /usr/local/sbin/get-automation-cert.sh   # on control — must now FAIL
+```
+
+**Verify gate §3:** mint succeeds; `id-cert.pub` exists (0644, group `fleetadm`); fleetadm
+SSH to lab works with principal `automation`; with no minted cert outbound SSH fails
+closed; non-root wrapper run refuses loudly; after revocation new mints fail and the
+existing cert dies within ≤ 8 h.
 
 > **Execution record — §3 (___)** · role-extension PR: ___ · provisioner name: ___ ·
 > custody ruling confirmed: ___ · DR recovery ruling (rotation-on-rebuild default vs
