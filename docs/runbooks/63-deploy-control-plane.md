@@ -130,9 +130,6 @@ ansible-playbook ansible/playbooks/playbook-control.yml --diff
 - **`netdata`** — child streaming to the pve1 parent `192.168.2.201:19996` (RAM watch).
 - **`fluentbit`** — journald + container logs → VictoriaLogs (ADR 36).
 
-State docs in the same execution PR (AGENTS.md — "state docs stay current"):
-`docs/overview.md` guests-on-pve2 row + `docs/hardware.md` per-node note.
-
 Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` first
 (Ansible refuses to read `ansible.cfg` otherwise).
 
@@ -140,7 +137,7 @@ Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` fi
 `ssh fleetadm@192.168.2.219 'sudo ufw status'` active inside the guest.
 
 > **Execution record — §2 (___)** · inventory/host_vars activated: ___ · playbook run
-> (changed/failed): ___ · state-docs PR: ___ · gate: ___
+> (changed/failed): ___ · gate: ___
 
 ## 3. Identity — passwordless per-node JWK provisioner ⏸ live-CA work
 
@@ -254,7 +251,7 @@ break-glass drill (fleet key load → SSH → playbook `--check` against one hos
 ## Verification Checklist (mirrors #281 phases 1–3 + 5)
 
 - [ ] §1 guest created (CTID 219), TPM passthrough proven, bootstrap SSH works
-- [ ] §2 base provision clean, state docs + `control.internal` done
+- [ ] §2 base provision clean, verify gate passed
 - [ ] §3 JWK provisioner registered, mint+SSH gate passed, revocation drill done
 - [ ] §4 Vault AppRole live, offline lookup gate passed
 - [ ] §5 cutover done, SSH origin narrowed, drift timer enabled, final gate passed
