@@ -27,8 +27,9 @@
 ## What
 
 This runbook stands up `control` per [ADR 63](../decisions/63-common-control-plane-node.md):
-an unprivileged Debian 13 LXC on `pve2` (CTID/address from the free **251–254** slots,
-ADR 31) with `nesting=1` for the co-located Docker stack, host-TPM passthrough per the
+an unprivileged Debian 13 LXC on `pve2` (CTID/address **219 / .219** — operator ruling
+2027-01-01: the **25x block is VM-reserved**, LXC guests take 21x; ADR 31 amendment
+pending) with `nesting=1` for the co-located Docker stack, host-TPM passthrough per the
 proven `ca` pattern ([runbook 35](35-deploy-step-ca.md) §1–§2) onto pve2's discrete
 Nuvoton TPM, base-provisioned by `playbook-control.yml`, tooled by the self-contained
 `ansible/workloads/control-plane/` recipe, authenticated to the fleet by a per-node JWK
@@ -47,15 +48,16 @@ and the workstation retained as break-glass.
       ruling in §4's Execution record and #281. **If interim Azure SP is chosen, the
       §5 drift timer stays disabled until #269 completes** (CR round 2 — the service
       loads only `vault.env`; no cloud-credential file on the crown jewel).
-- [ ] Free CTID/address confirmed on `pve2` from **251–254** (ADR 31; `pct list` /
-      `qm list` — detection in §1, ruling recorded there).
+- [x] CTID/address ruled: **219 / .219** (operator ruling 2027-01-01 — the 25x block is
+      VM-reserved, LXC guests take 21x; detection in §1 confirmed free slots via
+      `pct list` on both nodes; ADR 31 amendment pending).
 
 ## 1. Detection + guest creation
 
 **Detection (read-only, on `pve2` — `ssh fleetadm@192.168.2.202`, then `sudo -i`):**
 
 ```sh
-pct list; qm list                       # confirm 251–254 free; pick one ⏸ RULING (record in Execution record + #281)
+pct list; qm list                       # re-detection; done 2027-01-01: 251–254 free but VM-reserved per operator ruling → CTID 219 / .219 (21x)
 ls -l /dev/tpmrm0                       # present; read major:minor — do not assume (runbook 35 §1)
 # ⚠ confirm the discrete Nuvoton NPCT TPM (research 52) — e.g. tpm2_getcap -c properties-fixed | grep TPM_PT_MANUFACTURER → NTC
 pveam available --section system | grep debian-13
@@ -119,8 +121,13 @@ key loaded: `ssh fleetadm@192.168.2.<CTID>` must work.
 workstation SSH as `fleetadm` succeeds; `systemctl --failed` inside the guest is empty
 (nesting proof, runbook 35 §2).
 
-> **Execution record — §1 (date, operator):** CTID/address ruling: ___ · template: ___ ·
-> TPM major:minor read: ___ · udev rule fired: ___ · gate result: ___ · deviations: ___
+> **Execution record — §1 (2027-01-01, operator + agent):** CTID/address ruling: **219 / .219**
+> (operator ruling — the 25x block is VM-reserved, LXC guests take 21x; contradicts published
+> ADR 31/ADR 63 wording, amendments drafted for review) · template: debian-13-standard_13.6-1_amd64
+> (available; download state checked at creation) · TPM major:minor read: **252, 65536**
+> (`/dev/tpmrm0` present, owner tss:tss on host) · Nuvoton ⚠: tpm2_getcap absent on host —
+> manufacturer check pending (research 52 measured NPCT 2026-11-14) · udev rule fired: ___ ·
+> gate result: ___ · deviations: address block changed from authored 251–254 to 219 per ruling
 
 ## 2. Base provisioning
 

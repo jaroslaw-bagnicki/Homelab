@@ -1,8 +1,8 @@
 ---
 # Control plane guest (ADR 63 / #281, runbook 63) — unprivileged LXC on `pve2` with
 # `nesting=1` for the co-located Docker stack. Activated together with the inventory
-# entry at runbook 63 §1–§2 execution (CTID/address pinned from the free 251–254
-# slots per ADR 31, ID = last octet).
+# entry at runbook 63 §1–§2 execution (CTID/address ruled 2027-01-01: 219 / .219 —
+# 25x block VM-reserved, 21x LXC slot; ADR 31 amendment pending; ID = last octet).
 
 common_enable_avahi: true
 
