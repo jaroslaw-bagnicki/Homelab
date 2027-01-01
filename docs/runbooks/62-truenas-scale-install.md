@@ -374,7 +374,10 @@ operator SSH certificate logs in; `https://nas.internal` answers.
   [forums.truenas.com #66149](https://forums.truenas.com/t/native-oidc-openid-connect-azure-entra-id-authentication-for-web-ui-login/66149));
   the fleet SSO pattern ([ADR 44](../decisions/44-authentik-identity-provider.md), runbooks
   55/56/61) is native-OIDC-per-service, which this release cannot do. Options: re-check at every
-  TrueNAS upgrade for upstream OIDC support and then wire it to Authentik like runbooks 55/56/61;
+  TrueNAS upgrade for upstream OIDC support and then wire it to Authentik like runbooks 55/56/61
+  (27.0 checked 2026-12-31: still no native OIDC — its auth changes are API-key SCRAM-SHA-512,
+  REST API replaced by JSON-RPC 2.0 WebSocket, and 2FA intervals; any API-driven automation
+  written against 25.10 REST would need rework if the pin ever moves);
   or gate the UI at the edge (Authentik proxy outpost / Caddy forward-auth — new infrastructure,
   candidate for #278). Interim: local admin + TOTP 2FA (§2 step 4).
 
