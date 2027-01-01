@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2027‑01
 
-- **(docs)** Research a dedicated Ansible control node — pve2 management VM co-hosting the GitOps control plane, passwordless per-node JWK provisioner, workstation break-glass — [research 66](docs/research/66-ansible-control-node.md)
+- **(docs)** ADR 63 — common control plane VM `control` on pve2: Ansible + Komodo co-located, passwordless per-node JWK provisioner under the shared `automation` principal — [ADR 63](docs/decisions/63-common-control-plane-node.md)
 
 ## 2026‑12
 
