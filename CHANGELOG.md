@@ -11,6 +11,10 @@ entry. Notable changes only: no instruction-file tweaks, typo/link fixes, cross-
 corrections, or changelog bookkeeping.  
 Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month and newest entry first.
 
+## 2027‑01
+
+- **(docs)** ADR 63 — dedicated control plane LXC `control` on pve2 co-hosting Ansible + Komodo with a passwordless per-node SSH identity — [ADR 63](docs/decisions/63-common-control-plane-node.md)
+
 ## 2026‑12
 
 - **(docs)** TrueNAS SCALE on the Beetle supersedes OMV; ML110 kept as standby — [ADR 62](docs/decisions/62-truenas-scale-on-beetle.md) · [runbook 62](docs/runbooks/62-truenas-scale-install.md)
