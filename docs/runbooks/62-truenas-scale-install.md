@@ -1,8 +1,8 @@
 # Beetle M-III NAS — TrueNAS SCALE M1: Initial Install & Base Configuration
 
 > **Implementation runbook for [issue #187 — Replace Beetle NAS OS: OMV to TrueNAS Scale](https://github.com/jaroslaw-bagnicki/Homelab/issues/187), milestone M1 (initial TrueNAS setup).**
-> Covers the pre-flight gates (Prerequisites), the TrueNAS SCALE install to the SanDisk SSD, and
-> base configuration (static IP, admin access, updates, first-login hardening). The hardware and
+> Covers the TrueNAS SCALE install to the SanDisk SSD and base configuration (static IP,
+> admin access, updates, first-login hardening). The hardware and
 > BIOS picture is [research 32](../research/32-wincor-beetle-m3-hardware-diagnostic.md); the
 > OMV install this replaces is [runbook 32](32-beetle-m3-omv-setup.md); the direction is
 > [idea 17](../ideas/17-truenas-vs-omv-nas-os.md) option C. Runs at the **direct console** —
@@ -14,7 +14,7 @@
 > and the checkboxes below.
 >
 > ⚠ **Scope — M1 only.** The destructive ZFS re-pool of the 2× Seagate (`md0` → ZFS mirror)
-> and the first workload backup are **M2**, a gated follow-up — see [Follow-ups](#follow-ups).
+> and the first workload backup are **M2**, a follow-up — see [Follow-ups](#follow-ups).
 > Nothing in this runbook may destroy, repartition or create a pool on the Seagates.
 >
 > ⚠ **Rescopes recorded in #187 (binding):**
@@ -32,10 +32,6 @@
 
 ## Goals
 
-- Resolve the **pre-flight gates** (Prerequisites): the ML110 standby boot-tested and the `md0`
-  working-set disposition resolved with a staged, **verified** rollback copy. The
-  superseding-ADR gate is satisfied — [ADR 62](../decisions/62-truenas-scale-on-beetle.md) is
-  Accepted.
 - Install **TrueNAS SCALE** on the **SanDisk X600 128 GB SSD** — non-destructive: the
   Seagates stay **disconnected** for the whole of M1.
 - Base configuration: static IP **`192.168.2.209`** ([ADR 31](../decisions/31-static-address-scheme.md)),
@@ -48,9 +44,7 @@
 
 Authored 2026-12-31, before execution — the checklist fills in as the install runs.
 
-- [ ] Gate — ML110 standby re-addressed to a free static `20x` and boot-tested (boot-and-serve-one-file)
-- [ ] Gate — `md0` working set inventoried; disposition decided; rollback copy staged **and verified**
-- [x] Superseding TrueNAS ADR 62 **Accepted** at PR #279 review (2026-12-31) — M2 gate recorded in ADR 62 + Follow-ups
+- [x] Superseding TrueNAS ADR 62 **Accepted** at PR #279 review (2026-12-31)
 - [ ] §1 TrueNAS SCALE 25.10.10 installed on the SanDisk SSD; Seagates untouched
 - [ ] §2 Console-local first login done; TLS certificate issued before any network login; admin access hardened; pending updates applied
 - [ ] §3 Static IP `192.168.2.209` + hostname `nas` set and verified from the LAN
@@ -64,8 +58,6 @@ Authored 2026-12-31, before execution — the checklist fills in as the install 
 ### Access
 
 No out-of-band management — all steps run from a **keyboard + monitor** attached to the Beetle.
-The pre-flight gates below run while the live OMV install is still up, from a LAN
-workstation over SSH ([fleet-connect skill](../../.agents/skills/fleet-connect/SKILL.md)).
 
 ### Hardware state (from research 32 — confirm on the unit)
 
@@ -74,7 +66,7 @@ workstation over SSH ([fleet-connect skill](../../.agents/skills/fleet-connect/S
 | `sda` (letter rotates) | SanDisk X600 `SD9SB8W-128G` 128 GB SSD | `191702804011` | **TrueNAS OS target** (SMART PASSED) |
 | — | Seagate ST1000VT001-1RE172 1 TB 2.5" | `WDES3KB7` | `md0` member — **stays disconnected in M1** |
 | — | Seagate ST1000VT001-1RE172 1 TB 2.5" | `WL10C3NG` | `md0` mirror — **stays disconnected in M1** |
-| — | HP ProLiant ML110 G5 | — | powered-off **standby** (OMV retained, gate 1 below) |
+| — | HP ProLiant ML110 G5 | — | powered-off **standby** (OMV retained) |
 
 > **Device letters are a snapshot, not an identity.** They rotate between boots on unchanged
 > hardware (measured in [runbook 32 §5](32-beetle-m3-omv-setup.md#5-create-the-mdadm-raid1-array));
@@ -104,97 +96,14 @@ workstation over SSH ([fleet-connect skill](../../.agents/skills/fleet-connect/S
   in **`LEGACY`** boot mode; if the ISO fails to boot under Ventoy's default mode, retry Ventoy's
   *normal* (safe) mode for that ISO, or write a dedicated stick with `dd`.
 
-### Pre-flight gates
+### ML110 standby
 
-Run these while the live OMV install is still up, **in this order**. Gate 2 hard-blocks M2
-(pool destruction) together with the satisfied ADR gate below — see
-[Follow-ups](#follow-ups). An unverified copy is not a rollback.
-
-#### Gate 1 — standby re-addressed and boot-tested
-
-The ML110 stays the powered-off emergency NAS ([idea 17](../ideas/17-truenas-vs-omv-nas-os.md)
-option A) — but a standby that is never booted is a rumour of a backup.
-
-1. **Re-address before its next boot** — `.210` collides with VM 210 ([ADR 31](../decisions/31-static-address-scheme.md)):
-   at the ML110's console, **with the NIC unplugged**, set a free **static** `20x` address
-   (`.203`–`.208`) per [ADR 31](../decisions/31-static-address-scheme.md) and
-   [ADR 62](../decisions/62-truenas-scale-on-beetle.md) — **no DHCP alternative**: the address
-   scheme is deterministic static, so the first boot at the new address cannot land on top of
-   the HA VM.
-2. **Boot-and-serve-one-file test** — boot it, confirm the OMV install comes up, the arrays
-   assemble, and it serves one known file over SMB; then power off. Schedule this test before the
-   cutover, not after (expect the 2010-era drives to need a check when they wake).
-
-**Verify:** the standby booted, served one file, and is powered off again at its new address;
-the test date recorded in the execution record. (Gate 2's staging pass boots it again for the
-copy — that pass carries its own mount/verify/shutdown steps.)
-
-#### Gate 2 — measure `md0`, decide the disposition, stage and VERIFY the rollback
-
-> **This gate hard-blocks M2 (pool destruction).** The install in §1 is non-destructive, but no
-> step beyond this runbook may touch the Seagates until this gate is recorded as passed (the ADR
-> half of the M2 gate is satisfied — ADR 62 is Accepted). An unverified copy is not a rollback.
-
-Run against the **live OMV install** (still up at this point), from a LAN workstation:
-
-1. **Inventory the `md0` working set** — what is actually on the array, and how big:
-
-   ```sh
-   ssh fleetadm@192.168.2.209 'df -B1 /srv/dev-disk-by-uuid-*; sudo du -sb /srv/dev-disk-by-uuid-*/; sudo find /srv/dev-disk-by-uuid-*/ -type f | wc -l'
-   ```
-
-   Measure the **mounted filesystem itself** (`df`/`du`/`find` on the mount point), not a glob of
-   its children — a `*` glob omits dotfiles, and this byte total decides the rollback
-   disposition. Record the total. The single number that decides the rollback shape: does the
-   working set fit the ML110 standby's **~500 GB usable** `md0` (RAID1 of 2× 500 GB)?
-2. **Decide the disposition** (operator decision, recorded in the execution record):
-   - **Real data rollback** — the working set fits the ML110's ~500 GB: stage a full copy there.
-   - **OS/service-only rollback** — it does not fit: the rollback is booting the standby's intact
-     OMV install and re-pointing consumers; the `md0` working set is then **explicitly disposed**
-     (a recorded operator decision, not a silent loss).
-   - Either way the **`md0` disposition is resolved here** — staged verified copy or explicit
-     disposal — before any destructive re-pool. Note: [ADR 02](../decisions/02-backup-strategy-restic-blob.md)'s
-     restic/B2 repositories do **not** cover the Beetle — they protect the backup streams only,
-     not `md0`.
-3. **Stage the copy — an explicit writable staging pass on the standby** (data-rollback path
-   only; the OS/service-only path skips to explicit disposal). The standby was re-addressed in
-   gate 1 and is powered off; this pass boots it again and is completable exactly as written —
-   **boot → mount → copy → verify → shutdown**:
-   1. **Boot the standby** at its new `20x` address; confirm the destination array assembled
-      (`cat /proc/mdstat` → `[UU]`).
-   2. **Mount the destination writable** — OMV: `Storage → File Systems → Mount` (or CLI
-      `mount /dev/md0 /mnt/staging`); confirm with `mount | grep md0` and a write test
-      (`touch /mnt/staging/.write-test && rm /mnt/staging/.write-test`).
-   3. **Copy** the working set from the Beetle's `md0` over the LAN (e.g.
-      `rsync -aH --numeric-ids --info=progress2 <source>/ fleetadm@<standby-ip>:/mnt/staging/` —
-      confirm flags at execution).
-   4. **Verify on the standby, before shutdown** — per step 4 below.
-   5. **Shut the standby down cleanly** (unmount the destination first) — it returns to
-      powered-off standby state.
-4. **VERIFY the copy** — the gate is a restore proof, not a copy exit code (run on source and
-   target during the staging pass, before the standby is shut down):
-   - file count and total bytes match on source and target (`du -sb` / `find | wc -l` both
-     sides, measured on the mount points so dotfiles are included);
-   - **spot-restore**: read back a sample of files from the copy and checksum-compare
-     (`sha256sum` source vs copy);
-   - for any restic repository on `md0`: `restic check --read-data` against the **copy**.
-
-**Verify:** the disposition decision and the verification evidence are written into this runbook's
-execution record. **M2 stays blocked until this gate has passed** (the ADR half of the M2 gate
-is satisfied — ADR 62 is Accepted).
-
-#### ADR gate — satisfied
-
-[ADR 62](../decisions/62-truenas-scale-on-beetle.md) — the superseding TrueNAS ADR — is
-**Accepted** (operator acceptance at PR #279 review, 2026-12-31). It supersedes ADR 29's OS
-choice, amends ADR 31, and settles the Ansible exception for `nas` (do **not** run
-`playbook-nas.yml` against TrueNAS — see §4); the monitoring/log-shipping posture remains
-deferred to #278. The M2 gate it forms together with gate 2 is recorded in ADR 62 (decision 3)
-and [Follow-ups](#follow-ups).
+Pull the **Goodram SSD** (the ML110's OS drive) from the ML110 before starting — operator
+prerequisite (2026-12-31). The ML110 stays powered off with its OS disk removed.
 
 > ⚠ **Disconnect the 2 Seagates before the install and leave them disconnected for all of M1.**
 > The install is non-destructive only because the data disks are physically absent. Reconnect
-> them in M2, under its own gates.
+> them in M2.
 
 ---
 
@@ -332,24 +241,22 @@ connected as a secondary client.)
 
 ## Verification Checklist
 
-- [ ] Gate — ML110 re-addressed to a free static `20x` with NIC unplugged; boot-and-serve-one-file test passed; powered off
-- [ ] Gate — `md0` working set measured; disposition decided and recorded; rollback copy staged and **verified** (restore proof, not copy exit code)
-- [x] Superseding TrueNAS ADR 62 **Accepted** (PR #279 review, 2026-12-31) — M2 gate recorded in ADR 62 + Follow-ups
+- [x] Superseding TrueNAS ADR 62 **Accepted** (PR #279 review, 2026-12-31)
 - [ ] §1 TrueNAS SCALE 25.10.10 installed on the SanDisk SSD (serial `191702804011` confirmed); Seagates disconnected throughout
 - [ ] §2 Console-local first login; TLS certificate (IP SAN `192.168.2.209` + DNS SAN `nas.internal`) issued before any network login; dedicated admin account created; pending updates applied; time synced
 - [ ] §3 Static `192.168.2.209` + hostname `nas`/`nas.internal` verified from the LAN
 - [ ] §4 HTTPS-only UI; SSH disabled; config backup offline; UPS secondary live
-- [ ] **No pool created on the Seagates; no share/export/identity configured** — M2 and #278 remain gated
+- [ ] **No pool created on the Seagates; no share/export/identity configured** — M2 and #278 remain out of scope
 - [ ] No credential or secret committed anywhere in this repo
 
 ## Follow-ups
 
 - **M2 — backup pool creation + first workload backup** ([issue #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187)):
   the destructive re-pool of the 2× Seagate ST1000VT001 as a **ZFS mirror** (no in-place
-  mdadm/XFS → ZFS conversion) + scrub schedule + re-pointing the restic landing zone. **Gated on
-  gate 2 (staged, verified rollback copy / resolved `md0` disposition) and ADR 62 (Accepted)** —
-  after the re-pool the rollback is the staged copy only. A separate runbook (next free number)
-  authors that procedure; this runbook deliberately contains none of it.
+  mdadm/XFS → ZFS conversion) + scrub schedule + re-pointing the restic landing zone. **After the
+  re-pool, data previously on `md0` is unrecoverable** (operator-accepted risk, 2026-12-31). A
+  separate runbook (next free number) authors that procedure; this runbook deliberately contains
+  none of it.
 - **Fleet-wide propagation** — [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278):
   consumer re-point (Longhorn NFS, restic SMB landing), the `omv.internal` Caddy site
   re-point/rename, DNS records, and the identity leg — [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md)'s
@@ -394,7 +301,7 @@ connected as a secondary client.)
 - [Issue #187 — Replace Beetle NAS OS: OMV to TrueNAS Scale](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) (this runbook = M1) · [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) (fleet-wide propagation + identity leg) · [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117) (UPS re-test)
 - [Idea 17 — TrueNAS as the NAS OS (vs OMV)](../ideas/17-truenas-vs-omv-nas-os.md) (option C; the appliance-tax analysis) · [research 32 — Beetle hardware diagnostic](../research/32-wincor-beetle-m3-hardware-diagnostic.md)
 - [ADR 29 — NAS backup target, Beetle M-III (OMV)](../decisions/29-nas-backup-target-beetle-m3-omv.md) (the OS choice this supersedes) · [ADR 31 — static address scheme](../decisions/31-static-address-scheme.md) · [ADR 33 — fleet node hostnames](../decisions/33-fleet-node-hostnames.md) · [ADR 34 — LAN TLS-only](../decisions/34-lan-tls-only.md) · [ADR 37 — `.internal` name space](../decisions/37-lan-name-space-internal.md)
-- [ADR 55 — withdraw FreeIPA](../decisions/55-withdraw-freeipa-domain.md) · [ADR 56 — bare MIT KDC for Kerberized SMB](../decisions/56-mit-kdc-kerberized-smb.md) (identity leg, deferred) · [ADR 02 — backup strategy](../decisions/02-backup-strategy-restic-blob.md) (why the restic repo is not the `md0` rollback)
+- [ADR 55 — withdraw FreeIPA](../decisions/55-withdraw-freeipa-domain.md) · [ADR 56 — bare MIT KDC for Kerberized SMB](../decisions/56-mit-kdc-kerberized-smb.md) (identity leg, deferred) · [ADR 02 — backup strategy](../decisions/02-backup-strategy-restic-blob.md) (restic/B2 do not cover the Beetle's `md0`)
 - [ADR 39 — NUT host-native](../decisions/39-nut-host-native.md) · [runbook 29 — UPS graceful shutdown](29-nut-ups-shutdown.md) · [runbook 30 — NUT clients](30-deploy-nut-clients.md)
 - [Runbook 32 — Beetle OMV setup](32-beetle-m3-omv-setup.md) (the install this replaces; serial-not-letter discipline; §4d TLS pattern) · [runbook 38 — NAS disk replacement](38-nas-disk-replacement.md) · [runbook 23 — ML110 OMV setup](23-ml110-omv-setup.md) · [runbook 60 — Bitwarden](60-deploy-bitwarden.md) (credential custody)
 - Upstream: [TrueNAS SCALE documentation](https://www.truenas.com/docs/scale/) · [TrueNAS hardware guide](https://www.truenas.com/docs/scale/25.10/gettingstarted/scalehardwareguide/) (RAM floor) · [download](https://www.truenas.com/download/)

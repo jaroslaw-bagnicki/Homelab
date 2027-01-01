@@ -20,12 +20,11 @@ first workload backup, fleet-wide propagation split into
 
 This ADR supersedes [ADR 29](29-nas-backup-target-beetle-m3-omv.md)'s OS choice. Its hardware and
 backup-target-role findings stand; what changes is the OS, the ML110's retirement, and the
-automation posture. The rescopes recorded in #187's banners are binding and reflected below:
+automation posture. The rescopes recorded in #187 are reflected below:
 RAM 8 → 16 GB **deferred** (operator decision 2026-12-31); OMV treated as **dead** (2026-12-22);
 FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity leg **deferred**;
-the `md0` working-set disposition plus a staged, **verified** rollback copy required **before**
-the destructive re-pool; [ADR 50](50-backblaze-b2-offsite-backup.md)'s B2 off-site covers the
-backup streams only, not `md0`.
+[ADR 50](50-backblaze-b2-offsite-backup.md)'s B2 off-site covers the backup streams only, not
+`md0` — after the M2 re-pool, `md0` data is unrecoverable (operator-accepted risk, 2026-12-31).
 
 ## Decision
 
@@ -35,12 +34,11 @@ backup streams only, not `md0`.
    [ADR 33](33-fleet-node-hostnames.md)); the M1 procedure is
    [runbook 62](../runbooks/62-truenas-scale-install.md).
 2. **The ML110 is retained as a powered-off standby**, amending ADR 29's retirement consequence
-   and [ADR 31](31-static-address-scheme.md)'s `.210` rule (amendment recorded in ADR 31); the
-   re-address procedure lives in runbook 62's Prerequisites (gate 1).
-3. **Delivery is milestone-gated**: M1 is non-destructive; the M2 destructive re-pool runs only
-   after this ADR is Accepted **and** a staged, verified rollback copy of the `md0` working set
-   exists (or its disposal is explicitly decided). After the re-pool, the rollback is that copy
-   only.
+   and [ADR 31](31-static-address-scheme.md)'s `.210` rule (amendment recorded in ADR 31); its
+   handling is an operator prerequisite in runbook 62 (Prerequisites).
+3. **Delivery is milestone-gated**: M1 is non-destructive; M2 is the destructive re-pool plus the
+   first workload backup. **After the re-pool, data previously on `md0` is unrecoverable** —
+   operator-accepted risk (2026-12-31); no rollback copy is staged.
 4. **The cutover proceeds on 8 GB**; the 16 GB upgrade is a post-cutover follow-up.
 5. **The appliance tax is accepted**: `nas` leaves uniform Ansible management —
    `playbook-nas.yml` must not run against TrueNAS. The monitoring/log-shipping exception stays
@@ -61,10 +59,8 @@ backup streams only, not `md0`.
   is worse than a documented exclusion; this ADR is that record.
 - **8 GB sits at the documented floor** — performance risk accepted; the 16 GB upgrade is
   scheduled once the cutover is stable.
-- **After M2 the way back is the staged copy only** — which is why gate 3 demands a verified
-  restore proof before any pool destruction.
-- **The standby rots silently unless exercised** — the boot-and-serve-one-file test is scheduled
-  before the cutover and periodically after.
+- **After M2, data previously on `md0` is unrecoverable** — operator-accepted risk (2026-12-31);
+  the ML110 standby remains the OS/service fallback only.
 - **ADR 29 is superseded** (OS choice + ML110 retirement only; its hardware findings stand) and
   **ADR 31 is amended** (decision 2) — no two NAS truths remain in the docs.
 
@@ -81,7 +77,7 @@ backup streams only, not `md0`.
 
 ## References
 
-- [Issue #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) (milestones M1/M2, binding rescopes) · [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) (fleet propagation + identity leg)
+- [Issue #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) (milestones M1/M2, rescopes) · [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) (fleet propagation + identity leg)
 - [Idea 17 — TrueNAS vs OMV](../ideas/17-truenas-vs-omv-nas-os.md) (the analysis that fed this decision) · [research 32](../research/32-wincor-beetle-m3-hardware-diagnostic.md) (hardware)
 - [ADR 29](29-nas-backup-target-beetle-m3-omv.md) (superseded) · [ADR 31](31-static-address-scheme.md) (amended) · [ADR 34](34-lan-tls-only.md) · [ADR 55](55-withdraw-freeipa-domain.md) · [ADR 56](56-mit-kdc-kerberized-smb.md) · [ADR 39](39-nut-host-native.md) · [ADR 49](49-backup-3-2-1-strategy.md) · [ADR 50](50-backblaze-b2-offsite-backup.md)
 - [Runbook 62 — TrueNAS SCALE M1 install](../runbooks/62-truenas-scale-install.md) · [runbook 32 — Beetle OMV setup](../runbooks/32-beetle-m3-omv-setup.md) (to be rewritten, separate work)
