@@ -35,7 +35,7 @@ Two things have moved since:
 | Block | Class | Members |
 |---|---|---|
 | `200–209` | physical nodes | `lab` M910q `.200` · `pve1` Wyse 5070 `.201` · `pve2` OptiPlex 7050 `.202` · `.203–.208` free · Beetle NAS `.209` |
-| `210–229` | PVE LXC guests (any node) | in use: LXC 214 `vtstack` `.214` · LXC 215 `ca` `.215` · LXC 217 `pwdman` `.217` · LXC 218 `vault` `.218` · LXC 219 `control` `.219` · occupied: `.210` ML110 — **retired/dead** (operator ruling 2027-01-01; per the amendment the address returns to the pool at re-address, not at retirement, so `.210` stays with the retired record) · free: `.211–.213`, `.220–.229` (`.216` reserved for the `auth` re-address) |
+| `210–229` | PVE LXC guests (any node) | in use: LXC 214 `vtstack` `.214` · LXC 215 `ca` `.215` · LXC 217 `pwdman` `.217` · LXC 218 `vault` `.218` · LXC 219 `control` `.219` · occupied: `.210` ML110 — **retired** (operator ruling 2027-01-01; per the amendment the address returns to the pool at re-address, not at retirement, so `.210` stays with the retired record) · free: `.211–.213`, `.220–.229` (`.216` reserved for the `auth` re-address) |
 | `230–249` | non-PVE infrastructure (existing assignments) | TL-SG108E switch `.230` · `edge` Wyse 3040 `.240` |
 | `250–254` | PVE VM guests (any node; `.255` broadcast) | free — VMs take these when built. Note: LXC 250 `auth` was placed here by mistake; it will be re-addressed to `.216` (LXC pool) as a separate change (restore under a new ID). Until then it remains at `.250` |
 

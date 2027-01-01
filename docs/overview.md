@@ -17,7 +17,7 @@ identity & auth model see [Identity & Auth Model](identity.md).
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 · Proxmox VE 9.2.26 | `pve1` | `192.168.2.201` · guests `.210`–`.212`, `.214`–`.215` | ✅ |
 | **Proxmox VE (second node)** | second virtualisation host — `homelab` cluster member with the `edge` QDevice | Dell OptiPlex 7050 MFF · Proxmox VE 9.2.26 | `pve2` | `192.168.2.202` · guests `.217`–`.219`, `.250` (LXC `210–229` / VM `250–254` pools per [ADR 31](decisions/31-static-address-scheme.md)) | ✅ |
 | **LLM server** | local LLM inference | Minisforum X1 Lite | — | TBD | 🧠 |
-| **OMV NAS** | 🪦 retired/dead 2027-01-01 (operator ruling) — was emergency NAS, powered-off cold standby | HP ProLiant ML110 G5 · OMV 8.3 | `omv` | `192.168.2.210` — stays with the retired record ([ADR 31](decisions/31-static-address-scheme.md)) | 🪦 |
+| **OMV NAS** | 🪦 retired 2027-01-01 (operator ruling) — was emergency NAS, powered-off cold standby | HP ProLiant ML110 G5 · OMV 8.3 | `omv` | `192.168.2.210` — stays with the retired record ([ADR 31](decisions/31-static-address-scheme.md)) | 🪦 |
 | **Cloudlab VPS** | 🪦 former Docker workload host — stack migrated to `lab`, host stripped, powered off and cancelled 2026-11-29 (termination 2026-12-16) ([runbook 47](runbooks/47-migrate-cloudlab-docker-to-lab.md)); **no new workloads** | Contabo VPS 10 · Ubuntu 24.04 | `cloudlab` | `173.249.27.13` | 🪦 |
 
 ### Guests on the `pve1` node
