@@ -32,10 +32,10 @@
 
 ## Goals
 
-- Resolve the **pre-flight gates** (Prerequisites): the ML110 standby boot-tested, the rehearsal
-  done, and the `md0` working-set disposition resolved with a staged, **verified** rollback copy.
-  The superseding-ADR gate is satisfied — [ADR 62](../decisions/62-truenas-scale-on-beetle.md)
-  is Accepted.
+- Resolve the **pre-flight gates** (Prerequisites): the ML110 standby boot-tested and the `md0`
+  working-set disposition resolved with a staged, **verified** rollback copy. The
+  superseding-ADR gate is satisfied — [ADR 62](../decisions/62-truenas-scale-on-beetle.md) is
+  Accepted.
 - Install **TrueNAS SCALE** on the **SanDisk X600 128 GB SSD** — non-destructive: the
   Seagates stay **disconnected** for the whole of M1.
 - Base configuration: static IP **`192.168.2.209`** ([ADR 31](../decisions/31-static-address-scheme.md)),
@@ -49,7 +49,6 @@
 Authored 2026-12-31, before execution — the checklist fills in as the install runs.
 
 - [ ] Gate — ML110 standby re-addressed to a free static `20x` and boot-tested (boot-and-serve-one-file)
-- [ ] Gate — rehearsal done (idea 17 A2 — TrueNAS 25.10.10 in a VM on `pve2` or on a spare SSD)
 - [ ] Gate — `md0` working set inventoried; disposition decided; rollback copy staged **and verified**
 - [x] Superseding TrueNAS ADR 62 **Accepted** at PR #279 review (2026-12-31) — M2 gate recorded in ADR 62 + Follow-ups
 - [ ] §1 TrueNAS SCALE 25.10.10 installed on the SanDisk SSD; Seagates untouched
@@ -104,12 +103,12 @@ workstation over SSH ([fleet-connect skill](../../.agents/skills/fleet-connect/S
 - **Ventoy USB** — reuse the Kingston DataTraveler 3.0 stick; copy the ISO onto it. The board is
   in **`LEGACY`** boot mode; if the ISO fails to boot under Ventoy's default mode, retry Ventoy's
   *normal* (safe) mode for that ISO, or write a dedicated stick with `dd`.
-- A **spare SSD** (for the gate 2 rehearsal on the Beetle's free SATA ports) or a VM slot on `pve2`.
 
 ### Pre-flight gates
 
-Run these while the live OMV install is still up, **in this order**. Gates 1–3 hard-block M2
-(pool destruction) — see [Follow-ups](#follow-ups). An unverified copy is not a rollback.
+Run these while the live OMV install is still up, **in this order**. Gate 2 hard-blocks M2
+(pool destruction) together with the satisfied ADR gate below — see
+[Follow-ups](#follow-ups). An unverified copy is not a rollback.
 
 #### Gate 1 — standby re-addressed and boot-tested
 
@@ -127,24 +126,10 @@ option A) — but a standby that is never booted is a rumour of a backup.
    cutover, not after (expect the 2010-era drives to need a check when they wake).
 
 **Verify:** the standby booted, served one file, and is powered off again at its new address;
-the test date recorded in the execution record. (Gate 3's staging pass boots it again for the
+the test date recorded in the execution record. (Gate 2's staging pass boots it again for the
 copy — that pass carries its own mount/verify/shutdown steps.)
 
-#### Gate 2 — rehearse (idea 17 A2)
-
-Before the cutover day, see the TrueNAS installer and UI once already:
-
-- **TrueNAS in a VM on `pve2`** (or on a **spare SSD** in the Beetle's free SATA ports — mSATA (3)
-  or M.2 (4); the ML110 is **not** a trial target, it is the standby), building a throwaway pool:
-  installer, ZFS mirror pool, dataset/share/ACL screens, one NFS export, one SMB share.
-- Purpose: the cutover day is the **second** time these screens are seen, not the first. Use the
-  **same pinned 25.10.10 ISO** for the rehearsal and the §1 install — same version both times.
-  Nothing learned here is production data; the throwaway pool is destroyed after.
-
-**Verify:** rehearsal notes (installer flow, pool-creation screen, share/ACL screens) recorded in
-the execution record; the throwaway environment destroyed.
-
-#### Gate 3 — measure `md0`, decide the disposition, stage and VERIFY the rollback
+#### Gate 2 — measure `md0`, decide the disposition, stage and VERIFY the rollback
 
 > **This gate hard-blocks M2 (pool destruction).** The install in §1 is non-destructive, but no
 > step beyond this runbook may touch the Seagates until this gate is recorded as passed (the ADR
@@ -204,7 +189,7 @@ is satisfied — ADR 62 is Accepted).
 **Accepted** (operator acceptance at PR #279 review, 2026-12-31). It supersedes ADR 29's OS
 choice, amends ADR 31, and settles the Ansible exception for `nas` (do **not** run
 `playbook-nas.yml` against TrueNAS — see §4); the monitoring/log-shipping posture remains
-deferred to #278. The M2 gate it forms together with gate 3 is recorded in ADR 62 (decision 3)
+deferred to #278. The M2 gate it forms together with gate 2 is recorded in ADR 62 (decision 3)
 and [Follow-ups](#follow-ups).
 
 > ⚠ **Disconnect the 2 Seagates before the install and leave them disconnected for all of M1.**
@@ -348,7 +333,6 @@ connected as a secondary client.)
 ## Verification Checklist
 
 - [ ] Gate — ML110 re-addressed to a free static `20x` with NIC unplugged; boot-and-serve-one-file test passed; powered off
-- [ ] Gate — rehearsal done on a VM/spare SSD with the pinned 25.10.10 ISO; throwaway environment destroyed
 - [ ] Gate — `md0` working set measured; disposition decided and recorded; rollback copy staged and **verified** (restore proof, not copy exit code)
 - [x] Superseding TrueNAS ADR 62 **Accepted** (PR #279 review, 2026-12-31) — M2 gate recorded in ADR 62 + Follow-ups
 - [ ] §1 TrueNAS SCALE 25.10.10 installed on the SanDisk SSD (serial `191702804011` confirmed); Seagates disconnected throughout
@@ -363,7 +347,7 @@ connected as a secondary client.)
 - **M2 — backup pool creation + first workload backup** ([issue #187](https://github.com/jaroslaw-bagnicki/Homelab/issues/187)):
   the destructive re-pool of the 2× Seagate ST1000VT001 as a **ZFS mirror** (no in-place
   mdadm/XFS → ZFS conversion) + scrub schedule + re-pointing the restic landing zone. **Gated on
-  gate 3 (staged, verified rollback copy / resolved `md0` disposition) and ADR 62 (Accepted)** —
+  gate 2 (staged, verified rollback copy / resolved `md0` disposition) and ADR 62 (Accepted)** —
   after the re-pool the rollback is the staged copy only. A separate runbook (next free number)
   authors that procedure; this runbook deliberately contains none of it.
 - **Fleet-wide propagation** — [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278):
@@ -408,7 +392,7 @@ connected as a secondary client.)
 ## References
 
 - [Issue #187 — Replace Beetle NAS OS: OMV to TrueNAS Scale](https://github.com/jaroslaw-bagnicki/Homelab/issues/187) (this runbook = M1) · [#278](https://github.com/jaroslaw-bagnicki/Homelab/issues/278) (fleet-wide propagation + identity leg) · [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117) (UPS re-test)
-- [Idea 17 — TrueNAS as the NAS OS (vs OMV)](../ideas/17-truenas-vs-omv-nas-os.md) (option C + A2 rehearsal; the appliance-tax analysis) · [research 32 — Beetle hardware diagnostic](../research/32-wincor-beetle-m3-hardware-diagnostic.md)
+- [Idea 17 — TrueNAS as the NAS OS (vs OMV)](../ideas/17-truenas-vs-omv-nas-os.md) (option C; the appliance-tax analysis) · [research 32 — Beetle hardware diagnostic](../research/32-wincor-beetle-m3-hardware-diagnostic.md)
 - [ADR 29 — NAS backup target, Beetle M-III (OMV)](../decisions/29-nas-backup-target-beetle-m3-omv.md) (the OS choice this supersedes) · [ADR 31 — static address scheme](../decisions/31-static-address-scheme.md) · [ADR 33 — fleet node hostnames](../decisions/33-fleet-node-hostnames.md) · [ADR 34 — LAN TLS-only](../decisions/34-lan-tls-only.md) · [ADR 37 — `.internal` name space](../decisions/37-lan-name-space-internal.md)
 - [ADR 55 — withdraw FreeIPA](../decisions/55-withdraw-freeipa-domain.md) · [ADR 56 — bare MIT KDC for Kerberized SMB](../decisions/56-mit-kdc-kerberized-smb.md) (identity leg, deferred) · [ADR 02 — backup strategy](../decisions/02-backup-strategy-restic-blob.md) (why the restic repo is not the `md0` rollback)
 - [ADR 39 — NUT host-native](../decisions/39-nut-host-native.md) · [runbook 29 — UPS graceful shutdown](29-nut-ups-shutdown.md) · [runbook 30 — NUT clients](30-deploy-nut-clients.md)
