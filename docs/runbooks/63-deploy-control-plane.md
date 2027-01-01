@@ -144,8 +144,8 @@ Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` fi
 Authenticate `control` to the fleet with its own JWK provisioner (ADR 63 decision 3):
 no password file, no AKV/Vault read at mint time. Commands below are sourced from the
 local `step 0.31.1 --help` (keypair creation tested locally), smallstep CLI reference
-docs, and the step_ca role's existing task argv; ⚠ marks the one combination still to
-confirm on `ca`.
+docs, the step_ca role's existing task argv, and the live `ca` (step 0.31.1, `--help`
+checked on ca 2027-01-01).
 
 **0. Code first** — extend the step-ca workload role before running this section (⚠ PR):
 add a default-empty `step_ca_ssh_external_provisioners` list (name, public JWK,
@@ -205,9 +205,11 @@ step ca provisioner update control-node --ssh \
   --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
 ```
 
-⚠ one unknown left: whether the CLI on `ca` accepts `--public-key` without
-`--private-key` for JWK (local `step 0.31.1 --help` lists them as independent optional
-flags) — confirm with `step ca provisioner add --help` on `ca` at execution.
+Confirmed 2027-01-01 — public-key-only registration is the documented pattern:
+smallstep reference example `step ca provisioner add <name> --type JWK --public-key jwk.pub`;
+the CA verifies tokens with the public key, the private key stays on the client and is
+never shared with the CA. Live `ca` runs step CLI 0.31.1 (same version as local;
+`provisioner add --help` checked on `ca` 2027-01-01) — the flags above match.
 
 **4. Deploy the tooling recipe** — from the workstation, then self-applied from `control`:
 
