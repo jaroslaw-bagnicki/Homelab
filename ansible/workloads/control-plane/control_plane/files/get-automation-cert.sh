@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-# Command syntax sources (read, not guessed): local `step 0.31.1 --help` (flag lists
-# and descriptions), smallstep CLI reference docs, and the step_ca role's existing
-# task argv (ansible/workloads/step-ca/step_ca/tasks/ssh_ca_provisioners.yml).
-# Key facts applied: `step ca token` takes the subject as FIRST positional (flag
-# parsing stops at the first positional); `--principal` authorizes the principal;
-# an UNENCRYPTED JWK needs no --provisioner-password-file (smallstep docs).
-#
 # Mints a short-lived `automation`-principal SSH certificate on the `control` guest
 # using the per-node JWK provisioner (ADR 63 decision 3): no password file, no
 # AKV/Vault read. JWK provisioners cannot RENEW SSH certificates (smallstep docs) —
 # expiry means re-mint, never renew.
 #
-# ON-DEMAND MINTING (operator ruling after CR round 2 on PR #282): there is NO
+# ON-DEMAND MINTING: there is NO
 # standing re-issue timer — a valid certificate exists only when needed:
 #   - Operator session start: `sudo /usr/local/sbin/get-automation-cert.sh` mints an
 #     ≤ 8 h day-pass into /etc/control-plane/ssh/ (group-readable root:fleetadm);
@@ -21,7 +14,7 @@
 #     dir and mints via ExecStartPre, deleting the day-pass via ExecStopPost — the
 #     cert exists only during the run and never collides with a session day-pass.
 #
-# Custody model (CR round 2 on PR #282, operator ruling "Option C — split custody"):
+# Custody model (split custody):
 #   - JWK private key (the long-lived minting credential ADR 63's custody gate
 #     covers): /etc/control-plane/automation.jwk, 0600 root — this script must run
 #     as ROOT (manual mints via sudo; the drift unit runs as root). The --agent mode
@@ -44,8 +37,8 @@ PRINCIPAL="automation"               # shared principal, mapped to fleetadm on e
 CA_URL="https://ca.internal:9000"
 ROOT="/etc/ssl/certs/ca-certificates.crt"   # fleet root via ca_trust + update-ca-certificates
 JWK="/etc/control-plane/automation.jwk"   # private JWK, UNENCRYPTED at rest (0600 root;
-# created with `step crypto jwk create <pub> <priv> --kty OKP --crv Ed25519 --no-password --insecure`,
-# tested locally on step 0.31.1); public half: /etc/control-plane/automation.pub.json
+# created with `step crypto jwk create <pub> <priv> --kty OKP --crv Ed25519 --no-password --insecure`);
+# public half: /etc/control-plane/automation.pub.json
 # Output dir + group are env-overridable so the drift service can mint into its own
 # root-only dir (CONTROL_PLANE_SSH_DIR / CONTROL_PLANE_IDENTITY_GROUP=root) without
 # colliding with an operator session day-pass.
