@@ -272,7 +272,6 @@ ssh netadmin@192.168.2.209                                 # operator certificat
 - **RAM 8 → 16 GB** — deferred (operator decision 2026-12-31); one free DDR4 SODIMM slot (CHA1); schedule once the cutover is stable.
 - **UI SSO** — 25.10.10 (and 27.0, checked 2026-12-31) have **no native OIDC login** for the web UI (upstream feature request: [forums.truenas.com #66149](https://forums.truenas.com/t/native-oidc-openid-connect-azure-entra-id-authentication-for-web-ui-login/66149)). Interim: local `netadmin` + TOTP 2FA where offered. Re-check at every upgrade; an edge-side gate (Authentik proxy outpost / Caddy forward-auth) is a #278 candidate.
 - **Modified-sine UPS re-test** — [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117) against the TrueNAS native UPS service once M2 has the NAS under real load.
-- **Runbook 32 rewrite** — #187 Record item, separate work.
 
 ## References
 
