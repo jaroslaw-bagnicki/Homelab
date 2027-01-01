@@ -11,6 +11,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_net_current
   delegate_to: localhost
@@ -33,6 +34,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
     body: "{{ tn_net_desired }}"
     status_code: 200
@@ -48,6 +50,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_general_current
   delegate_to: localhost
@@ -66,6 +69,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
     body: "{{ tn_general_desired }}"
     status_code: 200

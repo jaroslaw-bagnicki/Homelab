@@ -12,11 +12,17 @@ truenas_host: "192.168.2.209"
 truenas_port: 443
 truenas_api_base: "https://{{ truenas_host }}:{{ truenas_port }}/api/v2.0"
 # Injected from the controller environment (TRUENAS_API_KEY) by the playbook.
-# Create the key once in the UI, keep it in the secret store of record.
+# Steady state: the key belongs to netadmin (runbook 62 §5); a temporary
+# root-scoped bootstrap key is acceptable for the first run only — revoke it
+# after. Create the key once in the UI, keep it in the secret store of record.
 truenas_api_key: ""
-# The §2 UI certificate is self-signed; set true (with a CA bundle) once the
-# UI serves a step-ca leaf.
-truenas_validate_certs: false
+# TLS verification of the appliance certificate. OFF only during the
+# self-signed bootstrap (runbook 62 §2): set truenas_ca_bundle to the
+# controller path of the CA PEM and verification turns on automatically
+# (wired as ca_path on every API task). Flip both once the UI serves a
+# step-ca leaf (#278) — until then HTTPS encrypts but does not authenticate.
+truenas_ca_bundle: ""
+truenas_validate_certs: "{{ truenas_ca_bundle | length > 0 }}"
 
 # --- General settings (converged unconditionally) ---------------------------
 truenas_hostname: "nas"

@@ -1,8 +1,10 @@
 ---
 # Services — SSH enable and UPS secondary configuration, both converged through
-# the API with the GET -> merge -> PUT-on-drift pattern. Field names follow the
-# long-stable TrueNAS schemas; verify against the live /api/docs at first
-# execution (the role fails loud on unexpected responses rather than guessing).
+# the API with the GET -> merge -> PUT-on-drift pattern. 25.10 schema (verified
+# against api.truenas.com v25.10, PR #279 review round 3): service.update takes
+# `enable` (boot enablement) ONLY — the running state is applied separately via
+# POST /service/control {"service": <name>, "verb": "START"}. All API tasks are
+# no_log (bearer token + UPS credentials must never appear in verbose output).
 - name: Read the current services
   ansible.builtin.uri:
     url: "{{ truenas_api_base }}/service"
@@ -10,6 +12,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_services
   delegate_to: localhost
@@ -29,22 +32,44 @@
   delegate_to: localhost
   when: truenas_ssh_enabled | bool
 
-- name: Converge the SSH service (enabled + running)
+- name: Converge the SSH service boot enablement on drift
   ansible.builtin.uri:
     url: "{{ truenas_api_base }}/service/{{ tn_ssh_service.id }}"
     method: PUT
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
-    body: "{{ tn_ssh_service | combine({'enable_at_boot': true, 'state': 'RUNNING'}) }}"
+    body:
+      enable: true
     status_code: 200
   register: tn_ssh_put
   delegate_to: localhost
   no_log: true
   when:
     - truenas_ssh_enabled | bool
-    - not (tn_ssh_service.enable_at_boot | default(false) | bool and tn_ssh_service.state | default('') == 'RUNNING')
+    - not (tn_ssh_service.enable | default(false) | bool)
+
+- name: Start the SSH service if not running
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/service/control"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    body_format: json
+    body:
+      service: "ssh"
+      verb: "START"
+    status_code: 200
+  register: tn_ssh_start
+  delegate_to: localhost
+  no_log: true
+  when:
+    - truenas_ssh_enabled | bool
+    - tn_ssh_service.state | default('') != 'RUNNING'
 
 - name: Read the current UPS configuration
   ansible.builtin.uri:
@@ -53,6 +78,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_ups_current
   delegate_to: localhost
@@ -65,6 +91,7 @@
     tn_ups_desired: >-
       {{ (tn_ups_current.json | default({})) | combine(truenas_ups) }}
   delegate_to: localhost
+  no_log: true
   when: truenas_ups_enabled | bool
 
 - name: Assert UPS credentials are available
@@ -87,6 +114,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
     body: "{{ tn_ups_desired }}"
     status_code: 200
@@ -104,20 +132,43 @@
   delegate_to: localhost
   when: truenas_ups_enabled | bool
 
-- name: Converge the UPS service (enabled + running)
+- name: Converge the UPS service boot enablement on drift
   ansible.builtin.uri:
     url: "{{ truenas_api_base }}/service/{{ tn_ups_service.id }}"
     method: PUT
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
-    body: "{{ tn_ups_service | combine({'enable_at_boot': true, 'state': 'RUNNING'}) }}"
+    body:
+      enable: true
     status_code: 200
-  register: tn_ups_service_put
+  register: tn_ups_enable_put
   delegate_to: localhost
   no_log: true
   when:
     - truenas_ups_enabled | bool
     - tn_ups_service | length > 0
-    - not (tn_ups_service.enable_at_boot | default(false) | bool and tn_ups_service.state | default('') == 'RUNNING')
+    - not (tn_ups_service.enable | default(false) | bool)
+
+- name: Start the UPS service if not running
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/service/control"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    body_format: json
+    body:
+      service: "ups"
+      verb: "START"
+    status_code: 200
+  register: tn_ups_start
+  delegate_to: localhost
+  no_log: true
+  when:
+    - truenas_ups_enabled | bool
+    - tn_ups_service | length > 0
+    - tn_ups_service.state | default('') != 'RUNNING'

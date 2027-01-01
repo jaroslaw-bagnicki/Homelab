@@ -18,6 +18,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_system_info
   delegate_to: localhost

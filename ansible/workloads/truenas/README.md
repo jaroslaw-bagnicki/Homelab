@@ -27,14 +27,19 @@ never over SSH. `hosts: nas` gives inventory-enrollment semantics;
 ## Running
 
 ```powershell
-# Controller, from the repo root. nas must be un-commented in
-# ansible/inventory.ini first (runbook 62 §5 step 1).
+# Controller, from the repo root. nas must be enrolled under the dedicated
+# [truenas] inventory group first (runbook 62 §5 step 1 — never [physical]).
 $env:TRUENAS_API_KEY = "<from the secret store of record>"   # never committed
 $env:TRUENAS_ADMIN_PASSWORD = "<only needed on first create>"
 $env:TRUENAS_UPS_MONITOR_USER = "<upsmon monitor account — runbook 30>"
 $env:TRUENAS_UPS_MONITOR_PASSWORD = "<from the secret store of record>"
 ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
 ```
+
+Key lifecycle (runbook 62 §4/§5): the first run may use a temporary root-scoped
+bootstrap key; the steady-state key belongs to `netadmin` (created by the first
+run) — replace it and revoke the bootstrap key before M1 completes, so root
+stays break-glass with no stored credential.
 
 Secrets (`TRUENAS_API_KEY`, `TRUENAS_ADMIN_PASSWORD`, `TRUENAS_UPS_MONITOR_USER`,
 `TRUENAS_UPS_MONITOR_PASSWORD`) are injected at run time from the secret store
@@ -51,8 +56,8 @@ plus the report debug output (whitelisted non-secret fields only).
 | Hostname, domain, IPv4 gateway | `tasks/general.yml` | `network/configuration`, merge pattern |
 | Timezone | `tasks/general.yml` | `system/general`, merge pattern |
 | Admin user (create-if-missing, built-in administrators group assigned in the create path) | `tasks/users.yml` | Password only on create, `no_log`; existing users never modified; post-create verify fails loud if the 25.10.10 schema shapes differ |
-| SSH service enabled + running | `tasks/services.yml` | `service` list + `PUT /service/{id}` |
-| UPS secondary config + service | `tasks/services.yml` | `PUT /ups` merge; credentials `no_log` |
+| SSH service enabled at boot + started | `tasks/services.yml` | 25.10 schema: `service.update` `enable` (boot) + `POST /service/control` (running) — verified against api.truenas.com v25.10 |
+| UPS secondary config + service | `tasks/services.yml` | `PUT /ups` merge; credentials `no_log`; same enable + control pattern for the service |
 | Converged-state report | `tasks/report.yml` | Read-back evidence |
 
 ## Opt-in (verify payload shapes against the live `/api/docs` first)
@@ -62,7 +67,7 @@ plus the report debug output (whitelisted non-secret fields only).
 | Static interface IP | `truenas_manage_interface` | Applying it drops the API connection mid-run; payload shape (`aliases[]` vs `ipv4_addresses[]`) differs across releases |
 | Nameservers | `truenas_manage_nameservers` | REST payload shape (flat `nameserver1..3` vs `nameservers[]`) must be confirmed on 25.10.10 |
 | Additional admin groups (beyond the built-in administrators group) | `truenas_manage_admin_group` | Group member field shape (names vs ids) must be confirmed |
-| UI certificate import + activation | `truenas_manage_ui_certificate` | Import payload + `system/general` `ui_certificate` shape must be confirmed; cert generation stays a controller openssl step (runbook 62 §2) |
+| UI certificate import + activation | `truenas_manage_ui_certificate` | 25.10 schema: `POST /certificate` with `create_type: CERTIFICATE_CREATE_IMPORTED` (internal CA removed in Goldeye); replacement is deliberate — content mismatch fails loud, never a silent swap; cert generation stays a controller openssl step (runbook 62 §2) |
 
 Until a flag is enabled, the corresponding runbook 62 step stays the manual
 procedure (§3 static IP, §4 admin user).
@@ -73,6 +78,11 @@ procedure (§3 static IP, §4 admin user).
   upstream (daily appliance alerts on REST use from 25.10.1). The preflight
   probes `GET /system/info` and fails loud if REST is not served or the key is
   rejected.
+- **TLS verification:** `truenas_validate_certs` turns on automatically when
+  `truenas_ca_bundle` is set (controller path to the CA PEM, wired as `ca_path`
+  on every API task). It stays off **only** during the self-signed bootstrap
+  (runbook 62 §2) — HTTPS then encrypts but does not authenticate; flip both
+  once the UI serves a step-ca leaf (#278).
 - **27.0 removes REST entirely** (WebSocket JSON-RPC 2.0 only, released
   2026-12-08). Before any upgrade past 25.10, this role needs a WebSocket
   transport (custom module or `community.general` WebSocket connection with

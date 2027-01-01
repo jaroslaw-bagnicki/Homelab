@@ -25,4 +25,7 @@ security_ssh_ca_root_file: /etc/step-ca/certs/root_ca.crt
 # (groups['all']) would also admit `router` — OPNsense is REST-managed, never SSH —
 # so pin the policy to the physical nodes + Proxmox guests (2026-12-20: the stale
 # live policy refused to sign the new `auth` guest's host certificate, runbook 54 §3).
-step_ca_ssh_hosts: "{{ groups['physical'] + groups['proxmox_guests'] }}"
+# `truenas` (dedicated group, PR #279): the TrueNAS appliance IS SSH-managed for
+# host certificates (runbook 62 §6.1) but never for base roles — groups.get keeps
+# this template valid before the group exists in inventory.
+step_ca_ssh_hosts: "{{ groups['physical'] + groups['proxmox_guests'] + groups.get('truenas', []) }}"

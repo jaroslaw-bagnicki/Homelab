@@ -88,31 +88,36 @@ With **only the SanDisk SSD attached**:
 
 ## 2. Console-local bootstrap — the TLS gate
 
-> ⚠ **[ADR 34](../decisions/34-lan-tls-only.md): no credential crosses the LAN in plaintext, and no network login happens before this section completes.** Everything here runs in the console setup menu's **Open Shell** — `midclt` talks to the middleware locally over its unix socket; nothing touches the network.
+> ⚠ **[ADR 34](../decisions/34-lan-tls-only.md): no credential crosses the LAN in plaintext, and no network login happens before this section completes.** The certificate is generated on the controller and imported at the console via `midclt` (which talks to the middleware locally over its unix socket) — nothing touches the network. Note: 25.10 (Goldeye) **removed the internal CA** — self-signed certificates can no longer be created on the appliance; they are generated externally and imported (`CERTIFICATE_CREATE_IMPORTED`, per the 25.10 API docs).
 
-Console menu → **Open Shell**, then:
-
-1. **Create the UI certificate** — internal self-signed, CN `nas.internal`, SANs covering both access names (an IP address must be an `iPAddress` SAN — a DNS SAN alone does **not** cover `https://192.168.2.209`):
+1. **Generate the certificate on the controller** — CN `nas.internal`, SANs covering both access names (an IP address must be an `iPAddress` SAN — a DNS SAN alone does **not** cover `https://192.168.2.209`):
    ```sh
-   midclt call certificate.create '{
-     "create_type": "CERTIFICATE_CREATE_INTERNAL",
-     "name": "nas-ui",
-     "key_length": 4096,
-     "digest_algorithm": "SHA256",
-     "lifetime": 825,
-     "common": "nas.internal",
-     "san": ["192.168.2.209", "nas.internal"]
-   }'
+   openssl req -x509 -newkey rsa:4096 -nodes -keyout nas-ui.key -out nas-ui.crt -days 825 -subj '/CN=nas.internal' -addext 'subjectAltName=IP:192.168.2.209,DNS:nas.internal'
    ```
-2. **Read back the new certificate's id:**
+2. **Import it at the console** — console setup menu → **Open Shell**; paste both PEM files (console-local, nothing crosses the network), import, then shred the copies:
+   ```sh
+   cat > /tmp/nas-ui.crt <<'EOF'
+   -----BEGIN CERTIFICATE-----
+   <paste nas-ui.crt content>
+   -----END CERTIFICATE-----
+   EOF
+   cat > /tmp/nas-ui.key <<'EOF'
+   -----BEGIN PRIVATE KEY-----
+   <paste nas-ui.key content>
+   -----END PRIVATE KEY-----
+   EOF
+   python3 -c 'import json; print(json.dumps({"create_type": "CERTIFICATE_CREATE_IMPORTED", "name": "nas-ui", "certificate": open("/tmp/nas-ui.crt").read(), "privatekey": open("/tmp/nas-ui.key").read()}))' | midclt call certificate.create -
+   shred -u /tmp/nas-ui.crt /tmp/nas-ui.key
+   ```
+3. **Read back the new certificate's id:**
    ```sh
    midclt call certificate.query '[["name", "=", "nas-ui"]]'
    ```
-3. **Activate it for the UI and force the HTTP→HTTPS redirect:**
+4. **Activate it for the UI and force the HTTP→HTTPS redirect:**
    ```sh
    midclt call system.general.update '{"ui_certificate": <id>, "ui_httpsredirect": true}'
    ```
-4. **Confirm the change inside the rollback window** — unconfirmed UI changes revert automatically:
+5. **Confirm the change inside the rollback window** — unconfirmed UI changes revert automatically:
    ```sh
    midclt call system.general.checkin
    ```
@@ -126,11 +131,7 @@ midclt call certificate.query '[["name", "=", "nas-ui"]]'          # SANs list 1
 
 > **If a method name or field differs on the pinned build** — the shell returns the error immediately and nothing has touched the network. List the live methods with `midclt call core.get_methods` and check field shapes in the versioned API docs (`https://api.truenas.com/v25.10/`); record any deviation in the execution record.
 
-> **Declarative alternative (controller-side):** generate the certificate with openssl and let the §5 workload import + activate it (opt-in `truenas_manage_ui_certificate`):
-> ```sh
-> openssl req -x509 -newkey rsa:4096 -nodes -keyout nas-ui.key -out nas-ui.crt -days 825 -subj '/CN=nas.internal' -addext 'subjectAltName=IP:192.168.2.209,DNS:nas.internal'
-> ```
-> The midclt path above remains the bootstrap; the workload path is for re-issue after expiry.
+> **Re-issue after expiry:** the §5 workload opt-in `truenas_manage_ui_certificate` automates import + activation from the controller files — deliberate replacement only (it fails loud on content mismatch rather than silently swapping a certificate).
 
 > **Execution record — §2** · _date · operator · evidence (midclt output)_
 
@@ -153,7 +154,7 @@ nslookup nas.internal    # the Technitium A record from the OMV era already poin
 
 1. **First network login** — browse to **`https://192.168.2.209`**. The §2 certificate is valid for this address (IP SAN present); the issuer warning is expected (self-signed — the fleet-facing `step-ca` leaf comes with the edge re-point, #278). Log in as **root** with the §1 install password. Never over `http://` — the §2 redirect should already force HTTPS.
 2. **Apply pending updates** — **System → Update** → **Download Updates** / **Apply Pending Update**. When prompted, **save the configuration with the secret seed included** (this first file is the pre-integration baseline; §7 takes the post-integration one). The appliance reboots — reconnect at `https://192.168.2.209`.
-3. **Create the API key for §5** — top toolbar **Settings → My API Keys → Add** (name it `ansible-convergence`); store it in the secret store of record. (Equivalent: **Credentials → Users** → select the user → **Add API Key**.)
+3. **Create a temporary bootstrap API key** — top toolbar **Settings → My API Keys → Add** (name it `bootstrap-m1`; you are logged in as root, so this key is root-scoped). Store it in the secret store of record **marked temporary** — it exists only to run §5 once and is revoked there. TrueNAS API keys are user-linked: the steady-state key must belong to `netadmin`, keeping root break-glass with no stored credential (PR #279 review round 3).
 
 **Verify:** the update screen reports no pending updates; the browser shows the §2 certificate (IP SAN `192.168.2.209`) on every UI page; `http://192.168.2.209` redirects to HTTPS and serves no plaintext content.
 
@@ -165,18 +166,24 @@ nslookup nas.internal    # the Technitium A record from the OMV era already poin
 
 From the **controller**, repo root:
 
-1. **Re-enable `nas` in `ansible/inventory.ini`** (uncomment the `nas` line under `[physical]`). **Caution first:** check that no fleet playbook targets `groups['all']`/`['physical']` with the base roles before re-enabling; if one does, use a dedicated inventory group instead — the base roles must never run against TrueNAS (ADR 62).
+1. **Re-enroll `nas` under a dedicated `[truenas]` inventory group** — **not** `[physical]`: the base-role playbooks target `all`/`physical` (`playbook-ca-trust.yml`, `playbook-security.yml`, `playbook-netdata.yml`) and would SSH to the appliance and apply Debian roles it must never receive. This PR already excludes `!truenas` from the `all`-targeting playbooks and retired the OMV-era `playbook-nas.yml`. Add to `ansible/inventory.ini` (uncomment the prepared block):
+   ```ini
+   [truenas]
+   nas ansible_host=192.168.2.209 ansible_user=fleetadm
+   ```
+   The step-ca host allow-list picks the group up automatically (`host_vars/ca.yml`: `step_ca_ssh_hosts` includes `groups.get('truenas', [])`).
 2. **Inject secrets and run:**
    ```powershell
-   $env:TRUENAS_API_KEY = "<from the secret store of record>"
+   $env:TRUENAS_API_KEY = "<bootstrap key from §4 — temporary, root-scoped>"
    $env:TRUENAS_ADMIN_PASSWORD = "<only needed on first create>"
    $env:TRUENAS_UPS_MONITOR_USER = "<upsmon monitor account — runbook 30>"
    $env:TRUENAS_UPS_MONITOR_PASSWORD = "<from the secret store of record>"
    ansible-playbook ansible/workloads/truenas/truenas-playbook.yml --diff
    ```
-3. **What the run converges** (desired state declared in `truenas/defaults/main.yml`): hostname `nas`, domain `internal`, gateway `192.168.2.1`, timezone `Etc/UTC`; the admin user **`netadmin`** (create-if-missing, password `no_log`); the **SSH service** enabled; the **UPS secondary** of the `pve1` NUT server (mode slave, identifier `ups`, remote host `192.168.2.201`, port `3493`, monitor credentials from the secret store — [ADR 39](../decisions/39-nut-host-native.md), [runbook 30](30-deploy-nut-clients.md) pattern); a read-back report as evidence.
-4. **Opt-in flags** (default off — verify payload shapes against the live `/api/docs` before enabling): static interface IP (`truenas_manage_interface`), nameservers, admin group membership, UI certificate re-issue (`truenas_manage_ui_certificate`, the §2 alternative). Until enabled, the manual procedures above remain the way.
-5. **Day-to-day access switches to `netadmin`** — log out of root, log in as `netadmin`; root stays break-glass. If not running the workload, create the admin user manually instead: **Credentials → Users → Add** → TrueNAS Access → **Full Admin** role.
+3. **What the run converges** (desired state declared in `truenas/defaults/main.yml`): hostname `nas`, domain `internal`, gateway `192.168.2.1`, timezone `Etc/UTC`; the admin user **`netadmin`** (create-if-missing, password `no_log`); the **SSH service** enabled + started; the **UPS secondary** of the `pve1` NUT server (mode slave, identifier `ups`, remote host `192.168.2.201`, port `3493`, monitor credentials from the secret store — [ADR 39](../decisions/39-nut-host-native.md), [runbook 30](30-deploy-nut-clients.md) pattern); a read-back report as evidence.
+4. **Opt-in flags** (default off — verify payload shapes against the live `/api/docs` before enabling): static interface IP (`truenas_manage_interface`), nameservers, additional admin groups, UI certificate re-issue (`truenas_manage_ui_certificate`, the §2 re-issue path). Until enabled, the manual procedures above remain the way.
+5. **Replace the bootstrap key with the steady-state one** — log in as **`netadmin`** (created by the run), create the steady-state key (**Settings → My API Keys → Add**, name `ansible-convergence`), update the secret store of record, then **revoke the root bootstrap key** (`bootstrap-m1`) and re-run the playbook with the `netadmin` key to confirm convergence still works. Root stays break-glass with no stored API credential.
+6. **Day-to-day access is `netadmin`** — root stays break-glass. If not running the workload, create the admin user manually instead: **Credentials → Users → Add** → TrueNAS Access → **Full Admin** role.
 
 **Verify:** the first run converges; an **immediate re-run performs no PUTs** (idempotent); the report tasks show hostname/domain/gateway/timezone as declared; `https://192.168.2.209` login as `netadmin` works; the UI **Services → UPS** status shows the secondary connected and `OL` — verified from the Beetle itself (`upsc ups@192.168.2.201` run from the LAN only proves the server answers, not that the Beetle is connected as a secondary).
 
@@ -225,7 +232,7 @@ ssh netadmin@192.168.2.209                                 # operator certificat
 **Decided for M1:** `nas.internal` stays **direct** (the OMV-era pattern: host record direct, edge-proxied name separate). The edge re-point is fleet propagation — #278, not this runbook.
 
 1. The Technitium **`nas.internal` A record already points at `192.168.2.209`** (OMV era) and the §2 certificate carries DNS SAN `nas.internal`.
-2. **Verify from a LAN machine:** `curl https://nas.internal` — answers; expect the self-signed-issuer warning only.
+2. **Verify from a LAN machine:** `curl -k https://nas.internal` — answers. (`-k` skips certificate verification: the §2 certificate is self-signed at this stage, so plain `curl` fails verification instead of warning like a browser. Drop `-k` once the UI serves a step-ca leaf — #278.)
 
 **Verify (section):** `nas` on the `pve1` Netdata dashboard; `nas` logs in VictoriaLogs; operator SSH certificate login works; `https://nas.internal` answers.
 

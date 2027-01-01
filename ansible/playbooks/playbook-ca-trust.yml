@@ -9,8 +9,10 @@
 # Control node: the LAN nodes from a workstation (`--limit 'physical:proxmox_guests'`).
 # `router` is excluded too: it is a FreeBSD appliance driven over its REST API, and this
 # role's trust-store steps are Linux-only (apt / update-ca-certificates).
+# `truenas` is excluded too: the TrueNAS appliance is API-managed
+# (ansible/workloads/truenas), never SSH-provisioned (PR #279, runbook 62 §5).
 - name: Apply the fleet CA root trust
-  hosts: all:!ca:!router
+  hosts: all:!ca:!router:!truenas
   become: true
   roles:
     - ca_trust

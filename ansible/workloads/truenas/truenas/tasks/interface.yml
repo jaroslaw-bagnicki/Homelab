@@ -14,6 +14,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_interfaces
   delegate_to: localhost
@@ -39,6 +40,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
     body: >-
       {{ tn_interface | combine({
@@ -57,4 +59,7 @@
   no_log: true
   when: >-
     (tn_interface.aliases | default([]) | selectattr('type', 'equalto', 'IPV4') | map(attribute='address') | list)
-    != [truenas_interface_address] or tn_interface.dhcp | default(true) | bool
+    != [truenas_interface_address]
+    or (tn_interface.aliases | default([]) | selectattr('type', 'equalto', 'IPV4') | map(attribute='netmask') | list)
+    != [truenas_interface_netmask | int]
+    or tn_interface.dhcp | default(true) | bool

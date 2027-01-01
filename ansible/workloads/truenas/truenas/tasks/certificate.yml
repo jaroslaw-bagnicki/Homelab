@@ -2,9 +2,12 @@
 # UI certificate import + activation — OPT-IN ONLY (truenas_manage_ui_certificate,
 # default false). Cert GENERATION stays a manual controller step (openssl with
 # IP/DNS SANs, runbook 62 §2); this automates import + activation through
-# the API. Payload shapes (certificate import fields, system/general
-# ui_certificate) must be verified against the live /api/docs on 25.10.10
-# before enabling — the role fails loud rather than guessing.
+# the API. 25.10 schema (verified against api.truenas.com v25.10, PR #279
+# review round 3): import is POST /certificate with
+# create_type CERTIFICATE_CREATE_IMPORTED — 25.10 removed the internal CA, so
+# no on-appliance creation exists. Replacement is DELIBERATE, never silent:
+# an existing certificate with the same name but different content fails the
+# assert below instead of being swapped. All API tasks are no_log.
 - name: Assert certificate file paths are provided
   ansible.builtin.assert:
     that:
@@ -52,20 +55,44 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_certificates
   delegate_to: localhost
   no_log: true
 
+- name: Resolve any existing certificate with the configured name
+  ansible.builtin.set_fact:
+    tn_ui_cert_existing: >-
+      {{ tn_certificates.json | selectattr('name', 'equalto', truenas_ui_cert_name) | first | default({}) }}
+  delegate_to: localhost
+
+- name: Assert no silent certificate replacement
+  ansible.builtin.assert:
+    that:
+      - >-
+        tn_ui_cert_existing | length == 0
+        or (tn_ui_cert_existing.certificate | default('') | trim
+            == (tn_cert_slurp.results[0].content | b64decode | trim))
+    fail_msg: >-
+      A certificate named '{{ truenas_ui_cert_name }}' already exists with
+      DIFFERENT content. Replacement is deliberate, never silent: delete the
+      old certificate in the UI (Credentials → Certificates) or change
+      truenas_ui_cert_name, then re-run. If the comparison itself misbehaves,
+      verify the certificate object's content field against the live /api/docs.
+  delegate_to: localhost
+
 - name: Import the UI certificate if missing
   ansible.builtin.uri:
-    url: "{{ truenas_api_base }}/certificate/import"
+    url: "{{ truenas_api_base }}/certificate"
     method: POST
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
     body:
+      create_type: "CERTIFICATE_CREATE_IMPORTED"
       name: "{{ truenas_ui_cert_name }}"
       certificate: "{{ tn_cert_slurp.results[0].content | b64decode }}"
       privatekey: "{{ tn_cert_slurp.results[1].content | b64decode }}"
@@ -75,7 +102,7 @@
   register: tn_cert_import
   delegate_to: localhost
   no_log: true
-  when: truenas_ui_cert_name not in (tn_certificates.json | map(attribute='name') | list)
+  when: tn_ui_cert_existing | length == 0
 
 - name: Re-read certificates after import
   ansible.builtin.uri:
@@ -84,6 +111,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_certificates_after
   delegate_to: localhost
@@ -109,6 +137,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     return_content: true
   register: tn_general_cert
   delegate_to: localhost
@@ -121,6 +150,7 @@
     headers:
       Authorization: "Bearer {{ truenas_api_key }}"
     validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
     body_format: json
     body: >-
       {{ tn_general_cert.json | combine({
