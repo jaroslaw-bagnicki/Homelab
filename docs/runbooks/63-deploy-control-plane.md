@@ -317,8 +317,9 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
    service loads only `vault.env`, and no cloud-credential file goes on the crown
    jewel (CR round 2).
 6. **Docs**: `ansible/README.md` control-node note (updated in this PR — verify at
-   execution), the `fleet-connect` skill, affected runbooks; #281 checkboxes ticked with
-   execution records.
+   execution), the `fleet-connect` + `ansible-deploy` skills (authored in this PR —
+   **flip the `ansible-deploy` status banner at cutover**), affected runbooks;
+   #281 checkboxes ticked with execution records.
 7. **RAM watch**: Netdata child streaming (§2) — 2 GB is the tight end once Komodo
    arrives (Phase 4, future runbook); bump to 4 GB if pressure shows (ADR 63 consequence).
 
