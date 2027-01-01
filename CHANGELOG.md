@@ -11,6 +11,10 @@ entry. Notable changes only: no instruction-file tweaks, typo/link fixes, cross-
 corrections, or changelog bookkeeping.  
 Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month and newest entry first.
 
+## 2027‑01
+
+- **(docs)** Research a dedicated Ansible control node — LXC on pve2 under ADR 41's `automation` principal, Vault AppRole secrets, workstation kept as break-glass — [research 66](docs/research/66-ansible-control-node.md)
+
 ## 2026‑12
 
 - **(docs)** TrueNAS SCALE on the Beetle supersedes OMV; ML110 kept as standby — [ADR 62](docs/decisions/62-truenas-scale-on-beetle.md) · [runbook 62](docs/runbooks/62-truenas-scale-install.md)
