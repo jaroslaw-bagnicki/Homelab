@@ -142,8 +142,10 @@ Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` fi
 ## 3. Identity — passwordless per-node JWK provisioner ⏸ live-CA work
 
 Authenticate `control` to the fleet with its own JWK provisioner (ADR 63 decision 3):
-no password file, no AKV/Vault read at mint time. ⚠ step CLI syntax below is verified
-against the live CA at execution — smallstep docs are the authority.
+no password file, no AKV/Vault read at mint time. Commands below are sourced from the
+local `step 0.31.1 --help` (keypair creation tested locally), smallstep CLI reference
+docs, and the step_ca role's existing task argv; ⚠ marks the one combination still to
+confirm on `ca`.
 
 **0. Code first** — extend the step-ca workload role before running this section (⚠ PR):
 add a default-empty `step_ca_ssh_external_provisioners` list (name, public JWK,
@@ -154,9 +156,14 @@ knows `--create --password-file` (keys generated on `ca`). Empty list = no-op on
 
 ```sh
 install -d -m 0700 /etc/control-plane
-step crypto jwk create /etc/control-plane/automation.jwk   # ⚠ exact flags per live CLI
-chmod 0600 /etc/control-plane/automation.jwk               # custody: JWK stays 0600 root
-step crypto jwk public /etc/control-plane/automation.jwk   # ⚠ prints public JWK → step 2
+# Ed25519 JWK; private key UNENCRYPTED at rest (0600 root) — passwordless minting.
+# Tested locally on step 0.31.1: --no-password --insecure writes the private JWK
+# unencrypted (private material field "d", no JWE "ciphertext"). Public JWK is the
+# FIRST output file (there is no separate `jwk public` subcommand).
+step crypto jwk create /etc/control-plane/automation.pub.json /etc/control-plane/automation.jwk \
+  --kty OKP --crv Ed25519 --no-password --insecure
+chmod 0600 /etc/control-plane/automation.jwk
+cat /etc/control-plane/automation.pub.json    # public JWK → step 2
 ```
 
 **2. Declare the provisioner metadata** (Git, execution PR — public only, private key
@@ -164,10 +171,14 @@ never in Git); add to the step-ca role defaults (⚠ schema confirmed against th
 extended role):
 
 ```yaml
+# ansible/workloads/step-ca/step_ca/defaults/main.yml — new default-empty list,
+# mirroring step_ca_ssh_provisioners entries (minus the AKV secret) + public_jwk:
 step_ca_ssh_external_provisioners:
-  - name: control-node        # ⚠ pin at execution
-    public_jwk: <from step 1>
-    template: automation      # principals fixed to `automation` (ADR 41), ≤ 8 h lifetime
+  - name: control-node                              # ⚠ pin at execution
+    public_jwk: <contents of automation.pub.json>   # public only — private never in Git
+    template: automation.tpl   # existing template: principals ["automation"], user certs only
+    user_default: 8h
+    user_max: 8h
 ```
 
 **3. Register on `ca`** — from the workstation repo root:
@@ -176,13 +187,27 @@ step_ca_ssh_external_provisioners:
 ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
 ```
 
-The extended role's tasks run this on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`).
-Exact command shape — the extension from step 0 does not exist yet, so flags are confirmed
-at execution by running `step ca provisioner add --help` on `ca`:
+The extended role's tasks run these on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`;
+`STEPPATH=/etc/step-ca`) — argv mirrors the existing add/update tasks in
+`tasks/ssh_ca_provisioners.yml`, minus `--create`/`--password-file` (key generated on
+`control`), plus `--public-key`:
 
 ```sh
-step ca provisioner add control-node --type JWK --key <public JWK from step 2>
+step ca provisioner add control-node --type JWK \
+  --public-key /run/step-ca-ssh/control-node.pub.json \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
+
+step ca provisioner update control-node --ssh \
+  --ssh-user-default-dur 8h --ssh-user-max-dur 8h \
+  --ssh-template /etc/step-ca/config/templates/ssh/automation.tpl \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
 ```
+
+⚠ one unknown left: whether the CLI on `ca` accepts `--public-key` without
+`--private-key` for JWK (local `step 0.31.1 --help` lists them as independent optional
+flags) — confirm with `step ca provisioner add --help` on `ca` at execution.
 
 **4. Deploy the tooling recipe** — from the workstation, then self-applied from `control`:
 
@@ -216,11 +241,14 @@ ansible-playbook … --diff                     # bare — operator watches live
 After expiry outbound SSH fails closed until the next mint. The drift service mints per
 run into its own root-only `/etc/control-plane/ssh-drift/` and deletes the pass after.
 
-**Revocation drill** — PR removes the declarative entry (step 2), then on `ca`
-(⚠ live CLI):
+**Revocation drill** — PR removes the declarative entry (step 2), then on `ca`:
 
 ```sh
-step ca provisioner remove control-node       # ⚠ exact flags per live CLI
+# on ca (STEPPATH=/etc/step-ca) — flags per local step 0.31.1 --help:
+step ca provisioner remove control-node \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
+
 sudo /usr/local/sbin/get-automation-cert.sh   # on control — must now FAIL
 ```
 

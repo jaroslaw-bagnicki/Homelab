@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# ⚠ AUTHORED, NOT EXECUTED (runbook 63 §3, ⏸ status). Verify every step command
-# against the live CA at execution — smallstep docs are the authority for the exact
-# `step ca token --ssh` / `step ssh certificate --token` flag set for a JWK
-# provisioner (CR round 1 on PR #282 corrected the token handling: JWT content is
-# passed, not a file path; the token request carries --ssh).
+# Command syntax sources (read, not guessed): local `step 0.31.1 --help` (flag lists
+# and descriptions), smallstep CLI reference docs, and the step_ca role's existing
+# task argv (ansible/workloads/step-ca/step_ca/tasks/ssh_ca_provisioners.yml).
+# Key facts applied: `step ca token` takes the subject as FIRST positional (flag
+# parsing stops at the first positional); `--principal` authorizes the principal;
+# an UNENCRYPTED JWK needs no --provisioner-password-file (smallstep docs).
 #
 # Mints a short-lived `automation`-principal SSH certificate on the `control` guest
 # using the per-node JWK provisioner (ADR 63 decision 3): no password file, no
@@ -42,7 +43,9 @@ PROVISIONER="${1:-control-node}"     # ⚠ must match the step_ca declarative en
 PRINCIPAL="automation"               # shared principal, mapped to fleetadm on every host (ADR 41)
 CA_URL="https://ca.internal:9000"
 ROOT="/etc/ssl/certs/ca-certificates.crt"   # fleet root via ca_trust + update-ca-certificates
-JWK="/etc/control-plane/automation.jwk"
+JWK="/etc/control-plane/automation.jwk"   # private JWK, UNENCRYPTED at rest (0600 root;
+# created with `step crypto jwk create <pub> <priv> --kty OKP --crv Ed25519 --no-password --insecure`,
+# tested locally on step 0.31.1); public half: /etc/control-plane/automation.pub.json
 # Output dir + group are env-overridable so the drift service can mint into its own
 # root-only dir (CONTROL_PLANE_SSH_DIR / CONTROL_PLANE_IDENTITY_GROUP=root) without
 # colliding with an operator session day-pass.
@@ -57,22 +60,23 @@ if [[ ! -f "$SSH_DIR/id" ]]; then
   ssh-keygen -t ed25519 -f "$SSH_DIR/id" -N '' -q
 fi
 
-# ⚠ VERIFY AT EXECUTION: exact token + sign invocation for a JWK provisioner
-# (smallstep docs). CR round 1 corrections applied: --ssh on the token request,
-# JWT content (not a file path) passed to --token.
-TOKEN="$(step ca token --ssh \
+# Token request per smallstep docs + local step 0.31.1 --help: subject FIRST
+# positional, --ssh for SSH certs, --principal authorizes the principal, --key signs
+# the JWT with the provisioner JWK. JWK is unencrypted → no --provisioner-password-file.
+TOKEN="$(step ca token "$PRINCIPAL" --ssh \
   --provisioner "$PROVISIONER" \
   --key "$JWK" \
+  --principal "$PRINCIPAL" \
   --ca-url "$CA_URL" \
-  --root "$ROOT" \
-  "$PRINCIPAL")"
+  --root "$ROOT")"
 
-step ssh certificate --sign \
+# Sign per local --help usage `step ssh certificate key-id key-file --sign ...`:
+# --sign signs the public key passed as argument; JWT content (not a file path) to --token.
+step ssh certificate "$PRINCIPAL" "$SSH_DIR/id.pub" --sign \
   --provisioner "$PROVISIONER" \
   --token "$TOKEN" \
   --ca-url "$CA_URL" \
-  --root "$ROOT" \
-  "$PRINCIPAL" "$SSH_DIR/id.pub"
+  --root "$ROOT"
 # ⚠ VERIFY AT EXECUTION: output cert naming — expected "$SSH_DIR/id-cert.pub"
 # (step writes <key>-cert.pub next to the key); the ssh_config.d drop-in deployed
 # by the control_plane role points CertificateFile at that path.
