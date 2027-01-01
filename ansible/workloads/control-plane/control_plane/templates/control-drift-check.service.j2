@@ -9,15 +9,23 @@ Description=Fleet drift report from the control plane (--check only, root-only f
 #   - Output goes to a ROOT-ONLY FILE, not journald — fluentbit collects journald,
 #     so the secret-bearing-output leak path is closed structurally. --check does not
 #     itself redact; the operator reads the file manually.
-#   - SSH auth comes from the on-disk certificate via the ssh_config.d drop-in
-#     (systemd services have no ssh-agent); the cert files are group-readable
-#     root:fleetadm (CR round 2 split-custody model).
 #   - ANSIBLE_COLLECTIONS_PATH points at the daily-run user's collections tree —
 #     this service runs as root but the recipe installs collections as fleetadm
 #     (CR round 2).
 #   - ANSIBLE_LOG_PATH overrides the repo ansible.cfg's ansible/ansible.log so
 #     sensitive check output cannot land in the checkout outside the protected
 #     drift directory (CR round 2).
+# On-demand minting (operator ruling after CR round 2 on PR #282 — no standing
+# re-issue timer):
+#   - ExecStartPre mints a fresh day-pass into the service's OWN root-only dir
+#     (CONTROL_PLANE_SSH_DIR, group root) moments before the run — the master key
+#     is used only when the report actually runs.
+#   - ANSIBLE_PRIVATE_KEY_FILE points ansible at that key; OpenSSH automatically
+#     offers the sibling id-cert.pub as the certificate. The global ssh_config.d
+#     drop-in also applies, but a session day-pass there is never required — and
+#     this dir never collides with one.
+#   - ExecStopPost deletes the day-pass after the run (success or failure) — the
+#     cert exists only during the run.
 
 [Service]
 Type=oneshot
@@ -25,6 +33,11 @@ WorkingDirectory={{ control_plane_repo_path }}
 EnvironmentFile=-{{ control_plane_vault_env }}
 Environment=ANSIBLE_COLLECTIONS_PATH={{ control_plane_run_user_home }}/.ansible/collections
 Environment=ANSIBLE_LOG_PATH={{ control_plane_drift_log }}
+Environment=CONTROL_PLANE_SSH_DIR={{ control_plane_drift_ssh_dir }}
+Environment=CONTROL_PLANE_IDENTITY_GROUP=root
+Environment=ANSIBLE_PRIVATE_KEY_FILE={{ control_plane_drift_ssh_dir }}/id
+ExecStartPre={{ control_plane_wrapper_path }} {{ control_plane_provisioner_name }}
 ExecStart={{ control_plane_venv_path }}/bin/ansible-playbook {{ control_plane_drift_playbook }} --check
+ExecStopPost=rm -f {{ control_plane_drift_ssh_dir }}/id {{ control_plane_drift_ssh_dir }}/id.pub {{ control_plane_drift_ssh_dir }}/id-cert.pub
 StandardOutput=append:{{ control_plane_drift_log }}
 StandardError=append:{{ control_plane_drift_log }}

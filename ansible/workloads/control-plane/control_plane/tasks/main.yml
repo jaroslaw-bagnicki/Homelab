@@ -3,8 +3,11 @@
 # step CLI syntax and collection requirement paths are verified against the live
 # guest at execution (runbook 63 §3). CR round 1 on PR #282 applied: step CLI comes
 # from the security role (Layer 1); repo clone + collections run as the daily-run
-# user; venv binaries symlinked into /usr/local/bin; on-disk certificate model with
-# an ssh_config.d drop-in (systemd services have no ssh-agent); drift output goes to
+# user; venv binaries symlinked into /usr/local/bin; on-demand certificate model
+# (operator ruling after CR round 2: NO standing re-issue timer — the wrapper mints
+# at operator session start via sudo, and the drift service mints per run via
+# ExecStartPre into its own root-only dir, deleting it via ExecStopPost) with an
+# ssh_config.d drop-in (systemd services have no ssh-agent); drift output goes to
 # a root-only file, not journald; units set WorkingDirectory to the repo root so the
 # root-level ansible.cfg is loaded.
 #
@@ -121,7 +124,7 @@
     group: root
     mode: "0755"
 
-- name: Deploy the outbound-SSH identity drop-in (on-disk cert model — works for systemd services with no agent)
+- name: Deploy the outbound-SSH identity drop-in (on-demand cert model — works for systemd services with no agent)
   ansible.builtin.template:
     src: 10-control-automation.conf.j2
     dest: /etc/ssh/ssh_config.d/10-control-automation.conf
@@ -129,17 +132,9 @@
     group: root
     mode: "0644"
 
-- name: Deploy the certificate re-issue service and timer
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item }}"
-    owner: root
-    group: root
-    mode: "0644"
-  loop:
-    - control-automation-cert.service
-    - control-automation-cert.timer
-  notify: Reload systemd and enable the cert timer
+# No standing certificate re-issue timer (operator ruling after CR round 2 on
+# PR #282): the wrapper mints on demand — operator session start via sudo, drift
+# run via the service's ExecStartPre. Only the drift units are deployed here.
 
 - name: Deploy the drift-report service and timer (disabled until cutover)
   ansible.builtin.template:
@@ -153,11 +148,3 @@
     - control-drift-check.timer
   when: control_plane_drift_timer_enabled | bool
   notify: Reload systemd and enable the drift timer
-
-- name: Enable the certificate re-issue timer now
-  ansible.builtin.systemd:
-    name: control-automation-cert.timer
-    enabled: true
-    state: started
-    daemon_reload: true
-  when: control_plane_cert_timer_enabled | bool

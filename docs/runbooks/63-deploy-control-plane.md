@@ -164,9 +164,9 @@ not asserted).
 
 1. **⏸ RULING — custody** (ADR 63 gate; CR round 2 split-custody model, operator ruling
    "Option C"): the **JWK private key** — the long-lived minting credential — stays
-   **`0600 root`** at `/etc/control-plane/automation.jwk` (minting only via the root
-   timer or a `sudo` wrapper run). The **certificate derivatives** (≤ 8 h, refreshed
-   every 6 h) are **group-readable `root:fleetadm`** (`/etc/control-plane/ssh/`, dir
+   **`0600 root`** at `/etc/control-plane/automation.jwk` (minting only via a `sudo`
+   wrapper run — on demand, no standing timer). The **certificate derivatives**
+   (≤ 8 h, minted on demand) are **group-readable `root:fleetadm`** (`/etc/control-plane/ssh/`, dir
    0750, key 0640, cert 0644) so daily runs as `fleetadm` authenticate via the
    ssh_config.d drop-in. ⚠ ADR 63's published wording ("0600 root file custody") is
    read as gating the JWK; if read as covering the cert files too, that is an ADR
@@ -198,17 +198,24 @@ not asserted).
 
    Installs the venv + collections (as the daily-run user `fleetadm`), symlinks the
    venv binaries into `/usr/local/bin` (bare `ansible-playbook` works — CR round 1),
-   deploys `get-automation-cert.sh`, the re-issue timer and the outbound-SSH
-   drop-in (`/etc/ssh/ssh_config.d/10-control-automation.conf`). Then place the
+   deploys `get-automation-cert.sh` and the outbound-SSH
+   drop-in (`/etc/ssh/ssh_config.d/10-control-automation.conf`) — **no standing
+   re-issue timer** (operator ruling after CR round 2: certificates are minted only
+   when needed). Then place the
    private JWK per the §3.1 custody ruling (0600 root) — the one manual secret
-   motion of this runbook. Certificate model (CR round 2 split custody): the
-   wrapper runs as **root** (timer, or `sudo` for a manual mint — it refuses
-   non-root because the JWK is 0600 root) and writes key+cert to
+   motion of this runbook. Certificate model (CR round 2 split custody + on-demand
+   minting): the wrapper runs as **root** (`sudo` at operator session start — it
+   refuses non-root because the JWK is 0600 root) and writes key+cert to
    `/etc/control-plane/ssh/` **group-readable root:fleetadm** (dir 0750, key 0640,
    cert 0644); outbound SSH — including daily runs as `fleetadm` and systemd
    services with no agent — uses them via the drop-in. The former `--agent` mode
-   was removed (an interactive fleetadm shell cannot read the root-only JWK, and
-   interactive use does not need to mint — the timer refreshes the cert every 6 h).
+   was removed (an interactive fleetadm shell cannot read the root-only JWK).
+   A valid day-pass exists only after an explicit mint: operator session start
+   (`sudo /usr/local/sbin/get-automation-cert.sh`, ≤ 8 h, re-mint if the session
+   runs long) or a drift run (the service mints per run into its own root-only
+   `/etc/control-plane/ssh-drift/` via `ExecStartPre` and deletes it via
+   `ExecStopPost` — never colliding with a session day-pass). After expiry,
+   outbound SSH fails closed until the next mint.
 7. **⏸ RULING — DR recovery choice** (ADR 63: rotation-on-rebuild default vs optional
    encrypted Vault-held key backup for same-key restore): record here and in #281.
 8. **Retire the shared password for this path**: `step-ca-ssh-automation-password`
@@ -220,8 +227,8 @@ not asserted).
 `ssh -G fleetadm@192.168.2.200 | grep -i identityfile` shows the drop-in path
 (⚠ verify at execution); as `fleetadm` with a clean environment (no agent),
 `ssh fleetadm@192.168.2.200` (lab) works with principal `automation` — proves the
-group-readable on-disk model; the re-issue timer fires
-(`systemctl list-timers control-automation-cert.timer`); a non-root wrapper run
+group-readable on-disk model; with no minted cert, outbound SSH fails closed
+(no standing timer keeps one warm — operator ruling); a non-root wrapper run
 refuses loudly (JWK is 0600 root); **revocation drill**: PR removes the declarative
 entry + `step ca provisioner remove` on `ca` (⚠ live CLI) → new mints fail, existing
 cert dies within ≤ 8 h; **DR drill** (if ruled): rebuild rotation per the §3.7 ruling.
@@ -265,10 +272,12 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
 1. **Daily runs move to `control`**: operator SSHes in with the Authentik certificate
    (runbook 57), `tmux`, runs `ansible-playbook … --diff` **bare** (AGENTS.md live-run
    rule preserved from the new terminal; bare commands resolve via the `/usr/local/bin`
-   symlinks the recipe deploys — CR round 1). Outbound SSH uses the group-readable
-   on-disk certificate via the ssh_config.d drop-in (refreshed every 6 h by the
-   root timer); a manual mint is `sudo /usr/local/sbin/get-automation-cert.sh`
-   (the wrapper refuses non-root — the JWK is 0600 root). Workstation keeps
+   symlinks the recipe deploys — CR round 1). **Mint the day-pass first** (on-demand
+   model — no standing timer keeps one warm): `sudo /usr/local/sbin/get-automation-cert.sh`
+   (the wrapper refuses non-root — the JWK is 0600 root) mints an ≤ 8 h pass into
+   `/etc/control-plane/ssh/` (group-readable root:fleetadm); outbound SSH then uses
+   it via the ssh_config.d drop-in. Re-mint if a session runs past 8 h; after
+   expiry outbound SSH fails closed until the next mint. Workstation keeps
    break-glass — do not remove the fleet-key path.
 2. **⏸ RULING — AI agent sessions**: run on `control` under `agent-ai`, or stay on the
    workstation and SSH in (research 66 §6) — record here and in #281; affects the
@@ -287,8 +296,13 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
    `EnvironmentFile=-/etc/control-plane/vault.env` (placed at §4) for secret lookups,
    `ANSIBLE_COLLECTIONS_PATH` at fleetadm's collections tree (the service runs as
    root — CR round 2), and `ANSIBLE_LOG_PATH` overriding the cfg's `ansible/ansible.log`
-   so sensitive output cannot land in the checkout. SSH auth comes from the on-disk
-   certificate via the drop-in. `--diff` stays operator-run. **If the Pre-flight ruling
+   so sensitive output cannot land in the checkout. SSH auth is minted per run
+   (on-demand model): `ExecStartPre` runs the wrapper into the service's own
+   root-only `/etc/control-plane/ssh-drift/` (via `CONTROL_PLANE_SSH_DIR` override),
+   `ANSIBLE_PRIVATE_KEY_FILE` points ansible at that key (OpenSSH offers the
+   sibling `id-cert.pub` automatically), and `ExecStopPost` deletes the day-pass
+   after the run — the cert exists only during the run and never collides with an
+   operator session day-pass. `--diff` stays operator-run. **If the Pre-flight ruling
    chose the interim Azure SP**: keep this timer disabled until #269 completes — the
    service loads only `vault.env`, and no cloud-credential file goes on the crown
    jewel (CR round 2).

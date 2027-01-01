@@ -1,13 +1,8 @@
 ---
 # Handlers for the control-plane tooling role (ADR 63 / #281).
-
-- name: Reload systemd and enable the cert timer
-  ansible.builtin.systemd:
-    daemon_reload: true
-    name: control-automation-cert.timer
-    enabled: true
-    state: restarted
-  when: control_plane_cert_timer_enabled | bool
+# No cert re-issue timer handler: minting is on demand (operator ruling after
+# CR round 2 on PR #282) — operator session start via sudo, drift run via the
+# service's ExecStartPre.
 
 - name: Reload systemd and enable the drift timer
   ansible.builtin.systemd:

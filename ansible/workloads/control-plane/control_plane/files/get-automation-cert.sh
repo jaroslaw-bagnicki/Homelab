@@ -8,25 +8,33 @@
 # Mints a short-lived `automation`-principal SSH certificate on the `control` guest
 # using the per-node JWK provisioner (ADR 63 decision 3): no password file, no
 # AKV/Vault read. JWK provisioners cannot RENEW SSH certificates (smallstep docs) —
-# the root-run timer re-issues before expiry.
+# expiry means re-mint, never renew.
+#
+# ON-DEMAND MINTING (operator ruling after CR round 2 on PR #282): there is NO
+# standing re-issue timer — a valid certificate exists only when needed:
+#   - Operator session start: `sudo /usr/local/sbin/get-automation-cert.sh` mints an
+#     ≤ 8 h day-pass into /etc/control-plane/ssh/ (group-readable root:fleetadm);
+#     the fleetadm session uses it via the ssh_config.d drop-in. Re-mint if a
+#     session runs past the lifetime; after expiry outbound SSH fails closed.
+#   - Drift service run: the unit sets CONTROL_PLANE_SSH_DIR to its own root-only
+#     dir and mints via ExecStartPre, deleting the day-pass via ExecStopPost — the
+#     cert exists only during the run and never collides with a session day-pass.
 #
 # Custody model (CR round 2 on PR #282, operator ruling "Option C — split custody"):
 #   - JWK private key (the long-lived minting credential ADR 63's custody gate
 #     covers): /etc/control-plane/automation.jwk, 0600 root — this script must run
-#     as ROOT (the timer does; manual runs via sudo). The --agent mode was removed:
-#     an interactive fleetadm shell cannot read the root-only JWK, and interactive
-#     use does not need to mint — it uses the certificate via the ssh_config.d
-#     drop-in, refreshed every 6 h by the timer.
-#   - Certificate derivatives (≤ 8 h lifetime): /etc/control-plane/ssh/, group-readable
-#     root:fleetadm (dir 0750, key 0640, cert 0644) so daily Ansible runs as fleetadm
-#     authenticate via /etc/ssh/ssh_config.d/10-control-automation.conf.
+#     as ROOT (manual mints via sudo; the drift unit runs as root). The --agent mode
+#     was removed: an interactive fleetadm shell cannot read the root-only JWK.
+#   - Certificate derivatives (≤ 8 h lifetime): default /etc/control-plane/ssh/,
+#     group-readable root:fleetadm (dir 0750, key 0640, cert 0644) so daily Ansible
+#     runs as fleetadm authenticate via /etc/ssh/ssh_config.d/10-control-automation.conf.
 #   ⚠ ADR 63's published wording ("0600 root file custody") is read as gating the JWK;
 #     if read as covering the cert files too, that is an ADR amendment (runbook 63 §3
 #     records the ruling in #281).
 set -euo pipefail
 
 if [[ "$(id -u)" -ne 0 ]]; then
-  echo "get-automation-cert.sh must run as root (JWK is 0600 root): use sudo, or wait for the re-issue timer." >&2
+  echo "get-automation-cert.sh must run as root (JWK is 0600 root): use sudo." >&2
   exit 1
 fi
 
@@ -35,8 +43,11 @@ PRINCIPAL="automation"               # shared principal, mapped to fleetadm on e
 CA_URL="https://ca.internal:9000"
 ROOT="/etc/ssl/certs/ca-certificates.crt"   # fleet root via ca_trust + update-ca-certificates
 JWK="/etc/control-plane/automation.jwk"
-SSH_DIR="/etc/control-plane/ssh"
-IDENTITY_GROUP="fleetadm"            # ⚠ must match control_plane_identity_group
+# Output dir + group are env-overridable so the drift service can mint into its own
+# root-only dir (CONTROL_PLANE_SSH_DIR / CONTROL_PLANE_IDENTITY_GROUP=root) without
+# colliding with an operator session day-pass.
+SSH_DIR="${CONTROL_PLANE_SSH_DIR:-/etc/control-plane/ssh}"
+IDENTITY_GROUP="${CONTROL_PLANE_IDENTITY_GROUP:-fleetadm}"   # ⚠ must match control_plane_identity_group
 
 install -d -m 0750 -o root -g "$IDENTITY_GROUP" "$SSH_DIR"
 

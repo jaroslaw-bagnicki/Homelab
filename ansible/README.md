@@ -65,7 +65,7 @@ ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml
 | `workloads/` | Self-contained workload recipes — playbook entrypoint, role recipes, ansible-side README, all co-located per workload |
 | `workloads/opencode/` | OpenCode per-project server workload — ♻️ co-supported per [ADR 53](../docs/decisions/53-adopt-mistral-vibe.md) (see [README](workloads/opencode/README.md)) |
 | `workloads/step-ca/` | Private CA — `step-ca` native service on the `ca` guest, TPM-bound intermediate and SSH CA keys (see [README](workloads/step-ca/README.md)) |
-| `workloads/control-plane/` | Control-plane tooling on the `control` guest — ansible-core venv, fleet collections, automation-cert wrapper + re-issue/drift timers (see [README](workloads/control-plane/README.md)) |
+| `workloads/control-plane/` | Control-plane tooling on the `control` guest — ansible-core venv, fleet collections, automation-cert wrapper (on-demand mint) + drift timer (see [README](workloads/control-plane/README.md)) |
 | `roles/` | Base shared roles — see the [roles index](roles/README.md) |
 
 ## Workloads
