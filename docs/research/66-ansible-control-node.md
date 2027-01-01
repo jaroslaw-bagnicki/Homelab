@@ -1,10 +1,12 @@
 # 66 — Dedicated Ansible Control Node
 
-**Sources**: repo ADRs 10/28/31/33/38/41/52/57/60/61, [research 62](62-deployment-authority-split.md), `ansible/README.md`, `ansible/inventory.ini`, `ansible/host_vars/ca.yml`, [runbook 57](../runbooks/57-authentik-stepca.md) · official Ansible community docs, Red Hat AAP security/hardening guides, `community.hashi_vault` collection docs, Smallstep step-ca provisioner docs, AWX/Semaphore project pages (all read 2027-01-01; links in [§7](#7--sources)).
+**Sources**: repo ADRs 10/28/31/33/38/41/52/57/60/61, [research 62](62-deployment-authority-split.md), [idea 21](../ideas/21-arcane-as-portainer-replacement.md), `ansible/README.md`, `ansible/inventory.ini`, `ansible/host_vars/ca.yml`, `scripts/Get-HomelabSshAutomationCert.ps1`, `ansible/workloads/step-ca/step_ca/defaults/main.yml`, [runbook 57](../runbooks/57-authentik-stepca.md), [runbook 61](../runbooks/61-deploy-vault.md) · official Ansible community docs, Red Hat AAP security/hardening guides, `community.hashi_vault` collection docs, Smallstep step-ca provisioner/`step ca token` docs, AWX/Semaphore project pages (all read 2027-01-01; links in [§7](#7--sources)).
 
-**Scope**: *where `ansible-playbook` runs from* — the machine that holds the fleet-root-equivalent SSH identity and executes host-state playbooks. Tool choice for the ADR 60 workload control plane (Komodo vs Arcane vs Portainer CE) is explicitly out of scope and stays deferred.
+**Scope**: *where `ansible-playbook` runs from* — the machine that holds the fleet-root-equivalent SSH identity and executes host-state playbooks — and whether the ADR 60 GitOps control plane shares that machine. Tool choice for the workload control plane (Komodo vs Arcane vs Portainer CE) is explicitly out of scope and stays deferred.
 
-**Status**: 📝 Research — **proposal only**. No ADR, no implementation, no live changes. If the operator accepts the direction, the ADR is authored in the same PR per the co-authoring pattern.
+**Status**: 📝 Research — **two directions settled by operator 2027-01-01** (passwordless per-node JWK provisioner; co-location with the ADR 60 control plane); the recording ADR is to be authored in a follow-up PR. This document retains the analysis.
+
+> **Decision authority:** operator direction 2027-01-01 settled (1) the identity mechanism — a passwordless per-node JWK provisioner minting the shared `automation` principal, private key never leaving the node — and (2) co-location of the ADR 60 GitOps control plane on the same node. The ADR that will own these decisions is pending (follow-up PR per the co-authoring pattern); until it lands, this document is the analysis of record, not the authority.
 
 ---
 
@@ -13,75 +15,109 @@
 | Question | Research assessment |
 |---|---|
 | Is a dedicated control node practical for this fleet? | **Yes** — the fleet is ~10 SSH-managed nodes on one LAN; ansible-core needs nothing but Python + SSH |
-| What should it be? | An **unprivileged LXC on `pve2`** (Debian 13, ~2 vCPU / 2 GB, no Docker), hostname `ansible` per ADR 33 — not dedicated hardware, not a UI platform |
-| Which identity does it use? | The **`automation` principal already reserved by ADR 41** (mapped to `fleetadm` on every host, allowed by the CA's SSH policy) — the control node becomes the holder of the `automation` JWK provisioner credential and self-issues ≤ 8 h certificates |
-| Where do deploy-time secrets come from? | **Vault AppRole** via the official `community.hashi_vault` collection — sequenced **after** the #269 per-workload AppRole migration so playbook runs are LAN-only per ADR 61's driver; AKV via Azure SP is the interim option |
-| Does the workstation stop deploying? | **No — it keeps the break-glass path** (fleet key + operator Authentik principal). Daily runs move to the control node; the workstation remains the fallback, exactly as ADR 41 intends for the fleet key |
+| What should it be? | A **VM with vTPM on `pve2`** (Debian 13, ~2–4 vCPU / 4 GB) — not an LXC: TPM custody for the JWK private key is impossible inside a container, and the co-located control plane needs Docker. Hostname per ADR 33 (e.g. `mgmt`) |
+| Which identity does it use? | **Settled 2027-01-01: a passwordless per-node JWK provisioner** (e.g. `ansible-node`) — keypair generated on the node, only the public JWK registered on `ca`; the node mints its own ≤ 8 h certificates carrying the shared `automation` principal via the provisioner template. Per-node revocation by deleting the provisioner; the shared provisioner password is retired for this path |
+| Can the host certificate mint the user cert? | **No** — the SSHPOP provisioner only renews/rekeys/revokes *host* certificates and cannot sign user certificates; step-ca's sign endpoints don't accept an SSH host cert as a credential for user-cert issuance |
+| Does the GitOps control plane share the node? | **Settled 2027-01-01: yes, co-located** — one management VM hosting ansible-core + the ADR 60 control plane (tool still deferred), with strictly separate Vault AppRoles and SSH identities per service; the control plane's agents never reuse the `automation` principal |
+| Where do deploy-time secrets come from? | **Vault AppRole** via the official `community.hashi_vault` collection — sequenced **after** the #269 per-workload AppRole migration so playbook runs are LAN-only per ADR 61's driver; the SSH-credential path no longer reads Vault at all |
+| Does the workstation stop deploying? | **No — it keeps the break-glass path** (fleet key + operator Authentik principal). Daily runs move to the control node; the workstation remains the fallback |
 | Does a UI platform (AWX/Semaphore) fit? | **No** — UI-driven runs bypass the PR review gate that ADR 60 makes non-negotiable; scheduling needs are covered by systemd timers |
-| What is the blast-radius win? | The fleet-root-equivalent credential stops living on a general-purpose workstation — the exact exposure ADR 41 was written to shrink |
+| What is the blast-radius trade? | Concentrated on one crown-jewel box — accepted: both co-located services are already fleet-root-equivalent, so segmentation into two guests buys little while doubling hardening/backup/patching chores |
 
 ## §1 — Context: the current model and its strains
 
-Today the control node is **the operator's LAN workstation** (Windows + dev container/WSL): `ansible/README.md` states all nodes "are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there", and ADR 28 records the same split (dev container for the VPS, LAN workstation for physical hosts). Every run loads a fleet-root-equivalent identity into that workstation's `ssh-agent` — the `automation` certificate (ADR 41) daily, the break-glass fleet key on demand.
+Today the control node is **the operator's LAN workstation** (Windows + dev container/WSL): `ansible/README.md` states all nodes "are only reachable from a workstation on `192.168.2.0/24` — run their playbooks there", and ADR 28 records the same split. Every run loads a fleet-root-equivalent identity into that workstation's `ssh-agent` — the `automation` certificate ([`scripts/Get-HomelabSshAutomationCert.ps1`](../../scripts/Get-HomelabSshAutomationCert.ps1): ephemeral key in tmpfs, `step ssh certificate --sign --provisioner automation` with the shared password fetched from AKV, `ssh-add -t 8h`) daily, the break-glass fleet key on demand.
 
 Strains as the fleet grows:
 
-- **Credential blast radius.** The workstation is a general-purpose machine (browser, email, AI agent sessions). ADR 41's entire premise is that one shared permanent root-equivalent key on such a machine is the fleet's biggest exposure; short-lived certs shrink the *time* window but the credential still transits the workstation on every run.
-- **Environment drift.** Ansible version, collections and Python live in a dev container governed by ADR 52's dependency cadence — a moving target for the machine that defines fleet state.
-- **No always-on path.** Scheduled drift detection (`--check`/`--diff` on a timer) is impossible while the control node sleeps.
-- **Secrets path crosses the WAN.** Every playbook run today fetches secrets from Azure Key Vault via `azure.azcollection` (ADR 61 context) — a public-cloud dependency ADR 61 has already decided to remove.
+- **Credential blast radius.** The workstation is a general-purpose machine (browser, email, AI agent sessions). ADR 41's entire premise is that root-equivalent credentials on such a machine are the fleet's biggest exposure; short-lived certs shrink the *time* window but the shared provisioner password still transits the workstation (and AKV/Vault) on every run.
+- **Environment drift.** Ansible version, collections and Python live in a dev container governed by ADR 52's dependency cadence.
+- **No always-on path.** Scheduled drift detection is impossible while the control node sleeps.
+- **Secrets path crosses the WAN.** Every playbook run fetches secrets from Azure Key Vault via `azure.azcollection` lookups (ADR 61 context) — a public-cloud dependency ADR 61 has decided to remove.
 
-What already exists and makes this cheap: ADR 41 reserved an **`automation` principal** mapped to `fleetadm` on every host and allowed by the CA's `authority.policy.ssh`; the `step_ca_ssh_hosts` allow-list in `host_vars/ca.yml` automatically covers any new `[proxmox_guests]` member; and the fleet already runs the LXC+Docker/base-role pattern this guest would reuse.
+What already exists and makes this cheap: ADR 41 reserved an **`automation` principal** mapped to `fleetadm` on every host and allowed by the CA's `authority.policy.ssh`; the `automation` JWK provisioner is declared in `ansible/workloads/step-ca/step_ca/defaults/main.yml`; the `step_ca_ssh_hosts` allow-list in `host_vars/ca.yml` automatically covers any new `[proxmox_guests]` member; and the fleet already runs the guest + base-role pattern this node would reuse.
 
 ## §2 — Options compared
 
 | Option | Credential containment | Review gate | Ops burden | Verdict |
 |---|---|---|---|---|
 | **A. Status quo** — workstation runs everything | Weak — fleet-root identity transits a general-purpose machine on every run | Live `--diff` (current) | None new | Rejected — the exposure ADR 41 exists to shrink; no scheduling; drift-prone environment |
-| **B. Dedicated LXC control node, ansible-core CLI** | Strong — one hardened, minimal, always-on host holds the `automation` credential | Live `--diff` over SSH, unchanged | Low — one more guest in the existing pattern | **Recommended** |
+| **B. Dedicated node, ansible-core CLI** | Strong — one hardened, minimal, always-on host holds the credential | Live `--diff` over SSH, unchanged | Low — one more guest in the existing pattern | **Accepted** (settled 2027-01-01, with the §3 identity mechanism) |
 | **C. AWX** (upstream of Red Hat AAP) | Strong | **At risk** — UI/job-template runs can bypass PR review | High — Kubernetes or compose stack, plus a database | Rejected — ops burden and review-gate conflict; project release cadence reported stalled since 2024 (vendor comparisons, unverified) |
 | **D. Semaphore CE** (MIT, single binary) | Strong | **At risk** — same UI-driven concern as C | Low | Rejected for now — revisit only if scheduling/RBAC needs outgrow systemd timers |
-| **E. Converge with the ADR 60 control plane** (one box for host state + workloads) | Strong | Preserved only if PR-gated | Couples two deferred decisions | Rejected — different layer (host state vs container lifecycle); ADR 60's tool choice stays independent |
+| **E. Converge authority with the ADR 60 control plane** (one system for host state + workloads) | Strong | Preserved only if PR-gated | Couples two deferred decisions | Rejected — different layer; ADR 60's tool choice stays independent. **Note:** co-locating the two *services* on one node (accepted 2027-01-01) is placement, not authority convergence — see §3.4 |
 
-Official guidance supports B's shape: the Ansible community docs define the control node as any UNIX-like machine with Python + SSH and recommend a dedicated machine when multiple people/processes are involved; Red Hat's AAP hardening guide recommends placing the control node in the same subnet as managed nodes, restricting managed-node logins to the controller's origin, centralizing logs, and hardening the OS (CIS/STIG) — all directly adaptable to option B at homelab scale.
+Official guidance supports B's shape: the Ansible community docs define the control node as any UNIX-like machine with Python + SSH and recommend a dedicated machine when multiple people/processes are involved; Red Hat's AAP hardening guide recommends same-subnet placement, restricting managed-node logins to the controller's origin, centralized logs, and CIS/STIG OS hardening — all directly adaptable at homelab scale.
 
-## §3 — The proposal (option B)
+## §3 — The accepted design
 
-**Placement.** Unprivileged LXC on **`pve2`** — `pve1`'s memory is committed to the Home Assistant guests (ADR 43 amendment, overview), while `pve2` already hosts `auth`, `pwdman` and `vault`. Debian 13 like the rest of the fleet, hostname **`ansible`** (ADR 33), ~2 vCPU / 2 GB RAM, **no Docker** (ansible-core needs none). Guest ID and address are an implementation choice pinned in the setup issue per ADR 31 — free slots include `.216`, `.219` (21x block), `.251–.254` (pve2's 25x block) and retired `.213`. Note: recent guests (`pwdman` LXC 217, `vault` LXC 218) sit on `pve2` with 21x addresses, so the block rule has bent in practice — the setup issue must pin ID + address explicitly rather than derive them.
+### §3.1 Placement
 
-**Identity.** The control node holds the **`automation` JWK provisioner credential** (in AKV today, Vault after #269) and self-issues short-lived SSH certificates under the `automation` principal — the path ADR 41 already defines ("routine automation runs under its own `automation` principal, mapped to `fleetadm` on every host"). Smallstep's docs confirm JWK provisioners sign SSH certificates for exactly this machine-automation case (Ansible named explicitly), with the caveat that SSH certs are **re-issued, not renewed** — which fits the ≤ 8 h lifetime + self-issue pattern. The workstation keeps the operator's Authentik principal (`step ssh login --provisioner authentik`, runbook 57) for interactive SSH *to* the control node, and the break-glass fleet key for emergencies. Open refinement: ADR 41's revocation is class-level, so consider splitting `automation` into per-consumer principals (control node vs ad-hoc workstation automation) when the ADR is authored.
+**VM with vTPM on `pve2`** — settled 2027-01-01 together with co-location (§3.4). `pve1`'s memory is committed to the Home Assistant guests (ADR 43 amendment, overview), while `pve2` already hosts `auth`, `pwdman` and `vault`. Debian 13, ~2–4 vCPU / 4 GB RAM. Two reasons the original LXC proposal was upgraded to a VM:
 
-**Inventory & provisioning.** Add the guest to `[proxmox_guests]` in `inventory.ini` — the `step_ca_ssh_hosts` allow-list (`physical + proxmox_guests + truenas`) then covers its host certificate automatically. Bootstrap once from the workstation with the break-glass fleet key (the ADR 28 first-contact path), then a new `playbook-ansible.yml` chaining `common` → `ca_trust` → `security` → `fluentbit` (no `docker_host`, no Arc). Thereafter the control node manages itself and the fleet.
+1. **TPM custody of the JWK private key** (§3.2) — an LXC cannot use the host TPM; a Proxmox VM can hold a vTPM (verify pass-through configuration at implementation).
+2. **The co-located control plane runs in Docker** (§3.4) — every candidate (Komodo Core, Arcane, Portainer CE) ships as containers, and Komodo Core also wants a MongoDB-compatible database alongside it (verify at tool-selection time).
 
-**Secrets.** Recommend sequencing **after** the #269 per-workload AppRole migration: the control node gets its own AppRole and playbooks read Vault via the official `community.hashi_vault` lookup collection — playbook runs become LAN-only, fulfilling ADR 61's drop-the-public-cloud driver. Interim option (if the control node lands first): an Azure service principal on the control node keeps AKV working, at the cost of keeping the WAN dependency ADR 61 is removing.
+Hostname per ADR 33 — `ansible` no longer describes the box; candidates: `mgmt` or `control`. Guest ID/address pinned in the setup issue per ADR 31 (free slots include `.216`, `.219`, `.251–.254`, retired `.213`; note recent guests sit on `pve2` with 21x addresses, so the block rule has bent in practice — pin explicitly, don't derive).
 
-**Operator workflow.** Unchanged in shape: SSH to the control node (Authentik principal), `tmux`, run `ansible-playbook … --diff` **bare** — the AGENTS.md live-run rule is preserved, just from a different terminal. AI agent sessions are an open question (§6): run on the control node under `agent-ai`, or keep running on the workstation and SSH in.
+### §3.2 Identity — passwordless per-node JWK provisioner (settled 2027-01-01)
 
-**Hardening** (Red Hat AAP guidance adapted): same subnet as managed nodes ✅ (it is LAN-only); narrow managed-node SSH origin — the `security` role's `security_ufw_allow_ssh_from` is currently `192.168.2.0/24` fleet-wide and could become *control-node IP + break-glass workstation*; centralized logging via the fleet's existing `fluentbit` → VictoriaLogs pattern; OS patching class per ADR 57; no internet exposure, minimal services. The control node becomes crown jewels — root-equivalent on every host — so it gets `ca`-grade treatment: no agent tooling with broad read access, no browsing, nothing but SSH in and HTTPS out to Vault/CA.
+**Why not the host certificate:** the SSHPOP provisioner authenticates with tokens derived from step-ca-signed SSH certificates, but per Smallstep's docs it can only **renew/rekey/revoke host certificates** — it cannot sign user certificates, and step-ca's sign endpoints don't accept an SSH host cert as a credential for user-cert issuance. "Present host cert, get `automation` user cert" is not a supported flow.
 
-**Scheduling & drift.** systemd timers running periodic `--check`/`--diff` reports (mailed or logged to VictoriaLogs) replace the missing always-on path — no UI, so the PR stays the only review gate (ADR 60 non-negotiable).
+**What was adopted instead** — JWK provisioners support fully passwordless client auth: the client holds the private key and signs a JWT (`step ca token … --key provisioner.key`); the CA validates against the registered public JWK. Applied to the control node:
 
-**Fallback & DR.** The workstation **keeps** the break-glass fleet-key path — do not remove it. Control-node loss means no deploys until rebuilt; rebuild = fresh LXC + repo clone + certificate issuance, i.e. the same DR motion as any fleet guest.
+1. Generate the keypair **on the node**; register only the **public JWK** as a new provisioner (e.g. `ansible-node`) on `ca`. The private key never leaves the node — vTPM-sealed on the VM (file custody `0600 root` as the documented fallback, per the ADR 38/41 pattern).
+2. The node mints its own ≤ 8 h SSH certificates — `step ca token` + `step ssh certificate` — carrying the **shared `automation` principal**, fixed via the provisioner's certificate template (the same mechanism ADR 41 uses for `agent-ai`). JWK provisioners sign user *and* host SSH certificates; note they cannot *renew* SSH certs, so the wrapper re-issues before expiry (systemd timer or pre-run hook).
+3. **Provisioner ≠ principal** — a per-node provisioner minting the shared `automation` principal means **zero fleet-wide changes** (hosts' `auth_principals` mapping and the CA policy stay untouched) while revocation becomes **per-node**: delete the `ansible-node` provisioner and only that node loses minting ability (existing certs die within ≤ 8 h). This resolves ADR 41's class-level revocation caveat for the shared `automation` provisioner.
+4. The shared provisioner password (`step-ca-ssh-automation-password`, today fetched from AKV on every run by `Get-HomelabSshAutomationCert.ps1`) is **retired for this path** — no shared secret in transit, nothing read from Vault/AKV to acquire the SSH credential. The workstation's ad-hoc automation keeps its existing loader until separately migrated.
+
+**Caveat:** the private key on the node is root-equivalent minting capability — compromise of the node means minting `automation` certs until its provisioner is deleted (≤ 8 h containment; same blast radius as today's password, but no transit through workstation/Vault, and per-node rather than class-level revocation).
+
+### §3.3 Secrets
+
+Sequenced **after** the #269 per-workload AppRole migration: the node gets its own AppRole (`ansible-control-node`) with a path-scoped policy, `role_id`/`secret_id` rendered to `0600 root` files at deploy time (the runbook 61 / #269 pattern, never committed), and playbooks swap `lookup('azure.azcollection.azure_keyvault_secret', …)` for `lookup('community.hashi_vault.hashi_vault', …)` — `VAULT_ADDR=https://vault.internal:8200`, `VAULT_CACERT` = the fleet root the `ca_trust` role already distributes. Playbook runs become LAN-only, fulfilling ADR 61's driver. The SSH-credential path (§3.2) no longer reads Vault at all — cert issuance stands alone even when Vault is sealed (playbook secret lookups still need Vault up). Interim option if the node lands first: an Azure SP on the node keeps AKV working, at the cost of keeping the WAN dependency.
+
+### §3.4 Co-location with the ADR 60 GitOps control plane (settled 2027-01-01)
+
+The same VM hosts the **ADR 60 workload control plane** (tool choice still deferred — Komodo vs Arcane vs Portainer CE). ADR 60's split is about **authority** (Ansible owns host state, the control plane owns container workloads), not **placement** — co-location keeps them as separate services with separate credentials, and the PR review gate is untouched as long as the control plane stays repo-watching only (no UI-driven deploys).
+
+Conditions that make co-location safe:
+
+1. **Separate Vault AppRoles per service** — `ansible-control-node` for host-state secrets vs the control plane's per-workload AppRoles for env rendering (ADR 61 path-based policies); never one shared AppRole.
+2. **The control plane never reuses the `automation` SSH identity** — its agents (e.g. Komodo Periphery on target hosts) authenticate with their own per-host credentials. Two fleet-root capabilities on one box stay two distinct credentials.
+3. **Workstation break-glass retained** + compose-in-git fallback — ADR 60's replaceability hedge still works on a shared node: if the control-plane tool is swapped later, one guest is rebuilt and manual `docker compose up` on targets keeps working meanwhile.
+4. **Ca-grade hardening** — the box now concentrates two fleet-root-equivalent services: minimal services, no browsing, fluentbit → VictoriaLogs for both, OS patching per ADR 57, SSH origin narrowed on managed nodes (§3.5).
+
+**Accepted tradeoff:** coupled failure domain (node down = no host-config *and* no workload deploys) and concentrated blast radius. Accepted because both services are already fleet-root-equivalent — segmentation into two guests buys little while doubling hardening, patching, backup and monitoring chores.
+
+### §3.5 Operator workflow, hardening, scheduling, DR
+
+- **Workflow** — unchanged in shape: SSH to the node (operator Authentik principal, `step ssh login --provisioner authentik`, runbook 57), `tmux`, run `ansible-playbook … --diff` **bare** — the AGENTS.md live-run rule is preserved from a different terminal.
+- **Hardening** (Red Hat AAP guidance adapted) — same subnet ✅; narrow managed-node SSH origin (`security_ufw_allow_ssh_from` currently `192.168.2.0/24` → node IP + break-glass workstation); centralized logging via the fleet `fluentbit` pattern; no internet exposure.
+- **Scheduling & drift** — systemd timers running periodic `--check`/`--diff` reports; no UI, so the PR stays the only review gate.
+- **DR** — node loss means no deploys until rebuilt; rebuild = fresh VM + repo clone + provisioner re-registration + certificate issuance. The workstation keeps the break-glass fleet-key path — do not remove it.
 
 ## §4 — Implementation sketch (phases, each its own PR/issue)
 
-1. **Setup issue** — create the LXC on `pve2`, pin ID/address per ADR 31, one-time bootstrap from the workstation, `inventory.ini` + `host_vars/ansible.yml` + `playbook-ansible.yml`, overview/hardware state-doc rows.
-2. **Identity** — move the `automation` JWK credential to the control node (AKV today / Vault after #269); port the workstation's PowerShell identity loaders (`Get-HomelabSshAgentCert.ps1` pattern) to shell equivalents on the guest.
+1. **Setup issue** — create the VM (vTPM) on `pve2`, pin ID/address per ADR 31, choose hostname per ADR 33, one-time bootstrap from the workstation, `inventory.ini` + `host_vars/<host>.yml` + base playbook (`common` → `ca_trust` → `security` → `docker_host` → `fluentbit`), overview/hardware state-doc rows.
+2. **Identity** — create the per-node JWK provisioner on `ca` (public JWK only), generate the keypair on the node with vTPM custody, port the certificate-minting wrapper from `Get-HomelabSshAutomationCert.ps1` to shell (no password file, no AKV/Vault read); retire the shared password for this path.
 3. **Secrets** — AppRole + `community.hashi_vault` lookups replace `azure.azcollection` in the playbooks (lands with/after #269).
-4. **Cutover** — daily runs move to the control node; workstation retains break-glass; update `ansible/README.md`'s control-node note, the `fleet-connect` skill, and affected runbooks.
-5. **Hardening** — narrow SSH origin on managed nodes; confirm fluentbit streaming; optional systemd-timer drift reports.
+4. **Co-location** — when the ADR 60 tool choice lands, deploy the control-plane stack on the same VM under its own AppRole and agent credentials; verify the authority boundary (Ansible playbooks touch host state only).
+5. **Cutover** — daily runs move to the node; workstation retains break-glass; update `ansible/README.md`'s control-node note, the `fleet-connect` skill, and affected runbooks.
+6. **Hardening** — narrow SSH origin on managed nodes; confirm fluentbit streaming for both services; optional systemd-timer drift reports.
 
 ## §5 — Sequencing against ADR 60 / ADR 61
 
-ADR 60 moves *workload* deployments to a GitOps control plane and leaves Ansible owning **host state only** — so this control node's job is the narrower, infrequent host-config half. That is an argument for a lightweight LXC, not hardware, and for **not** converging the two systems (option E). ADR 61's Vault migration (#268 done, #269 AppRoles pending) is the natural predecessor: landing the control node after #269 means its first day already has a LAN-only secrets path.
+ADR 60 moves *workload* deployments to a GitOps control plane and leaves Ansible owning **host state only** — the authority split is unaffected by co-location (§3.4), and the control-plane **tool choice remains an independent, deferred decision** whose implementation now lands on this same VM (§4 phase 4). ADR 61's Vault migration (#268 done, #269 AppRoles pending) remains the natural predecessor for the secrets path (§3.3). The identity mechanism (§3.2) is independent of both.
 
 ## §6 — Open questions
 
-- **Guest ID/address and node** — pinned in the setup issue (pve2 recommended; `.216`/`.219`/`.251–.254` candidates).
-- **AI agent sessions** — move onto the control node under `agent-ai`, or keep on the workstation and SSH in? Affects the AGENTS.md live-run workflow.
-- **`automation` principal split** — one class principal (ADR 41 status quo) vs per-consumer principals for class-level revocation granularity.
+- **Hostname** — `mgmt` vs `control` vs other, per ADR 33 (the box is no longer Ansible-only).
+- **Guest ID/address and vTPM configuration** — pinned in the setup issue; verify Proxmox vTPM pass-through and step-ca/key custody mechanics against the live hypervisor.
+- **AI agent sessions** — move onto the node under `agent-ai`, or keep on the workstation and SSH in? Affects the AGENTS.md live-run workflow.
 - **Timing vs #269** — after (recommended, LAN-only secrets from day one) or before (interim Azure SP)?
-- **ADR 60 interaction** — confirm the workload control plane, whenever chosen, does not also expect to run host-state playbooks.
+- **Control-plane tool choice** — still deferred to the ADR 60 follow-up decision; placement is settled, tool is not.
+- **Workstation ad-hoc automation** — when does the shared `automation` provisioner password get retired there too (or does the workstation get its own per-machine provisioner)?
 
 ## §7 — Sources
 
@@ -92,7 +128,8 @@ Official / project documentation (read 2027-01-01):
 - Red Hat AAP 2.4 — automation controller security best practices: https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.4/html/automation_controller_administration_guide/controller-security-best-practices
 - Red Hat AAP 2.4 — hardening guide (subnet placement, origin restriction, logging, CIS/STIG): https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.4/html/red_hat_ansible_automation_platform_hardening_guide/hardening-aap
 - `community.hashi_vault` collection — `hashi_vault` lookup with AppRole auth: https://docs.ansible.com/projects/ansible/latest/collections/community/hashi_vault/hashi_vault_lookup.html
-- Smallstep — step-ca provisioners (JWK signs SSH certs for machine automation; no SSH renew/rekey): https://smallstep.com/docs/step-ca/provisioners/
+- Smallstep — step-ca provisioners (JWK passwordless token auth; SSHPOP limited to host-cert renew/rekey/revoke, cannot sign user certs): https://smallstep.com/docs/step-ca/provisioners/
+- Smallstep — `step ca token` reference (private-key JWT signing): https://smallstep.com/docs/step-cli/reference/ca/token
 - AWX project: https://github.com/ansible/awx · Semaphore UI: https://semaphoreui.com (release-cadence and feature claims about both come from vendor comparison pages — **unverified**, treated as leads only)
 
-Repo references: [ADR 10](../decisions/10-ansible-host-config.md) · [ADR 28](../decisions/28-fleet-admin-account-and-key.md) · [ADR 31](../decisions/31-static-address-scheme.md) · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) · [ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md) · [ADR 61](../decisions/61-hashicorp-vault-secret-store.md) · [research 62](62-deployment-authority-split.md) · [runbook 57](../runbooks/57-authentik-stepca.md) · `ansible/README.md` · `ansible/inventory.ini` · `ansible/host_vars/ca.yml`
+Repo references: [ADR 10](../decisions/10-ansible-host-config.md) · [ADR 28](../decisions/28-fleet-admin-account-and-key.md) · [ADR 31](../decisions/31-static-address-scheme.md) · [ADR 33](../decisions/33-fleet-node-hostnames.md) · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) · [ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md) · [ADR 61](../decisions/61-hashicorp-vault-secret-store.md) · [research 62](62-deployment-authority-split.md) · [idea 21](../ideas/21-arcane-as-portainer-replacement.md) · [runbook 57](../runbooks/57-authentik-stepca.md) · [runbook 61](../runbooks/61-deploy-vault.md) · `ansible/README.md` · `ansible/inventory.ini` · `ansible/host_vars/ca.yml` · `scripts/Get-HomelabSshAutomationCert.ps1` · `ansible/workloads/step-ca/step_ca/defaults/main.yml`

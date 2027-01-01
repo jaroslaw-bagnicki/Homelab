@@ -13,7 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2027‑01
 
-- **(docs)** Research a dedicated Ansible control node — LXC on pve2 under ADR 41's `automation` principal, Vault AppRole secrets, workstation kept as break-glass — [research 66](docs/research/66-ansible-control-node.md)
+- **(docs)** Research a dedicated Ansible control node — pve2 management VM co-hosting the GitOps control plane, passwordless per-node JWK provisioner, workstation break-glass — [research 66](docs/research/66-ansible-control-node.md)
 
 ## 2026‑12
 
