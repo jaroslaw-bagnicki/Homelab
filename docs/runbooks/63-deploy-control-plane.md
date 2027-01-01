@@ -112,7 +112,7 @@ certificate works after §2).
 > pending (`tpm2_getcap` absent on host) · workstation SSH verify deferred to §2 (no CA
 > trust in the guest yet)
 
-## 2. Ansible base provision
+## 2. Ansible base provision ✅ done 2027-01-01
 
 Enroll the guest: uncomment `control ansible_host=192.168.2.219 ansible_user=fleetadm`
 in `ansible/inventory.ini` (`[proxmox_guests]`) and activate `ansible/host_vars/control.yml`
@@ -135,11 +135,29 @@ ansible-playbook ansible/playbooks/playbook-control.yml --diff
 Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` first
 (Ansible refuses to read `ansible.cfg` otherwise).
 
+The first run stops at `security : Sign the host public key on the controller`
+(`dns name "control" not allowed`): the CA SSH host allow-list is generated from
+inventory when the step-ca workload runs, and predates this guest. Converge it, then
+re-run the base playbook:
+
+```powershell
+ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
+ansible-playbook ansible/playbooks/playbook-control.yml --diff
+```
+
+The workload re-run rewrites the allow-list from `host_vars/ca.yml`
+(`physical` + `proxmox_guests` + `truenas`; `control` is in `[proxmox_guests]`),
+restarts step-ca once — existing certificates unaffected — and changes no versions.
+
 **Verify gate §2:** playbook run clean; `ansible control -m ping` answers;
 `ssh fleetadm@192.168.2.219 'sudo ufw status'` active inside the guest.
 
-> **Execution record — §2 (___)** · inventory/host_vars activated: ___ · playbook run
-> (changed/failed): ___ · gate: ___
+> **Execution record — §2 (2027-01-01)** · inventory/host_vars activated: yes ·
+> playbook run: first pass stopped at host-cert signing (allow-list predated the
+> guest); step-ca workload re-run `ok=81 changed=3 failed=0`; base re-run
+> `ok=115 changed=38 failed=0` · gate: ping OK, automation-cert SSH OK
+> (`sudo -n whoami` → root), UFW active (22/tcp from 192.168.2.0/24), host
+> certificate valid to 2027-01-08
 
 ## 3. Identity — `automation` provisioner tightened to `control` ⏸
 
@@ -313,7 +331,7 @@ break-glass drill (fleet key load → SSH → playbook `--check` against one hos
 ## Verification Checklist (mirrors #281 phases 1–3 + 5)
 
 - [x] §1 guest created (CTID 219), TPM passthrough proven, bootstrap done ✅ 2027-01-01
-- [ ] §2 base provision clean, verify gate passed
+- [x] §2 base provision clean, verify gate passed ✅ 2027-01-01
 - [ ] §3 JWK provisioner registered, mint+SSH gate passed, revocation drill done
 - [ ] §4 Vault AppRole live, offline lookup gate passed
 - [ ] §5 cutover done, SSH origin narrowed, drift timer enabled, final gate passed
