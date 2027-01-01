@@ -1,7 +1,7 @@
 # TrueNAS workload — API convergence for `nas`
 
 Self-contained recipe: `ansible-playbook ansible/workloads/truenas/truenas-playbook.yml`.
-Companion procedure: [runbook 62](../../../docs/runbooks/62-truenas-scale-install.md) (§6).
+Companion procedure: [runbook 62](../../../docs/runbooks/62-truenas-scale-install.md) (§5).
 Decision authority: [ADR 62](../../../docs/decisions/62-truenas-scale-on-beetle.md) (decision 5,
 amended 2026-12-31).
 
@@ -28,7 +28,7 @@ never over SSH. `hosts: nas` gives inventory-enrollment semantics;
 
 ```powershell
 # Controller, from the repo root. nas must be un-commented in
-# ansible/inventory.ini first (runbook 62 §5.1 step 2).
+# ansible/inventory.ini first (runbook 62 §5 step 1).
 $env:TRUENAS_API_KEY = "<from the secret store of record>"   # never committed
 $env:TRUENAS_ADMIN_PASSWORD = "<only needed on first create>"
 ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
@@ -57,10 +57,10 @@ tasks that carry them).
 | Static interface IP | `truenas_manage_interface` | Applying it drops the API connection mid-run; payload shape (`aliases[]` vs `ipv4_addresses[]`) differs across releases |
 | Nameservers | `truenas_manage_nameservers` | REST payload shape (flat `nameserver1..3` vs `nameservers[]`) must be confirmed on 25.10.10 |
 | Admin group membership | `truenas_manage_admin_group` | Group member field shape (names vs ids) must be confirmed |
-| UI certificate import + activation | `truenas_manage_ui_certificate` | Import payload + `system/general` `ui_certificate` shape must be confirmed; cert generation stays a controller openssl step (runbook 62 §4 item 1) |
+| UI certificate import + activation | `truenas_manage_ui_certificate` | Import payload + `system/general` `ui_certificate` shape must be confirmed; cert generation stays a controller openssl step (runbook 62 §2) |
 
 Until a flag is enabled, the corresponding runbook 62 step stays the manual
-procedure (§3 static IP, §2 admin group).
+procedure (§3 static IP, §4 admin user).
 
 ## Transport
 
@@ -92,6 +92,6 @@ Authored 2026-12-31 on the `docs/add-truenas-install-runbook` branch.
   comparison RHS), 1× jinja spacing, 1× line-length; all fixed, re-runs clean.
 - **`ansible-playbook --syntax-check` passed** with a stub `nas` inventory.
 - **Not yet executed against a live appliance** — the Beetle is still shut
-  down on OMV; the first live run happens at M1 execution (runbook 62 §6).
+  down on OMV; the first live run happens at M1 execution (runbook 62 §5).
   Payload field names that could not be verified from here remain flag-gated
   (above) or covered by the fail-loud preflight.

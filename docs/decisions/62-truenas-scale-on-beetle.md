@@ -6,10 +6,10 @@
 **Amends:** [ADR 31](31-static-address-scheme.md) (the ML110's `.210` occupancy)  
 **Amended:** 2026-12-31 — decision 5 **reversed at operator direction**: fleet integration
 (SSH CA host certificate + user-CA trust, Netdata child, Fluent Bit, `nas.internal`) **is**
-performed per runbook 62 §5; the shared base roles stay excluded; the update-overwrite risk is
+performed per runbook 62 §6; the shared base roles stay excluded; the update-overwrite risk is
 accepted and recorded in Consequences.
 **Amended:** 2026-12-31 — DB-tracked state is converged via the API-driven recipe
-`ansible/workloads/truenas/` (runbook 62 §6): the API is the single writer for middleware state,
+`ansible/workloads/truenas/` (runbook 62 §5): the API is the single writer for middleware state,
 re-runnable to correct manual drift; REST transport on the 25.10 pin, WebSocket migration
 required before any 27.x upgrade.
 
@@ -48,7 +48,7 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
    first workload backup. **After the re-pool, data previously on `md0` is unrecoverable** —
    operator-accepted risk (2026-12-31); no rollback copy is staged.
 4. **The cutover proceeds on 8 GB**; the 16 GB upgrade is a post-cutover follow-up.
-5. **Fleet integration is performed** per runbook 62 §5: step-ca SSH host certificate + fleet
+5. **Fleet integration is performed** per runbook 62 §6: step-ca SSH host certificate + fleet
    user-CA trust, Netdata child streaming to the `pve1` parent, Fluent Bit shipping to
    VictoriaLogs, and `nas.internal` exposure. The shared base roles still must not run against
    TrueNAS (middleware owns `/etc`); the integrations are applied on top of the appliance and
@@ -65,11 +65,11 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
   backup target; ADR 34's encrypted-storage requirement becomes a supported product feature once
   the identity leg lands.
 - **Appliance upgrades are whole-system events** — a failed TrueNAS upgrade takes the backup
-  target with it; config backups (runbook 62 §7) are the mitigation, and the §5 integrations
+  target with it; config backups (runbook 62 §7) are the mitigation, and the §6 integrations
   (sshd drop-in, apt-installed Netdata/Fluent Bit) must be **re-verified after every update** —
   middleware may overwrite them; that risk is accepted (2026-12-31).
 - **Base roles stay excluded for `nas`** — the shared roles manage middleware-owned config, so
-  they must not run against TrueNAS; the §5 integrations are applied manually on top. A role that
+  they must not run against TrueNAS; the §6 integrations are applied manually on top. A role that
   "sort of runs" against an appliance is worse than a documented exclusion.
 - **8 GB sits at the documented floor** — performance risk accepted; the 16 GB upgrade is
   scheduled once the cutover is stable.

@@ -21,7 +21,7 @@
     fail_msg: >-
       truenas_admin_password is empty and the user does not exist yet. Inject
       the password at run time from the secret store of record (never commit
-      it), or create the user once manually per runbook 62 §2.
+      it), or create the user once manually per runbook 62 §4.
   delegate_to: localhost
 
 - name: Create the admin user if missing

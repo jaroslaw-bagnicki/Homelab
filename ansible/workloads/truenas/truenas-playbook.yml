@@ -9,7 +9,7 @@
 #
 # All tasks are delegated to the controller: configuration goes through the
 # TrueNAS API, never over SSH. `hosts: nas` gives inventory-enrollment semantics
-# (nas must be un-commented in ansible/inventory.ini — runbook 62 §5.1 step 2);
+# (nas must be un-commented in ansible/inventory.ini — runbook 62 §5 step 1);
 # gather_facts is off so no SSH connection to the appliance is ever made.
 #
 # Secret handling: TRUENAS_API_KEY is read from the controller environment at

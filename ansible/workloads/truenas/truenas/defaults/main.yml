@@ -33,7 +33,7 @@ truenas_nameservers: ["192.168.2.240"]
 # --- Admin user --------------------------------------------------------------
 # Created only if missing; the password is used solely on create, is never
 # logged (no_log) and never committed — inject it at run time from the secret
-# store of record. Must match the account chosen in runbook 62 §2.
+# store of record. Must match the account used in runbook 62 §5.
 truenas_admin_user: "netadmin"
 truenas_admin_password: ""
 # Group membership — OFF by default: the group payload's member field shape
@@ -71,7 +71,7 @@ truenas_interface_netmask: 24
 # OFF by default: the certificate import payload and the system/general
 # ui_certificate field shape must be verified against the live /api/docs on
 # 25.10.10 first. Cert GENERATION stays a controller step (openssl one-liner in
-# runbook 62 §4 item 1, with IP+DNS SANs); this automates import + activation.
+# runbook 62 §2, with IP+DNS SANs); this automates import + activation.
 truenas_manage_ui_certificate: false
 truenas_ui_cert_name: "nas-ui"
 truenas_ui_cert_file: ""   # controller path to the PEM certificate

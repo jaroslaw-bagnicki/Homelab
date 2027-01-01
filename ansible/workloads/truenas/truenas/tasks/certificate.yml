@@ -1,7 +1,7 @@
 ---
 # UI certificate import + activation — OPT-IN ONLY (truenas_manage_ui_certificate,
 # default false). Cert GENERATION stays a manual controller step (openssl with
-# IP/DNS SANs, runbook 62 §4 item 1); this automates import + activation through
+# IP/DNS SANs, runbook 62 §2); this automates import + activation through
 # the API. Payload shapes (certificate import fields, system/general
 # ui_certificate) must be verified against the live /api/docs on 25.10.10
 # before enabling — the role fails loud rather than guessing.
@@ -12,7 +12,7 @@
       - truenas_ui_key_file | length > 0
     fail_msg: >-
       truenas_ui_cert_file/truenas_ui_key_file are empty. Generate the cert on
-      the controller first (openssl one-liner in runbook 62 §4 item 1, with
+      the controller first (openssl one-liner in runbook 62 §2, with
       IP:192.168.2.209 and DNS:nas.internal SANs) and set the paths.
   delegate_to: localhost
 
