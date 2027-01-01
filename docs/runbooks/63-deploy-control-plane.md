@@ -283,9 +283,17 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
    it via the ssh_config.d drop-in. Re-mint if a session runs past 8 h; after
    expiry outbound SSH fails closed until the next mint. Workstation keeps
    break-glass — do not remove the fleet-key path.
-2. **⏸ RULING — AI agent sessions**: run on `control` under `agent-ai`, or stay on the
-   workstation and SSH in (research 66 §6) — record here and in #281; affects the
-   AGENTS.md live-run workflow.
+2. **AI agent sessions — identity split, ruled 2027-01-01** (operator ruling during
+   PR #282 authoring; mirrored to #281): **Ansible deployments use the `automation`
+   identity** — planned, reviewed playbook runs from `control` via the §5.1 session
+   ritual (the automation day-pass). **Manual inspection and urgent in-place fixes
+   on nodes use the `agent-ai` identity** — an agent SSHes directly to the node with
+   an `agent-ai` certificate (≤ 8 h, principal mapped to `fleetadm` per ADR 41;
+   issuance per the `fleet-connect` skill), as ad-hoc shell work, not playbook runs.
+   **The two identities are never mixed**: no ad-hoc shell work under the `automation`
+   day-pass, no playbook deploys under `agent-ai`. Urgent in-place fixes create
+   drift — fold them back into Ansible code via a PR (ADR 60: Ansible owns host
+   state). Affects the AGENTS.md live-run workflow — the execution PR updates it.
 3. **Narrow managed-node SSH origin**: `security_ufw_allow_ssh_from` on managed nodes →
    `control` address + break-glass workstation (execution-PR host_vars changes; the
    Red Hat AAP hardening guidance adapted per research 66 §3.5).
@@ -327,8 +335,10 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
 break-glass drill (fleet key load → SSH → playbook `--check` against one host) passes;
 #281 phases 1–3 + 5 checkboxes complete with execution records.
 
-> **Execution record — §5 (date, operator):** agent-session ruling: ___ · SSH origin
-> narrowed on: ___ · drift timer: ___ · final gate: ___ · break-glass drill: ___
+> **Execution record — §5 (date, operator):** agent-session ruling: ruled 2027-01-01
+> (identity split — automation = deploys, agent-ai = ad-hoc/urgent fixes; §5.2) · confirm
+> at execution: ___ · SSH origin narrowed on: ___ · drift timer: ___ · final gate: ___ ·
+> break-glass drill: ___
 
 ## Checklist (mirrors #281 phases 1–3 + 5)
 

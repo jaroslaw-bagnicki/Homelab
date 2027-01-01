@@ -77,11 +77,17 @@ whenever it is used.
   per run (root-only dir, deleted after the run). `--diff` stays operator-run.
 - A failed pull or mint fails the run loudly — no silent stale-code reports.
 
-## AI agent sessions — ⏸ pending ruling
+## Identity split — ruled 2027-01-01 (runbook 63 §5.2)
 
-The runbook 63 §5.2 ruling is open: agents run on `control` under `agent-ai`, or
-stay on the workstation and SSH in. Until ruled, **ask the operator** before
-running deployments as an agent; do not assume either model.
+- **Ansible deployments → `automation` identity**: planned, reviewed playbook runs
+  happen from `control` via the session ritual above (the automation day-pass).
+- **Manual inspection + urgent in-place fixes on nodes → `agent-ai` identity**: an
+  agent SSHes directly to the node with an `agent-ai` certificate (≤ 8 h, principal
+  mapped to `fleetadm` per ADR 41; issuance per `fleet-connect`) — ad-hoc shell
+  work, not playbook runs.
+- **Never mix the two**: no ad-hoc shell work under the `automation` day-pass; no
+  playbook deploys under `agent-ai`. Urgent in-place fixes create drift — fold them
+  back into Ansible code via a PR (ADR 60: Ansible owns host state).
 
 ## Never
 
