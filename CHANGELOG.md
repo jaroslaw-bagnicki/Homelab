@@ -13,6 +13,7 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2027‑01
 
+- **(feat)** Fleet disk health — smartd + Netdata SMART charts/alarms via the common + netdata roles on bare-metal hosts — [common role](ansible/roles/common/README.md)
 - **(docs)** ADR 63 — dedicated control plane LXC `control` on pve2 co-hosting Ansible + Komodo with a passwordless per-node SSH identity — [ADR 63](docs/decisions/63-common-control-plane-node.md)
 
 ## 2026‑12

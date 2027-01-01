@@ -54,3 +54,12 @@ netdata_kickstart_url: https://get.netdata.cloud/kickstart.sh
 # NUT server host-native on the pve1 node; anonymous `upsc` needs no credentials or secret.
 netdata_upsd_address: ""
 netdata_upsd_name: nut
+
+# SMART disk metrics — the go.d `smartctl` collector job + disk-health alarms (feature in
+# tasks/smartctl.yml). Bare-metal default: a guest cannot see the host's physical disks.
+# `edge` opts out in host_vars (eMMC-only box; SMART does not cover eMMC — its health path
+# is the EXT_CSD wear read, research 28). smartmontools is installed by this feature
+# idempotently (the `common` role declares the same package for smartd — first writer
+# wins). The collector runs smartctl as root through Netdata's setuid `ndsudo` helper, so
+# no sudoers rule is needed; it only needs smartmontools 7.0+ in a standard PATH dir.
+netdata_smartctl_enabled: "{{ ansible_virtualization_type | default('none') not in ['lxc', 'docker', 'podman', 'container'] }}"
