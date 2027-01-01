@@ -4,15 +4,11 @@
 # Installs the Ansible control tooling on the `control` guest: ansible-core in a
 # venv (Debian 13 is externally managed — no system pip), the fleet collections from
 # ansible/requirements.yml with their Python requirements, the automation-certificate
-# wrapper (on-demand mint — no standing re-issue timer, operator ruling after CR
-# round 2 on PR #282). Layer 2 of the three-layer layout: base host state
-# is playbook-control.yml (Layer 1); Komodo host prep is Layer 3, a later PR after
-# #265 validation (ADR 60). Kept separate so a base-setup re-run never touches the
-# tooling and vice versa.
-#
-# ⚠ AUTHORED, NOT EXECUTED (⏸ runbook 63 status). step CLI syntax, package names and
-# collection Python-requirement paths are flagged in the role and verified against the
-# live guest at execution (runbook 63 §3, smallstep docs).
+# wrapper (on-demand mint — no standing re-issue timer, operator ruling). Layer 2
+# of the three-layer layout: base host state is playbook-control.yml (Layer 1);
+# Komodo host prep is Layer 3, a later PR after #265 validation (ADR 60). Kept
+# separate so a base-setup re-run never touches the tooling and vice versa.
+# Executed 2027-01-01 (runbook 63 §3 step 4).
 #
 # Run standalone (from the workstation at bootstrap, then self-applied from `control`):
 #   ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml

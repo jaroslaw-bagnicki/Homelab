@@ -108,6 +108,23 @@
     step_ca_ssh_existing_names: "{{ step_ca_existing_provisioners | map(attribute='name') | list }}"
     step_ca_ssh_missing: "{{ step_ca_ssh_provisioners | rejectattr('name', 'in', step_ca_existing_provisioners | map(attribute='name') | list) | list }}"
 
+# Entries carrying public_jwk (external key, no AKV secret): an existing
+# provisioner whose live public key no longer matches Git is re-keyed by
+# ssh_ca_provisioners.yml; the key comparison is on the public material (x),
+# the CA-assigned kid/use/alg metadata is ignored.
+- name: Identify SSH provisioners whose live public key drifted from Git
+  ansible.builtin.set_fact:
+    step_ca_ssh_rekey: "{{ step_ca_ssh_rekey | default([]) + [item] }}"
+  loop: "{{ step_ca_ssh_provisioners }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.public_jwk is defined
+    - item.name in step_ca_ssh_existing_names
+    - >-
+      (((step_ca_existing_provisioners | selectattr('name', 'equalto', item.name) | first).key | default({})).x | default(''))
+      != ((item.public_jwk | from_json).x | default(''))
+
 - name: Build the SSH duration claims
   ansible.builtin.set_fact:
     step_ca_ssh_durations:
@@ -291,7 +308,7 @@
 
 - name: Assert Azure controller credentials are set for the SSH provisioner passwords
   when:
-    - step_ca_ssh_missing | length > 0
+    - (step_ca_ssh_missing | selectattr('secret', 'defined') | list | length) > 0
     - step_ca_ssh_provisioner_passwords | length == 0
   ansible.builtin.assert:
     that:
@@ -304,7 +321,7 @@
   delegate_to: localhost
 
 - name: Fetch the SSH provisioner passwords from Key Vault
-  when: step_ca_ssh_missing | length > 0
+  when: (step_ca_ssh_missing | selectattr('secret', 'defined') | list | length) > 0
   vars:
     step_ca_ssh_vault_url: "https://{{ step_ca_keyvault_name }}.vault.azure.net"
     step_ca_ssh_azure_client_id: "{{ lookup('ansible.builtin.env', 'AZURE_CLIENT_ID') }}"
@@ -319,7 +336,7 @@
              secret=step_ca_ssh_azure_secret,
              tenant=step_ca_ssh_azure_tenant_id)
          }) }}
-  loop: "{{ step_ca_ssh_missing }}"
+  loop: "{{ step_ca_ssh_missing | selectattr('secret', 'defined') | list }}"
   loop_control:
     label: "{{ item.secret }}"
   delegate_to: localhost

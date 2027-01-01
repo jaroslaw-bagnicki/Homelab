@@ -159,7 +159,7 @@ restarts step-ca once — existing certificates unaffected — and changes no ve
 > (`sudo -n whoami` → root), UFW active (22/tcp from 192.168.2.0/24), host
 > certificate valid to 2027-01-08
 
-## 3. Identity — `automation` provisioner tightened to `control` ⏸
+## 3. Identity — `automation` provisioner tightened to `control` ✅ done 2027-01-01 (revocation drill scheduled separately)
 
 One Ansible provisioner only: the existing **`automation`** provisioner, re-keyed to a
 JWK generated on `control` (operator ruling 2027-01-01). No password file, no AKV/Vault
@@ -168,9 +168,11 @@ stops working — workstation emergency access uses `agent-ai` (§5.2), human lo
 the `jarek` OIDC certificate, break-glass fleet key remains.
 
 **0. Code first** — extend the step-ca workload role before running this section (⚠ PR):
-add a re-key path for existing provisioners (name + public_jwk) whose tasks run
-`step ca provisioner update <name> --public-key …` — today the role only knows
-`--create --password-file` (keys generated on `ca`, password from AKV).
+add a re-key path for existing provisioners (name + public_jwk) whose tasks re-key via
+`step ca provisioner remove <name>` + `step ca provisioner add <name> --type JWK --public-key …`
+(a JWK provisioner's identity is name+kid — kid is the key thumbprint — so a new key is
+remove+add, not `update`) — today the role only knows `--create --password-file` (keys
+generated on `ca`, password from AKV).
 
 **1. On `control` — generate the keypair** (`ssh fleetadm@192.168.2.219`, then `sudo -i`):
 
@@ -205,13 +207,16 @@ ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
 ```
 
 The extended role's tasks run this on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`;
-`STEPPATH=/etc/step-ca`) — mirrors the role's existing update-task argv plus
-`--public-key` (local `step 0.31.1 --help`: `provisioner update name [--public-key=file]`):
+`STEPPATH=/etc/step-ca`) — remove the old-key provisioner, add it back with the external
+public key (the private key never leaves `control`), then the enforce task re-applies the
+SSH durations/template and step-ca restarts once. Existing certificates stay valid — the
+provisioner is only consulted at mint time:
 
 ```sh
-step ca provisioner update automation --public-key /run/step-ca-ssh/automation.pub.json \
-  --ssh --ssh-user-default-dur 8h --ssh-user-max-dur 8h \
-  --ssh-template /etc/step-ca/config/templates/ssh/automation.tpl \
+step ca provisioner remove automation \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
+step ca provisioner add automation --type JWK --public-key /run/step-ca-ssh/automation.pub.json \
   --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
   --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
 ```
@@ -269,10 +274,22 @@ closed; non-root wrapper run refuses loudly; `step ca provisioner list` on `ca` 
 exactly one Ansible provisioner (`automation`); after the drill, new mints fail and
 existing certs die within ≤ 8 h.
 
-> **Execution record — §3 (___)** · re-key PR: ___ · custody ruling confirmed: ___ ·
-> DR recovery ruling (rotation-on-rebuild default vs optional encrypted Vault-held key
-> backup): ___ · mint+SSH gate: ___ · workstation minting retired: ___ · revocation
-> drill: ___ · deviations: ___
+> **Execution record — §3 (2027-01-01)** · re-key PR: this branch (PR pending) ·
+> custody ruling confirmed: split custody — JWK 0600 root on `control`, cert
+> derivatives group-readable root:fleetadm · DR recovery ruling: **OPEN** (operator
+> pick: rotation-on-rebuild default vs optional encrypted Vault-held key backup) ·
+> mint+SSH gate: **PASS** (mint ok with the new kid; `id` 0640 / `id-cert.pub` 0644
+> root:fleetadm; cert +8 h principal `automation`; fleetadm SSH to lab ok via the
+> drop-in; fail-closed without cert; non-root wrapper refuses) · workstation minting
+> retired: **yes at the re-key** (old key removed from the CA; AKV secret
+> `step-ca-ssh-automation-password` orphaned — deletion pending operator) ·
+> revocation drill: **PENDING** (planned maintenance, break-glass fleet key ready) ·
+> deviations: re-key via remove+add (`provisioner update --public-key` targets
+> name+new-kid — rejected by the CA; a JWK provisioner's identity is name+kid);
+> wrapper `--root` fixed to the single-PEM fleet root
+> (`/usr/local/share/ca-certificates/homelab-root-ca.crt`); azure pins file is
+> `requirements-azure.txt`; ansible-core pin aligned to `==2.22.*` (fleet controller
+> standard); collection install got an idempotency guard
 
 ## 4. Secrets — Vault AppRole (with/after #269)
 
@@ -332,6 +349,7 @@ break-glass drill (fleet key load → SSH → playbook `--check` against one hos
 
 - [x] §1 guest created (CTID 219), TPM passthrough proven, bootstrap done ✅ 2027-01-01
 - [x] §2 base provision clean, verify gate passed ✅ 2027-01-01
-- [ ] §3 JWK provisioner registered, mint+SSH gate passed, revocation drill done
+- [x] §3 re-key + mint/SSH gate passed ✅ 2027-01-01
+- [ ] §3 revocation drill (planned maintenance, break-glass fleet key ready)
 - [ ] §4 Vault AppRole live, offline lookup gate passed
 - [ ] §5 cutover done, SSH origin narrowed, drift timer enabled, final gate passed

@@ -22,9 +22,8 @@
 #   - Certificate derivatives (≤ 8 h lifetime): default /etc/control-plane/ssh/,
 #     group-readable root:fleetadm (dir 0750, key 0640, cert 0644) so daily Ansible
 #     runs as fleetadm authenticate via /etc/ssh/ssh_config.d/10-control-automation.conf.
-#   ⚠ ADR 63's published wording ("0600 root file custody") is read as gating the JWK;
-#     if read as covering the cert files too, that is an ADR amendment (runbook 63 §3
-#     records the ruling in #281).
+#     Custody split (operator ruling, runbook 63 §3): the 0600-root gate covers the
+#     JWK; the renewable ≤ 8 h cert files are group-readable derivatives.
 set -euo pipefail
 
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -35,7 +34,8 @@ fi
 PROVISIONER="${1:-automation}"     # the single Ansible provisioner, re-keyed to this node (must match the step_ca entry)
 PRINCIPAL="automation"               # shared principal, mapped to fleetadm on every host (ADR 41)
 CA_URL="https://ca.internal:9000"
-ROOT="/etc/ssl/certs/ca-certificates.crt"   # fleet root via ca_trust + update-ca-certificates
+ROOT="/usr/local/share/ca-certificates/homelab-root-ca.crt"   # fleet root, single PEM (ca_trust);
+# matches security_ssh_ca_root_file — --root must NOT be the multi-PEM system bundle
 JWK="/etc/control-plane/automation.jwk"   # private JWK, UNENCRYPTED at rest (0600 root;
 # created with `step crypto jwk create <pub> <priv> --kty OKP --crv Ed25519 --no-password --insecure`);
 # public half: /etc/control-plane/automation.pub.json
@@ -43,7 +43,7 @@ JWK="/etc/control-plane/automation.jwk"   # private JWK, UNENCRYPTED at rest (06
 # root-only dir (CONTROL_PLANE_SSH_DIR / CONTROL_PLANE_IDENTITY_GROUP=root) without
 # colliding with an operator session day-pass.
 SSH_DIR="${CONTROL_PLANE_SSH_DIR:-/etc/control-plane/ssh}"
-IDENTITY_GROUP="${CONTROL_PLANE_IDENTITY_GROUP:-fleetadm}"   # ⚠ must match control_plane_identity_group
+IDENTITY_GROUP="${CONTROL_PLANE_IDENTITY_GROUP:-fleetadm}"   # mirrors control_plane_identity_group
 
 install -d -m 0750 -o root -g "$IDENTITY_GROUP" "$SSH_DIR"
 
@@ -70,10 +70,8 @@ step ssh certificate "$PRINCIPAL" "$SSH_DIR/id.pub" --sign \
   --token "$TOKEN" \
   --ca-url "$CA_URL" \
   --root "$ROOT"
-# ⚠ VERIFY AT EXECUTION: output cert naming — expected "$SSH_DIR/id-cert.pub"
-# (step writes <key>-cert.pub next to the key); the ssh_config.d drop-in deployed
-# by the control_plane role points CertificateFile at that path.
-
+# `step ssh certificate --sign` writes <key-base>-cert.pub next to the key, i.e.
+# "$SSH_DIR/id-cert.pub" — the path the ssh_config.d drop-in points CertificateFile at.
 chown root:"$IDENTITY_GROUP" "$SSH_DIR/id" "$SSH_DIR/id-cert.pub"
 chmod 0640 "$SSH_DIR/id"
 chmod 0644 "$SSH_DIR/id-cert.pub"

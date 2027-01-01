@@ -7,7 +7,7 @@
 # (runbook 57), so daily runs execute as fleetadm — repo clone, collections and
 # ansible.cfg log/retry writes must all work for this user.
 control_plane_run_user: fleetadm
-control_plane_run_user_home: /home/fleetadm   # ⚠ confirm at execution (user created at bootstrap)
+control_plane_run_user_home: /home/fleetadm   # created at bootstrap (runbook 63 §1, uid 1000)
 
 # Repo clone on the guest — playbooks, requirements.yml and the root-level
 # ansible.cfg (inventory/roles_path/log_path are relative to the repo root) are
@@ -25,27 +25,32 @@ control_plane_repo_branch: main
 
 # ansible-core runs from a venv (Debian 13 is externally managed — no system pip).
 # Root-owned, world read/exec (permissions task) so the daily-run user can execute it.
-# ⚠ Pin deliberately at execution (fleet dependency cadence per ADR 52); the value
-# below is a placeholder range, not a settled pin.
+# Pin matches the fleet controller standard (devcontainer setup-ansible.sh, ADR 52 cadence).
 control_plane_venv_path: /opt/control-venv
-control_plane_ansible_core_pin: "ansible-core>=2.18,<2.20"
+control_plane_ansible_core_pin: "ansible-core==2.22.*"
 
 # Collection Python requirements, read from the daily-run user's collections tree
 # (galaxy installs there — ansible.cfg sets no collections_path) and installed into
-# the root-owned venv. ⚠ Paths verified at execution.
+# the root-owned venv. azure.azcollection ships its pins as requirements-azure.txt.
 control_plane_collection_python_requirements:
-  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt"
+  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/azure/azcollection/requirements-azure.txt"
   - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
 
-# Wrapper + key custody paths (ADR 63 decision 3 — custody is an implementation gate;
-# the ruling is recorded in #281 at runbook 63 §3 execution). Split-custody model
-# (CR round 2 on PR #282, operator ruling): the JWK private key — the long-lived
-# minting credential ADR 63's custody gate covers — stays 0600 root (minting only via
-# a sudo-run wrapper). The short-lived certificate derivatives (≤ 8 h, minted on
-# demand — see below) are group-readable root:fleetadm so daily runs as fleetadm
-# can use them via the ssh_config.d drop-in. ⚠ ADR 63's published wording
-# wording ("0600 root file custody") is read here as gating the JWK; if the operator
-# reads it as covering the cert files too, that is an ADR amendment (draft on request).
+# Mirrors ansible/requirements.yml — the idempotency guard for the collection
+# install task compares this list against `ansible-galaxy collection list`.
+control_plane_required_collections:
+  - azure.azcollection
+  - oxlorg.opnsense
+  - community.docker
+  - ansible.posix
+  - community.general
+
+# Wrapper + key custody paths (ADR 63 decision 3). Split-custody model (operator
+# ruling, runbook 63 §3): the JWK private key — the long-lived minting credential
+# the custody gate covers — stays 0600 root (minting only via a sudo-run wrapper).
+# The short-lived certificate derivatives (≤ 8 h, minted on demand) are
+# group-readable root:fleetadm so daily runs as fleetadm can use them via the
+# ssh_config.d drop-in.
 control_plane_identity_group: fleetadm
 control_plane_wrapper_path: /usr/local/sbin/get-automation-cert.sh
 control_plane_key_dir: /etc/control-plane                                   # 0750 root:fleetadm — traverse-only for the group

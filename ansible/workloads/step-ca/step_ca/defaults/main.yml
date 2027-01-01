@@ -54,6 +54,10 @@ step_ca_ssh_email_domains:
 # One JWK per identity class/role. Passwords live in Key Vault; the role only
 # uses them to create the provisioner and never leaves them on the host.
 # Names match the certificate principals (suffix-free).
+# An entry may carry `public_jwk` (contents of the public JWK JSON) instead of
+# `secret`: a missing provisioner is then added with `--public-key` (external
+# key, no Key Vault read) and an existing one is re-keyed when its live public
+# key drifted from Git (runbook 63 §3 — the control-node automation identity).
 step_ca_ssh_provisioners:
   - name: hosts
     secret: step-ca-ssh-hosts-password
@@ -63,7 +67,17 @@ step_ca_ssh_provisioners:
     host_default: 168h
     host_max: 168h
   - name: automation
-    secret: step-ca-ssh-automation-password
+    # External key: JWK generated on `control` (runbook 63 §3); the private key
+    # never leaves the guest — passwordless minting, no Key Vault secret.
+    public_jwk: |
+      {
+        "use": "sig",
+        "kty": "OKP",
+        "kid": "R7p7HcQtDLUqyvVDJNKnuZqhR5J50hHtS_vC7Up_5QQ",
+        "crv": "Ed25519",
+        "alg": "EdDSA",
+        "x": "vaQk8_UcYxgaQAKU-gErbGbCX-udtBGcepDt0V3GpTE"
+      }
     template: automation.tpl
     user_default: 8h
     user_max: 8h
