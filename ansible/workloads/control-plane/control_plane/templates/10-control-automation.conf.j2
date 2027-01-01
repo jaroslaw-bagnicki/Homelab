@@ -4,9 +4,12 @@
 # at operator session start writes them here; this drop-in makes outbound SSH from
 # `control` — including systemd services, which have no ssh-agent (CR round 1 on
 # PR #282) — use the automation certificate. When no valid cert exists, outbound
-# SSH to fleet hosts fails closed until the next mint.
-# ⚠ Verified at execution: CertificateFile path must match the wrapper's output
-# naming (expected /etc/control-plane/ssh/id-cert.pub). Scoped to fleet destinations
+# SSH to fleet hosts fails closed for the automation identity until the next mint;
+# other explicitly loaded identities (agent-ai break-glass) remain usable — the drop-in
+# deliberately omits IdentitiesOnly so break-glass from this guest keeps working, and
+# the automation/agent-ai separation is procedural (which cert is minted and loaded).
+# CertificateFile matches the wrapper's output naming (step writes <key-base>-cert.pub
+# next to the key → /etc/control-plane/ssh/id-cert.pub). Scoped to fleet destinations
 # so non-fleet outbound SSH (e.g. git over SSH) is unaffected. No IdentitiesOnly:
 # agent identities remain usable for break-glass from this guest.
 Host 192.168.2.* *.internal

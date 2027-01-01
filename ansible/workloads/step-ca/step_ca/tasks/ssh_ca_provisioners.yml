@@ -31,7 +31,7 @@
         fail_msg: >-
           Missing Key Vault secret '{{ item.secret }}'. Run
           scripts/New-HomelabSshProvisionerPasswords.ps1 first.
-      loop: "{{ step_ca_ssh_missing }}"
+      loop: "{{ step_ca_ssh_missing | selectattr('secret', 'defined') | list }}"
       loop_control:
         label: "{{ item.secret }}"
       no_log: true
@@ -51,12 +51,23 @@
         owner: root
         group: root
         mode: "0600"
-      loop: "{{ step_ca_ssh_missing }}"
+      loop: "{{ step_ca_ssh_missing | selectattr('secret', 'defined') | list }}"
       loop_control:
         label: "{{ item.name }}"
       no_log: true
 
-    - name: Add the missing SSH JWK provisioners
+    - name: Write the desired public JWK files for external-key provisioners
+      ansible.builtin.copy:
+        content: "{{ item.public_jwk }}\n"
+        dest: "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.pub.json"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ step_ca_ssh_missing | selectattr('public_jwk', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Add the missing SSH JWK provisioners (CA-generated keys)
       ansible.builtin.command:
         argv:
           - step
@@ -77,15 +88,191 @@
           - admin
           - --admin-password-file
           - /etc/step-ca/secrets/password
-      loop: "{{ step_ca_ssh_missing }}"
+      loop: "{{ step_ca_ssh_missing | selectattr('secret', 'defined') | list }}"
       loop_control:
         label: "{{ item.name }}"
       register: step_ca_ssh_added
       changed_when: true
       environment:
         STEPPATH: /etc/step-ca
+
+    - name: Add the missing SSH JWK provisioners (external public keys)
+      ansible.builtin.command:
+        argv:
+          - step
+          - ca
+          - provisioner
+          - add
+          - "{{ item.name }}"
+          - --type
+          - JWK
+          - --public-key
+          - "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.pub.json"
+          - --ca-url
+          - "{{ step_ca_ssh_ca_url }}"
+          - --root
+          - /etc/step-ca/certs/root_ca.crt
+          - --admin-provisioner
+          - admin
+          - --admin-password-file
+          - /etc/step-ca/secrets/password
+      loop: "{{ step_ca_ssh_missing | selectattr('public_jwk', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: step_ca_ssh_added_pubkey
+      changed_when: true
+      environment:
+        STEPPATH: /etc/step-ca
   always:
     - name: Remove the temporary SSH provisioner password files
+      ansible.builtin.file:
+        path: /run/step-ca-ssh
+        state: absent
+
+- name: Re-key existing SSH JWK provisioners whose live key drifted from Git
+  when: (step_ca_ssh_rekey | default([]) | length) > 0
+  block:
+    - name: Create the temporary SSH provisioner key directory
+      ansible.builtin.file:
+        path: /run/step-ca-ssh
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Write the desired public JWK files
+      ansible.builtin.copy:
+        content: "{{ item.public_jwk }}\n"
+        dest: "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.pub.json"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ step_ca_ssh_rekey }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    # A JWK provisioner's identity is name+kid (kid = key thumbprint), so a new
+    # public key is a new identity: `provisioner update --public-key` targets the
+    # not-yet-existing name+new-kid and the CA rejects it. Re-keying is therefore
+    # remove + add with the external public key. Existing certificates stay valid
+    # — the provisioner is only consulted at mint time.
+    - name: Remove the drifted SSH JWK provisioners (old key retired)
+      ansible.builtin.command:
+        argv:
+          - step
+          - ca
+          - provisioner
+          - remove
+          - "{{ item.name }}"
+          - --ca-url
+          - "{{ step_ca_ssh_ca_url }}"
+          - --root
+          - /etc/step-ca/certs/root_ca.crt
+          - --admin-provisioner
+          - admin
+          - --admin-password-file
+          - /etc/step-ca/secrets/password
+      loop: "{{ step_ca_ssh_rekey }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: step_ca_ssh_rekey_removed
+      changed_when: true
+      environment:
+        STEPPATH: /etc/step-ca
+
+    - name: Add the re-keyed SSH JWK provisioners (external public key)
+      ansible.builtin.command:
+        argv:
+          - step
+          - ca
+          - provisioner
+          - add
+          - "{{ item.name }}"
+          - --type
+          - JWK
+          - --public-key
+          - "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.pub.json"
+          - --ca-url
+          - "{{ step_ca_ssh_ca_url }}"
+          - --root
+          - /etc/step-ca/certs/root_ca.crt
+          - --admin-provisioner
+          - admin
+          - --admin-password-file
+          - /etc/step-ca/secrets/password
+      loop: "{{ step_ca_ssh_rekey }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: step_ca_ssh_rekeyed
+      changed_when: true
+      environment:
+        STEPPATH: /etc/step-ca
+  rescue:
+    # Rollback: re-register the previous public keys (slurped from the live
+    # ca.json before the re-key) so a transient remove/add failure cannot leave
+    # an Ansible provisioner absent fleet-wide. The list tracks exactly the
+    # entries whose remove succeeded and whose replacement add did NOT — entries
+    # never removed or already re-keyed are left untouched (re-adding those
+    # would duplicate the name under a different kid). The run then fails
+    # loudly — re-run after fixing the public_jwk metadata (the re-run
+    # converges and restarts the CA).
+    - name: Compute the rollback list (removed OK, not already re-added)
+      ansible.builtin.set_fact:
+        step_ca_ssh_rollback_list: >-
+          {{ (step_ca_ssh_rekey_removed.results | default([])
+              | rejectattr('failed', 'equalto', true) | map(attribute='item') | list)
+             | rejectattr('name', 'in', (step_ca_ssh_rekeyed.results | default([])
+              | rejectattr('failed', 'equalto', true) | map(attribute='item')
+              | map(attribute='name') | list)) | list }}
+
+    - name: Write the previous public JWK files (rollback)
+      ansible.builtin.copy:
+        content: "{{ (step_ca_existing_provisioners | selectattr('name', 'equalto', item.name) | first).key | to_json }}\n"
+        dest: "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.rollback.pub.json"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ step_ca_ssh_rollback_list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Re-add the previous-key provisioners (rollback)
+      ansible.builtin.command:
+        argv:
+          - step
+          - ca
+          - provisioner
+          - add
+          - "{{ item.name }}"
+          - --type
+          - JWK
+          - --public-key
+          - "/run/step-ca-ssh/{{ item.name | replace('@', '_') }}.rollback.pub.json"
+          - --ca-url
+          - "{{ step_ca_ssh_ca_url }}"
+          - --root
+          - /etc/step-ca/certs/root_ca.crt
+          - --admin-provisioner
+          - admin
+          - --admin-password-file
+          - /etc/step-ca/secrets/password
+      loop: "{{ step_ca_ssh_rollback_list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: step_ca_ssh_rollback
+      changed_when: true
+      environment:
+        STEPPATH: /etc/step-ca
+
+    - name: Fail the run — re-key aborted, previous keys restored
+      ansible.builtin.fail:
+        msg: >-
+          Re-key failed for {{ step_ca_ssh_rekey | map(attribute='name') | list | join(', ') }};
+          rollback re-registered the previous keys for
+          {{ step_ca_ssh_rollback_list | map(attribute='name') | list | join(', ') }}.
+          Fix the public_jwk metadata in the step_ca defaults and re-run.
+  always:
+    - name: Remove the temporary SSH provisioner key files
       ansible.builtin.file:
         path: /run/step-ca-ssh
         state: absent
@@ -131,6 +318,8 @@
   when: >-
     (step_ca_ssh_templates is defined and step_ca_ssh_templates is changed)
     or (step_ca_ssh_added is defined and step_ca_ssh_added is changed)
+    or (step_ca_ssh_added_pubkey is defined and step_ca_ssh_added_pubkey is changed)
+    or (step_ca_ssh_rekeyed is defined and step_ca_ssh_rekeyed is changed)
   ansible.builtin.systemd:
     name: step-ca
     state: restarted

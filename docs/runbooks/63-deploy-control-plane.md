@@ -1,103 +1,75 @@
-# Provision the control plane guest — LXC `control` on `pve2` (Ansible control node)
+# Control plane — LXC 219 `control` on `pve2` (Ansible control node; Komodo later)
 
-> Provision the **common control plane guest** ([ADR 63](../decisions/63-common-control-plane-node.md))
-> — hostname **`control`**, an unprivileged **LXC on `pve2`** co-hosting the Ansible
-> host-state control node and (later) the Komodo workload control plane, with a
-> **passwordless per-node JWK provisioner** for the SSH identity. Full analysis:
-> [research 66](../research/66-ansible-control-node.md).
->
-> ⚠ **Scope.** This runbook **implements [#281](https://github.com/jaroslaw-bagnicki/Homelab/issues/281)** —
-> issue **phases 1–3 + 5** (provisioning of the Ansible control node only). **Komodo
-> co-location is out of scope** — issue #281 phase 4, gated on
-> [#265](https://github.com/jaroslaw-bagnicki/Homelab/issues/265) validation, future
-> runbook. No real secret is stored in this runbook; the JWK private key is generated
-> on the guest at execution and never committed.
->
-> ⚠ **Status: ⏸ authored 2027-01-01, NOT executed.** Execution runs step-by-step with
-> operator confirmation (the runbook 52/54/60/61 pattern); each executed § carries an
-> **Execution record** blockquote, committed and pushed after every step. Commands
-> marked ⚠ are verified against the live host/CLI at execution — this runbook is
-> authored from repo evidence (runbooks 35/57/61, ADR 63, research 66), not from a
-> live run.
->
-> ⚠ **Open rulings are captured at execution, not here** — this runbook records no
-> decisions (ADRs own those). Steps marked **⏸ RULING** pause for an operator ruling;
-> the ruling is written into that step's Execution record and mirrored to #281.
+> Implements [ADR 63](../decisions/63-common-control-plane-node.md) and
+> [#281](https://github.com/jaroslaw-bagnicki/Homelab/issues/281) phases 1–3 + 5.
+> Komodo co-location is phase 4 — future runbook after #265 validation.
+> Analysis: [research 66](../research/66-ansible-control-node.md).
+> No real secret in this runbook — the JWK private key is generated on the guest at
+> execution and never committed. Status: ⏸ paused 2027-01-01 after §3 + `control.internal`
+> registration — next: revocation drill (planned maintenance), §4 (with/after #269), §5 cutover.
 
 ## What
 
-This runbook stands up `control` per [ADR 63](../decisions/63-common-control-plane-node.md):
-an unprivileged Debian 13 LXC on `pve2` (CTID/address from the free **251–254** slots,
-ADR 31) with `nesting=1` for the co-located Docker stack, host-TPM passthrough per the
-proven `ca` pattern ([runbook 35](35-deploy-step-ca.md) §1–§2) onto pve2's discrete
-Nuvoton TPM, base-provisioned by `playbook-control.yml`, tooled by the self-contained
-`ansible/workloads/control-plane/` recipe, authenticated to the fleet by a per-node JWK
-provisioner minting `automation`-principal certificates, with secrets from Vault AppRole
-and the workstation retained as break-glass.
+One unprivileged Debian 13 LXC on `pve2` — hostname `control`, CTID 219 / `192.168.2.219`
+(LXC guests take `210–229`, VM guests `250–254`; ID = last octet per
+[ADR 31](../decisions/31-static-address-scheme.md)) — co-hosting the Ansible host-state
+control node and (later) the Komodo workload control plane, with a passwordless machine
+identity — the single `automation` provisioner re-keyed to a JWK generated on `control` —
+and Vault AppRole secrets. The workstation stays break-glass.
 
-## Pre-flight
+## Prerequisites
 
-- [ ] PR #280 merged — ADR 63 and research 66 are on `main` (done 2027-01-01).
-- [ ] Workstation ready per the `fleet-connect` skill: break-glass fleet key loadable
-      (`Import-HomelabFleetKey.ps1`, 1 h), operator Authentik SSH certificate working
-      (`step ssh login --provisioner authentik`, runbook 57).
-- [ ] Workstation has Ansible + the fleet collections (the devcontainer image does).
-- [ ] **⏸ RULING — §4 timing**: secrets land with/after #269 (recommended, LAN-only
-      from day one) or interim Azure SP on `control` (ADR 63 consequence). Record the
-      ruling in §4's Execution record and #281. **If interim Azure SP is chosen, the
-      §5 drift timer stays disabled until #269 completes** (CR round 2 — the service
-      loads only `vault.env`; no cloud-credential file on the crown jewel).
-- [ ] Free CTID/address confirmed on `pve2` from **251–254** (ADR 31; `pct list` /
-      `qm list` — detection in §1, ruling recorded there).
+- [x] Access model current (2027-01-01): routine Ansible runs from `control` (session
+      ritual, §3); workstation `automation` minting was retired at the §3 re-key —
+      workstation emergency/agent sessions use `agent-ai`
+      (`Get-HomelabSshAgentCert.ps1 -Agent <name>`), human login uses the `jarek` OIDC
+      certificate, break-glass = fleet key
+- [x] CTID/address: **219 / .219** — free per `pct list` on both nodes
+- [ ] ⏸ RULING — §4 timing: secrets with/after #269 (recommended, LAN-only from day one)
+      or interim Azure SP on `control` — record in §4's execution record + #281
 
-## 1. Detection + guest creation
+## 1. Detection + guest creation ✅ done 2027-01-01
 
-**Detection (read-only, on `pve2` — `ssh fleetadm@192.168.2.202`, then `sudo -i`):**
+On the `pve2` host (`ssh fleetadm@192.168.2.202`, then `sudo -i`):
 
 ```sh
-pct list; qm list                       # confirm 251–254 free; pick one ⏸ RULING (record in Execution record + #281)
-ls -l /dev/tpmrm0                       # present; read major:minor — do not assume (runbook 35 §1)
-# ⚠ confirm the discrete Nuvoton NPCT TPM (research 52) — e.g. tpm2_getcap -c properties-fixed | grep TPM_PT_MANUFACTURER → NTC
-pveam available --section system | grep debian-13
-```
+# detect first — confirm no 219 exists before creating
+pct list; qm list
+ls -l /dev/tpmrm0        # read major:minor — do not assume (runbook 35 §1)
 
-**Execution:**
+pveam update
+pveam download local debian-13-standard_13.6-1_amd64.tar.zst
+pveam list local | grep debian-13
 
-```sh
-pveam download local <debian-13-template-from-the-line-above>
-
-# ⚠ CTID/address = the §1 ruling (ID = last octet, ADR 31). Pattern per runbook 35 §2.
-pct create <CTID> local:vztmpl/<template> \
+pct create 219 local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
   --hostname control --unprivileged 1 \
   --features nesting=1,keyctl=1 \
   --cores 2 --memory 2048 --swap 512 \
   --rootfs local-lvm:8 \
-  --net0 name=eth0,bridge=vmbr0,ip=192.168.2.<CTID>/24,gw=192.168.2.1 \
+  --net0 name=eth0,bridge=vmbr0,ip=192.168.2.219/24,gw=192.168.2.1 \
   --onboot 1
 ```
 
-- `nesting=1` is **required** on Debian 13 unprivileged containers (systemd 257 tmpfs
-  mounts; measured in runbook 35 §2) — and Docker needs it too. `keyctl=1` added for
-  the Docker stack (⚠ confirm need at execution; drop if unused).
-- `--onboot 1` — the control plane returns on its own after a host reboot.
-- Keep the Proxmox network **Firewall** flag at `0` — the boundary is the in-guest UFW
-  (runbook 35 §2 note).
-- DNS comes from the `common` role via the host's resolvers (runbook 35 §2 note) — no flag.
+`nesting=1` is required on Debian 13 unprivileged containers (systemd 257 tmpfs; measured
+in runbook 35 §2) — and Docker needs it too. Keep the Proxmox network **Firewall** flag at
+`0` — the boundary is the in-guest UFW.
 
-**TPM passthrough** — append to `/etc/pve/lxc/<CTID>.conf` (pattern per runbook 35 §1–§2;
-device numbers from the §1 `ls -l` reading, **not** copied blindly):
+**TPM passthrough** — append to `/etc/pve/lxc/219.conf` (major:minor from
+`ls -l /dev/tpmrm0` — re-read before writing, do not assume; runbook 35 §1 pattern, onto
+pve2's discrete Nuvoton TPM per research 52):
 
 ```ini
-lxc.cgroup2.devices.allow: c <major>:<minor> rwm    # /dev/tpmrm0
+lxc.cgroup2.devices.allow: c 252:65536 rwm    # /dev/tpmrm0 on pve2
 lxc.mount.entry: /dev/tpmrm0 dev/tpmrm0 none bind,optional,create=file
 ```
 
-Host-side ownership rule (reboot-durable, per runbook 35 §1 — the container root maps to
-host subuid `100000`):
+Host-side ownership rule (reboot-durable; the container root maps to host subuid 100000).
+Rule name `99-` on pve2: the system `60-tpm-udev.rules` there resets tpmrm owner to `tss`
+and sorts after `60-` names (pve1 lacks that file, which is why the `60-` pattern works there):
 
 ```sh
-cat >/etc/udev/rules.d/60-tpm-lxc.rules <<'EOF'
-SUBSYSTEM=="tpmrm", KERNEL=="tpm*", RUN+="/bin/chown 100000:100000 /dev/%k"
+cat >/etc/udev/rules.d/99-tpm-lxc.rules <<'EOF'
+SUBSYSTEM=="tpmrm", KERNEL=="tpm*", RUN+="/bin/chown 100000:100000 /dev/%k", MODE="0600"
 EOF
 udevadm control --reload-rules
 udevadm trigger --action=add --subsystem-match=tpmrm   # --action=add required (runbook 35 §1)
@@ -105,259 +77,303 @@ ls -l /dev/tpmrm0                                       # owner must be 100000:1
 ```
 
 ```sh
-pct start <CTID>
-pct exec <CTID> -- ls -l /dev/tpmrm0     # present and owned by container root
+pct start 219
+pct exec 219 -- ls -l /dev/tpmrm0     # present and owned by container root
 ```
 
-**Bootstrap access** (first contact needs the break-glass fleet key — ADR 28/41; a fresh
-guest does not trust the CA yet): create `fleetadm` per the ADR 28 migration snippet
-(`useradd -m -s /bin/bash fleetadm` + sudo NOPASSWD + the committed public key from
-`ansible/roles/common/files/ssh/fleetadm.pub`), then from the workstation with the fleet
-key loaded: `ssh fleetadm@192.168.2.<CTID>` must work.
+**Bootstrap access** — mirrors [runbook 60 §2](60-deploy-bitwarden.md#2-fleetadm-bootstrap)
+(runbook 54 §2 pattern; fleet public key at `ansible/roles/common/files/ssh/fleetadm.pub`):
 
-**Verify gate §1:** `pct exec <CTID> -- ls -l /dev/tpmrm0` shows container-root ownership;
-workstation SSH as `fleetadm` succeeds; `systemctl --failed` inside the guest is empty
-(nesting proof, runbook 35 §2).
+```sh
+pct exec 219 -- bash -lc '
+apt-get update && apt-get install -y sudo
+id -u fleetadm >/dev/null 2>&1 || useradd -m -s /bin/bash fleetadm
+usermod -aG sudo fleetadm
+echo "fleetadm ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/fleetadm
+chmod 440 /etc/sudoers.d/fleetadm
+mkdir -p /home/fleetadm/.ssh && chmod 700 /home/fleetadm/.ssh
+printf "no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKAucOXvwvHvSn11uzG49QFvJPxodbOjPEWkvdS9vCVG fleetadm@homelab\n" > /home/fleetadm/.ssh/authorized_keys
+chmod 600 /home/fleetadm/.ssh/authorized_keys
+chown -R fleetadm:fleetadm /home/fleetadm/.ssh
+passwd -l fleetadm
+'
+```
 
-> **Execution record — §1 (date, operator):** CTID/address ruling: ___ · template: ___ ·
-> TPM major:minor read: ___ · udev rule fired: ___ · gate result: ___ · deviations: ___
+**Verify gate §1:** `pct exec 219 -- ls -l /dev/tpmrm0` shows container-root ownership;
+`systemctl --failed` inside the guest is empty (nesting proof); from the workstation
+`ssh fleetadm@192.168.2.219 'sudo -n whoami'` → `root` (verified via `pct exec` at §1 —
+the guest has no CA trust until §2 configures it; workstation SSH with the automation
+certificate works after §2).
 
-## 2. Base provisioning
+> **Execution record — §1 (2027-01-01)** · CTID/address: **219 / .219** (LXC pool 210–229
+> per ADR 31) · created: `pct create 219` clean (disk, template extract, SSH host keys) ·
+> TPM passthrough: conf appended (`c 252:65536` + bind mount); device inside container
+> `root:root` 0600, host owner `100000:100000` 0600 · udev deviation: rule deployed as
+> `99-tpm-lxc.rules` with `MODE="0600"` — pve2's system `60-tpm-udev.rules` resets tpmrm
+> owner to `tss` and sorts after `60-` names; pve1 lacks that file, hence the `60-` pattern
+> works there · bootstrap: sudo 1.9.16p2-3+deb13u9, fleetadm uid=1000 groups
+> `fleetadm,sudo`, NOPASSWD → `root`, `.ssh` 700 / `authorized_keys` 600 `fleetadm:fleetadm`,
+> password locked · nesting: `systemctl --failed` empty · Nuvoton manufacturer check still
+> pending (`tpm2_getcap` absent on host) · workstation SSH verify deferred to §2 (no CA
+> trust in the guest yet)
 
-**Execution (from the workstation):**
+## 2. Ansible base provision ✅ done 2027-01-01
 
-1. Activate the inventory entry: uncomment `control` in `ansible/inventory.ini`
-   `[proxmox_guests]` with the §1 address, and activate `ansible/host_vars/control.yml`
-   (both authored in this PR, commented/flagged until now — keep them in sync, ID =
-   last octet).
-2. Run bare, operator watching (AGENTS.md hard rule — no pipes, no redirects):
+Verify the guest is enrolled (activated at execution 2027-01-01 — verify, do not
+duplicate): `control ansible_host=192.168.2.219 ansible_user=fleetadm` active in
+`ansible/inventory.ini` (`[proxmox_guests]`) and `ansible/host_vars/control.yml` present.
+Then from the repo root on a LAN workstation:
 
-   ```powershell
-   ansible-playbook ansible/playbooks/playbook-control.yml --diff
-   ```
+```powershell
+ansible-playbook ansible/playbooks/playbook-control.yml --diff
+```
 
-   Chain: `common → ca_trust → security → docker_host → netdata → fluentbit`
-   (base roles only — no tooling, no workloads; the tooling is §3's recipe).
-3. State docs in the same execution PR (AGENTS.md): `docs/overview.md` guests-on-pve2
-   table row for `control` + `docs/hardware.md` per-node note.
-4. `control.internal` via `edge` Caddy + step-ca leaf (runbook 37 pattern) — needed for
-   the §3 CA URL and later the Komodo UI; ⚠ Caddy site config is an execution-PR change
-   on `edge`.
+- **`common`** — hostname `control`, `Etc/UTC`, NTP, fleet key on `fleetadm`, patch class
+  `standard` (ADR 57, automatic reboot 04:00).
+- **`ca_trust`** — the fleet root from AKV, so the guest trusts the step-ca leaf chain.
+- **`security`** — UFW default-deny, SSH `22` from `192.168.2.0/24` (narrowed at §5),
+  fail2ban + sshd hardening; step CLI installed (`/usr/local/bin/step`).
+- **`docker_host`** — Docker Engine from Docker's official repository (for the later
+  Komodo stack).
+- **`netdata`** — child streaming to the pve1 parent `192.168.2.201:19996` (RAM watch).
+- **`fluentbit`** — journald + container logs → VictoriaLogs (ADR 36).
 
-**Verify gate §2:** `ansible control -m ping` from the workstation succeeds; SSH host
-certificate issued (the `step_ca_ssh_hosts` allow-list picks up `[proxmox_guests]`
-automatically — `ansible/host_vars/ca.yml`); `ssh fleetadm@control` works with the
-operator Authentik certificate (runbook 57 mapping) once §3 exists, fleet key until then.
+Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` first
+(Ansible refuses to read `ansible.cfg` otherwise).
 
-> **Execution record — §2 (date, operator):** inventory/host_vars activated at address: ___ ·
-> playbook run clean (changed/failed counts): ___ · state-docs PR: ___ · gate result: ___
+The first run stops at `security : Sign the host public key on the controller`
+(`dns name "control" not allowed`): the CA SSH host allow-list is generated from
+inventory when the step-ca workload runs, and predates this guest. Converge it, then
+re-run the base playbook:
 
-## 3. Identity — passwordless per-node JWK provisioner
+```powershell
+ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
+ansible-playbook ansible/playbooks/playbook-control.yml --diff
+```
 
-⚠ This section is execution work verified against the **live CA** — the step_ca role
-extension and every `step` command below carry ⚠ flags; smallstep docs are the
-authority for exact CLI syntax. The role-code extension lands in the execution PR
-after that verification (CR round 1 on PR #280: declarative lifecycle must be proven,
-not asserted).
+The workload re-run rewrites the allow-list from `host_vars/ca.yml`
+(`physical` + `proxmox_guests` + `truenas`; `control` is in `[proxmox_guests]`),
+restarts step-ca once — existing certificates unaffected — and changes no versions.
 
-**Execution:**
+**Name registration** — explicit A record in Technitium (runbook 37 pattern: the
+record lives in code, the run is the targeted DNS play, not the whole edge play).
+Add `{ name: "control.internal", ip: "192.168.2.219" }` to `technitium_records`
+in `ansible/roles/technitium/defaults/main.yml`, then:
 
-1. **⏸ RULING — custody** (ADR 63 gate; CR round 2 split-custody model, operator ruling
-   "Option C"): the **JWK private key** — the long-lived minting credential — stays
-   **`0600 root`** at `/etc/control-plane/automation.jwk` (minting only via a `sudo`
-   wrapper run — on demand, no standing timer). The **certificate derivatives**
-   (≤ 8 h, minted on demand) are **group-readable `root:fleetadm`** (`/etc/control-plane/ssh/`, dir
-   0750, key 0640, cert 0644) so daily runs as `fleetadm` authenticate via the
-   ssh_config.d drop-in. ⚠ ADR 63's published wording ("0600 root file custody") is
-   read as gating the JWK; if read as covering the cert files too, that is an ADR
-   amendment — record the ruling here and in #281. Attempt a TPM-backed signer
-   consumable by `step ca token` inside the LXC (TPM passthrough from §1) only if the
-   operator wants it. Either way the private key never leaves the guest and never
-   enters Git.
-2. **step_ca role extension** (execution PR, ⚠ verify against live CLI): register
-   externally-generated public JWKs — today's `ssh_ca_provisioners.yml` only knows
-   `--create --password-file` (keys generated on `ca`). Add a default-empty
-   `step_ca_ssh_external_provisioners` list (name, public JWK, template, durations) +
-   registration tasks, so an empty list is a no-op on `ca` until populated.
-3. **Generate the keypair on `control`** (⚠ exact `step crypto jwk` syntax verified at
-   execution): private JWK → `/etc/control-plane/automation.jwk` (0600 root); public
-   JWK exported for registration.
-4. **Declare the provisioner metadata** in `step_ca_ssh_provisioners` defaults (or the
-   new external list) — name ⚠ pinned (recipe default `control-node`), template fixing
-   principals to `automation` (the `agent-ai` template mechanism, ADR 41), ≤ 8 h user
-   lifetime. Public metadata only — Git-owned, so a CA rebuild recreates the
-   provisioner; revocation/DR are PRs against this metadata (ADR 63 decision 3).
-5. **Register on `ca`** via the extended role (run from the workstation:
-   `ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml`) — ⚠ verify the
-   registration command against the live CLI.
-6. **Deploy the tooling recipe** (Layer 2, authored in this PR):
+```powershell
+ansible-playbook ansible/playbooks/playbook-technitium.yml --diff
+```
 
-   ```powershell
-   ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml --diff
-   ```
+Verify: `dig @192.168.2.240 control.internal +short` → `192.168.2.219`. Without the
+explicit record the wildcard points the name at `edge` (`.240`) — wrong host for a
+name the host certificate already carries as a principal.
 
-   Installs the venv + collections (as the daily-run user `fleetadm`), symlinks the
-   venv binaries into `/usr/local/bin` (bare `ansible-playbook` works — CR round 1),
-   deploys `get-automation-cert.sh` and the outbound-SSH
-   drop-in (`/etc/ssh/ssh_config.d/10-control-automation.conf`) — **no standing
-   re-issue timer** (operator ruling after CR round 2: certificates are minted only
-   when needed). Then place the
-   private JWK per the §3.1 custody ruling (0600 root) — the one manual secret
-   motion of this runbook. Certificate model (CR round 2 split custody + on-demand
-   minting): the wrapper runs as **root** (`sudo` at operator session start — it
-   refuses non-root because the JWK is 0600 root) and writes key+cert to
-   `/etc/control-plane/ssh/` **group-readable root:fleetadm** (dir 0750, key 0640,
-   cert 0644); outbound SSH — including daily runs as `fleetadm` and systemd
-   services with no agent — uses them via the drop-in. The former `--agent` mode
-   was removed (an interactive fleetadm shell cannot read the root-only JWK).
-   A valid day-pass exists only after an explicit mint: operator session start
-   (`sudo /usr/local/sbin/get-automation-cert.sh`, ≤ 8 h, re-mint if the session
-   runs long) or a drift run (the service mints per run into its own root-only
-   `/etc/control-plane/ssh-drift/` via `ExecStartPre` and deletes it via
-   `ExecStopPost` — never colliding with a session day-pass). After expiry,
-   outbound SSH fails closed until the next mint.
-7. **⏸ RULING — DR recovery choice** (ADR 63: rotation-on-rebuild default vs optional
-   encrypted Vault-held key backup for same-key restore): record here and in #281.
-8. **Retire the shared password for this path**: `step-ca-ssh-automation-password`
-   stops being fetched for `control` runs (the workstation loader keeps it until its
-   own migration — #281 open question).
+**Verify gate §2:** playbook run clean; `ansible control -m ping` answers;
+`ssh fleetadm@192.168.2.219 'sudo ufw status'` active inside the guest.
 
-**Verify gate §3:** from `control`, run the wrapper as root (`sudo /usr/local/sbin/get-automation-cert.sh`)
-→ `/etc/control-plane/ssh/id-cert.pub` exists (0644, group `fleetadm`) and
-`ssh -G fleetadm@192.168.2.200 | grep -i identityfile` shows the drop-in path
-(⚠ verify at execution); as `fleetadm` with a clean environment (no agent),
-`ssh fleetadm@192.168.2.200` (lab) works with principal `automation` — proves the
-group-readable on-disk model; with no minted cert, outbound SSH fails closed
-(no standing timer keeps one warm — operator ruling); a non-root wrapper run
-refuses loudly (JWK is 0600 root); **revocation drill**: PR removes the declarative
-entry + `step ca provisioner remove` on `ca` (⚠ live CLI) → new mints fail, existing
-cert dies within ≤ 8 h; **DR drill** (if ruled): rebuild rotation per the §3.7 ruling.
+> **Execution record — §2 (2027-01-01)** · inventory/host_vars activated: yes ·
+> playbook run: first pass stopped at host-cert signing (allow-list predated the
+> guest); step-ca workload re-run `ok=81 changed=3 failed=0`; base re-run
+> `ok=115 changed=38 failed=0` · gate: ping OK, automation-cert SSH OK
+> (`sudo -n whoami` → root), UFW active (22/tcp from 192.168.2.0/24), host
+> certificate valid to 2027-01-08 · name registration: `control.internal → .219`
+> explicit A record via the `technitium` role + `playbook-technitium.yml`, dig OK
 
-> **Execution record — §3 (date, operator):** custody ruling: ___ · provisioner name: ___ ·
-> role-extension PR: ___ · DR recovery ruling: ___ · mint+SSH gate: ___ · revocation drill: ___ ·
-> deviations: ___
+## 3. Identity — `automation` provisioner tightened to `control` ✅ done 2027-01-01 (revocation drill scheduled separately)
 
-## 4. Secrets — Vault AppRole
+One Ansible provisioner only: the existing **`automation`** provisioner, re-keyed to a
+JWK generated on `control` (operator ruling 2027-01-01). No password file, no AKV/Vault
+read at mint time. At the re-key (step 3) the workstation's old AKV-password minting
+stops working — workstation emergency access uses `agent-ai` (§5.2), human login uses
+the `jarek` OIDC certificate, break-glass fleet key remains.
 
-**Dependency:** lands with/after [#269](https://github.com/jaroslaw-bagnicki/Homelab/issues/269)
-(recommended) — the playbook lookup swap (`azure.azcollection` → `community.hashi_vault`)
-is #269 scope, not repeated here. Interim option per the §Pre-flight ruling: Azure SP on
-`control` keeps AKV working (ADR 63 consequence: keeps the WAN dependency).
+**0. Code first** — extend the step-ca workload role before running this section (⚠ PR):
+add a re-key path for existing provisioners (name + public_jwk) whose tasks re-key via
+`step ca provisioner remove <name>` + `step ca provisioner add <name> --type JWK --public-key …`
+(a JWK provisioner's identity is name+kid — kid is the key thumbprint — so a new key is
+remove+add, not `update`) — today the role only knows `--create --password-file` (keys
+generated on `ca`, password from AKV).
 
-**Execution (after the ruling):**
+**1. On `control` — generate the keypair** (`ssh fleetadm@192.168.2.219`, then `sudo -i`):
 
-1. Create the `control` Ansible AppRole + path-scoped policy in Vault (runbook 61 §pattern;
-   operator OIDC login or break-glass root per runbook 61's custody table) — read scope:
-   the host-state secret prefixes the base roles need.
+```sh
+install -d -m 0700 /etc/control-plane
+# Ed25519 JWK; private key unencrypted at rest (0600 root) — passwordless minting.
+# Public JWK is the FIRST output file.
+step crypto jwk create /etc/control-plane/automation.pub.json /etc/control-plane/automation.jwk \
+  --kty OKP --crv Ed25519 --no-password --insecure
+chmod 0600 /etc/control-plane/automation.jwk
+cat /etc/control-plane/automation.pub.json    # public JWK → step 2
+```
+
+**2. Retire the AKV password on the `automation` entry** (Git — public only, private key
+never in Git); in the step-ca role defaults the existing entry loses its `secret:`:
+
+```yaml
+# ansible/workloads/step-ca/step_ca/defaults/main.yml — existing entry, re-keyed:
+step_ca_ssh_provisioners:
+  - name: automation
+    # secret: step-ca-ssh-automation-password    # RETIRED at this re-key (AKV freeze per #269)
+    public_jwk: <contents of automation.pub.json> # re-key input for the step-0 path
+    template: automation.tpl   # unchanged: principals ["automation"], user certs only
+    user_default: 8h
+    user_max: 8h
+```
+
+**3. Re-key `automation` on `ca`** — from the workstation repo root:
+
+```powershell
+ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
+```
+
+The extended role's tasks run this on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`;
+`STEPPATH=/etc/step-ca`) — remove the old-key provisioner, add it back with the external
+public key (the private key never leaves `control`), then the enforce task re-applies the
+SSH durations/template and step-ca restarts once. Existing certificates stay valid — the
+provisioner is only consulted at mint time:
+
+```sh
+step ca provisioner remove automation \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
+step ca provisioner add automation --type JWK --public-key /run/step-ca-ssh/automation.pub.json \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
+```
+
+From this moment the old key is invalid: workstation `automation` minting is dead
+(already-issued certs die ≤ 8 h); AKV secret `step-ca-ssh-automation-password` retires.
+
+**4. Deploy the tooling recipe** — from the workstation, then self-applied from `control`:
+
+```powershell
+ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml --diff
+```
+
+Installs the venv + collections (as `fleetadm`), symlinks binaries into `/usr/local/bin`,
+deploys the mint wrapper `/usr/local/sbin/get-automation-cert.sh` (root-only; default
+provisioner `automation`) and the drop-in `/etc/ssh/ssh_config.d/10-control-automation.conf`.
+The private JWK from step 1 is already at `/etc/control-plane/automation.jwk` (0600 root).
+
+**5. Mint + verify** — on `control`:
+
+```sh
+sudo /usr/local/sbin/get-automation-cert.sh     # root mints ≤ 8 h day-pass
+ls -l /etc/control-plane/ssh/                   # id 0640, id-cert.pub 0644, group fleetadm
+sudo -u fleetadm ssh fleetadm@192.168.2.200 'hostname'   # principal `automation` via drop-in
+```
+
+**Session ritual** (on-demand mint — no standing timer; code freshness: session + drift
+auto-pull):
+
+```sh
+git -C /opt/homelab pull --ff-only            # fresh code — fails loudly on local mods
+sudo /usr/local/sbin/get-automation-cert.sh   # mint ≤ 8 h day-pass (root reads the JWK)
+ansible-playbook … --diff                     # bare — operator watches live
+```
+
+After expiry the `automation` identity fails closed until the next mint (other explicitly
+loaded identities — e.g. an `agent-ai` break-glass cert — remain usable per the identity
+split; separation is procedural, not ssh-config-enforced). The drift service mints per
+run into its own root-only `/etc/control-plane/ssh-drift/` and deletes the pass after.
+
+**Revocation drill** — with one provisioner, removal stops ALL Ansible minting
+fleet-wide: run as planned maintenance with the break-glass fleet key ready. PR retires
+the `automation` entry (step 2), then on `ca`:
+
+```sh
+# on ca (STEPPATH=/etc/step-ca):
+step ca provisioner remove automation \
+  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
+  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
+
+sudo /usr/local/sbin/get-automation-cert.sh   # on control — must now FAIL
+```
+
+**Verify gate §3:** mint succeeds; `id-cert.pub` exists (0644, group `fleetadm`); fleetadm
+SSH to lab works with principal `automation`; with no minted cert the `automation`
+identity fails closed (other explicitly loaded identities — e.g. an `agent-ai`
+break-glass cert — remain usable per the identity split; the separation is procedural:
+which cert is minted and loaded, not enforced by the ssh config); non-root wrapper run
+refuses loudly; `step ca provisioner list` on `ca` shows exactly one Ansible provisioner
+(`automation`); after the drill, new mints fail and existing certs die within ≤ 8 h.
+
+> **Execution record — §3 (2027-01-01)** · re-key PR: this branch (PR pending) ·
+> custody ruling confirmed: split custody — JWK 0600 root on `control`, cert
+> derivatives group-readable root:fleetadm · DR recovery ruling: **OPEN** (operator
+> pick: rotation-on-rebuild default vs optional encrypted Vault-held key backup) ·
+> mint+SSH gate: **PASS** (mint ok with the new kid; `id` 0640 / `id-cert.pub` 0644
+> root:fleetadm; cert +8 h principal `automation`; fleetadm SSH to lab ok via the
+> drop-in; fail-closed without cert; non-root wrapper refuses) · workstation minting
+> retired: **yes at the re-key** (old key removed from the CA; AKV secret
+> `step-ca-ssh-automation-password` orphaned — deletion pending operator) ·
+> revocation drill: **PENDING** (planned maintenance, break-glass fleet key ready) ·
+> deviations: re-key via remove+add (`provisioner update --public-key` targets
+> name+new-kid — rejected by the CA; a JWK provisioner's identity is name+kid);
+> wrapper `--root` fixed to the single-PEM fleet root
+> (`/usr/local/share/ca-certificates/homelab-root-ca.crt`); azure pins file is
+> `requirements-azure.txt`; ansible-core pin aligned to `==2.22.*` (fleet controller
+> standard); collection install got an idempotency guard
+
+## 4. Secrets — Vault AppRole (with/after #269)
+
+1. Create the `control` Ansible AppRole + path-scoped policy in Vault (runbook 61
+   pattern; operator OIDC login or break-glass root per runbook 61's custody table).
 2. Render `role_id`/`secret_id` to `0600 root` files on `control` at deploy time —
-   never committed (runbook 61 / #269 pattern).
-3. Point the tooling at Vault: `VAULT_ADDR=https://vault.internal:8200`,
-   `VAULT_CACERT` = the fleet root `ca_trust` delivered (§2), role/secret IDs from the
-   0600 files — ⚠ exact env/mechanism confirmed against `community.hashi_vault` docs at
-   execution. Also write `/etc/control-plane/vault.env` (**0640 root:fleetadm**, same
-   credentials — daily runs as fleetadm need it for lookups; the drift service reads
-   it as root) for the drift timer's `EnvironmentFile` (§5).
+   never committed. Also write `/etc/control-plane/vault.env` (**0640 root:fleetadm** —
+   daily runs as `fleetadm` need it; the drift service reads it as root via
+   `EnvironmentFile`).
+3. Point the tooling at Vault: `VAULT_ADDR=https://vault.internal:8200`, `VAULT_CACERT`
+   = the fleet root from §2, lookups via `community.hashi_vault` (⚠ the playbook lookup
+   swap from `azure.azcollection` is #269 scope, not repeated here). Interim option per
+   the Prerequisites ruling: Azure SP on `control` keeps AKV working (keeps the WAN
+   dependency — ADR 63 consequence).
 
 **Verify gate §4:** a playbook lookup against Vault succeeds from `control` with no Azure
-context and no WAN path (`Get-AzContext` absent / offline test); secret renders to a
-`0600` file on the target as today.
+context and no WAN path; secret renders to a `0600` file on the target as today.
 
-> **Execution record — §4 (date, operator):** #269 timing ruling: ___ · AppRole/policy: ___ ·
-> 0600 files placed: ___ · offline lookup gate: ___
+> **Execution record — §4 (___)** · #269 timing ruling: ___ · AppRole/policy: ___ ·
+> 0600 files placed: ___ · vault.env placed: ___ · offline lookup gate: ___
 
 ## 5. Cutover + hardening
 
-**Execution:**
-
-1. **Daily runs move to `control`**: operator SSHes in with the Authentik certificate
-   (runbook 57), `tmux`, runs `ansible-playbook … --diff` **bare** (AGENTS.md live-run
-   rule preserved from the new terminal; bare commands resolve via the `/usr/local/bin`
-   symlinks the recipe deploys — CR round 1). **Pull fresh code first** (operator
-   ruling — session + drift auto-pull): `git -C /opt/homelab pull --ff-only` as
-   `fleetadm` (the clone is fleetadm-owned; `--ff-only` fails loudly on local
-   modifications instead of discarding them). Collection/venv changes are not in
-   git — they come via a recipe re-run. **Mint the day-pass first** (on-demand
-   model — no standing timer keeps one warm): `sudo /usr/local/sbin/get-automation-cert.sh`
-   (the wrapper refuses non-root — the JWK is 0600 root) mints an ≤ 8 h pass into
-   `/etc/control-plane/ssh/` (group-readable root:fleetadm); outbound SSH then uses
-   it via the ssh_config.d drop-in. Re-mint if a session runs past 8 h; after
-   expiry outbound SSH fails closed until the next mint. Workstation keeps
+1. **Daily runs move to `control`** — operator SSHes in with the Authentik certificate
+   (runbook 57), `tmux`, session ritual from §3, bare `ansible-playbook … --diff`
+   (operator watches live — no pipes, no redirects). Workstation `automation`-cert
+   minting (AKV password path) is retired at the §3 re-key. Workstation keeps
    break-glass — do not remove the fleet-key path.
-2. **AI agent sessions — identity split, ruled 2027-01-01** (operator ruling during
-   PR #282 authoring; mirrored to #281): **Ansible deployments use the `automation`
-   identity** — planned, reviewed playbook runs from `control` via the §5.1 session
-   ritual (the automation day-pass). **Manual inspection and urgent in-place fixes
-   on nodes use the `agent-ai` identity** — an agent SSHes directly to the node with
-   an `agent-ai` certificate (≤ 8 h, principal mapped to `fleetadm` per ADR 41;
-   issuance per the `fleet-connect` skill), as ad-hoc shell work, not playbook runs.
-   **The two identities are never mixed**: no ad-hoc shell work under the `automation`
-   day-pass, no playbook deploys under `agent-ai`. Urgent in-place fixes create
-   drift — fold them back into Ansible code via a PR (ADR 60: Ansible owns host
-   state). Affects the AGENTS.md live-run workflow — the execution PR updates it.
+2. **AI agent sessions** (identity split): all Ansible deployments go through `control`
+   by default, using the `automation` provisioner tightened to that node (its JWK lives
+   only on `control`). Workstation emergency/agent sessions use the `agent-ai`
+   provisioner (direct SSH, ad-hoc shell); human operator login uses the `jarek` OIDC
+   certificate; break-glass fleet key remains. Never mixed: no ad-hoc shell under
+   `automation`, no playbook deploys under `agent-ai`; urgent fixes are folded back
+   into code via a PR (ADR 60).
 3. **Narrow managed-node SSH origin**: `security_ufw_allow_ssh_from` on managed nodes →
-   `control` address + break-glass workstation (execution-PR host_vars changes; the
-   Red Hat AAP hardening guidance adapted per research 66 §3.5).
-4. **fluentbit redaction rule** on `control`: unattended output must be `--check` with
-   redaction — secret-bearing `--diff` output never reaches VictoriaLogs. Structural
-   fix (CR round 1): the drift service writes to the root-only
-   `/var/log/control-plane/drift.log`, **not journald**, so fluentbit never sees it.
-5. **Enable the drift timer** (`control_plane_drift_timer_enabled: true` + re-run the
-   recipe) — `--check` only; output to the group-readable root-only
-   `/var/log/control-plane/drift.log` (never journald → fluentbit); the unit sets
-   `WorkingDirectory` to the repo root (root-level `ansible.cfg` loads — CR round 1),
-   `EnvironmentFile=-/etc/control-plane/vault.env` (placed at §4) for secret lookups,
-   `ANSIBLE_COLLECTIONS_PATH` at fleetadm's collections tree (the service runs as
-   root — CR round 2), and `ANSIBLE_LOG_PATH` overriding the cfg's `ansible/ansible.log`
-   so sensitive output cannot land in the checkout. SSH auth is minted per run
-   (on-demand model): `ExecStartPre` runs the wrapper into the service's own
-   root-only `/etc/control-plane/ssh-drift/` (via `CONTROL_PLANE_SSH_DIR` override),
-   `ANSIBLE_PRIVATE_KEY_FILE` points ansible at that key (OpenSSH offers the
-   sibling `id-cert.pub` automatically), and `ExecStopPost` deletes the day-pass
-   after the run — the cert exists only during the run and never collides with an
-   operator session day-pass. The unit also **pulls `main` before each run**
-   (`ExecStartPre=runuser -u fleetadm -- git -C /opt/homelab pull --ff-only`,
-   operator ruling — session + drift auto-pull; run as `fleetadm` so root never
-   writes into the fleetadm-owned repo): drift always evaluates the latest `main`;
-   whatever merges to `main` auto-executes on `control` in `--check` mode within
-   24 h — accepted because `main` is PR-protected. A failed pull fails the run
-   loudly (fail closed — no silent stale-code reports). `--diff` stays operator-run. **If the Pre-flight ruling
-   chose the interim Azure SP**: keep this timer disabled until #269 completes — the
-   service loads only `vault.env`, and no cloud-credential file goes on the crown
-   jewel (CR round 2).
-6. **Docs**: `ansible/README.md` control-node note (updated in this PR — verify at
-   execution), the `fleet-connect` + `ansible-deploy` skills (authored in this PR —
-   **flip the `ansible-deploy` status banner at cutover**), affected runbooks;
-   #281 checkboxes ticked with execution records.
-7. **RAM watch**: Netdata child streaming (§2) — 2 GB is the tight end once Komodo
-   arrives (Phase 4, future runbook); bump to 4 GB if pressure shows (ADR 63 consequence).
+   `control`'s address + break-glass workstation (execution-PR host_vars changes).
+4. **Enable the drift timer** (`control_plane_drift_timer_enabled: true` + re-run the
+   recipe) — `--check` only; output to the root-only `/var/log/control-plane/drift.log`
+   (never journald → fluentbit); the unit pulls `main` and mints its own day-pass per
+   run (root-only dir, deleted after). `--diff` stays operator-run. If the Prerequisites
+   ruling chose the interim Azure SP: keep this timer disabled until #269 completes.
+5. **Docs**: `ansible/README.md` control-node note, the `fleet-connect` +
+   `ansible-deploy` skills (**flip the `ansible-deploy` status banner at cutover**),
+   affected runbooks; #281 checkboxes ticked with execution records.
+6. **RAM watch**: Netdata child streaming (§2) — 2 GB is the tight end once Komodo
+   arrives (phase 4); bump to 4 GB if pressure shows.
 
 **Final gate:** a full fleet `--diff` run from `control` is clean; the workstation
 break-glass drill (fleet key load → SSH → playbook `--check` against one host) passes;
 #281 phases 1–3 + 5 checkboxes complete with execution records.
 
-> **Execution record — §5 (date, operator):** agent-session ruling: ruled 2027-01-01
-> (identity split — automation = deploys, agent-ai = ad-hoc/urgent fixes; §5.2) · confirm
-> at execution: ___ · SSH origin narrowed on: ___ · drift timer: ___ · final gate: ___ ·
-> break-glass drill: ___
+> **Execution record — §5 (___)** · agent-session ruling: identity split (§3) ·
+> SSH origin narrowed on: ___ · drift timer: ___ · final gate: ___ · break-glass drill: ___
 
-## Checklist (mirrors #281 phases 1–3 + 5)
+## Verification Checklist (mirrors #281 phases 1–3 + 5)
 
-- [ ] §1 guest created, TPM passthrough proven, bootstrap SSH works
-- [ ] §2 base provisioned, state docs updated, `control.internal` live
-- [ ] §3 identity live: wrapper mints, revocation + DR drills done, rulings recorded
-- [ ] §4 Vault AppRole working offline (or interim ruling recorded)
-- [ ] §5 cutover done, hardening applied, final gate + break-glass drill passed
-- [ ] Komodo co-location **not** done here — #281 phase 4, future runbook after #265
-
-## References
-
-[ADR 63](../decisions/63-common-control-plane-node.md) (decision) ·
-[research 66](../research/66-ansible-control-node.md) (analysis) ·
-[#281](https://github.com/jaroslaw-bagnicki/Homelab/issues/281) (tracker) ·
-[runbook 35](35-deploy-step-ca.md) §1–§2 (TPM-LXC passthrough pattern) ·
-[runbook 57](57-authentik-stepca.md) (operator SSH certificates) ·
-[runbook 61](61-deploy-vault.md) (Vault/AppRole pattern) ·
-[ADR 31](../decisions/31-static-address-scheme.md) · [ADR 41](../decisions/41-ssh-certificates-step-ca.md) ·
-[ADR 60](../decisions/60-ansible-hosts-control-plane-workloads.md) · [ADR 61](../decisions/61-hashicorp-vault-secret-store.md) ·
-[research 52](../research/52-optiplex7050-hardware-diagnostic.md) (pve2 Nuvoton TPM) ·
-PR #280 (CR rounds 1–2 — the ⚠ flags and gates above)
+- [x] §1 guest created (CTID 219), TPM passthrough proven, bootstrap done ✅ 2027-01-01
+- [x] §2 base provision clean, verify gate passed ✅ 2027-01-01
+- [x] §3 re-key + mint/SSH gate passed ✅ 2027-01-01
+- [ ] §3 revocation drill (planned maintenance, break-glass fleet key ready)
+- [ ] §4 Vault AppRole live, offline lookup gate passed
+- [ ] §5 cutover done, SSH origin narrowed, drift timer enabled, final gate passed

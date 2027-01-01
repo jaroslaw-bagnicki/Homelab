@@ -1,13 +1,12 @@
 ---
-# Control-plane tooling (ADR 63 / #281). ⚠ AUTHORED, NOT EXECUTED — package names,
-# step CLI syntax and collection requirement paths are verified against the live
-# guest at execution (runbook 63 §3). CR round 1 on PR #282 applied: step CLI comes
-# from the security role (Layer 1); repo clone + collections run as the daily-run
-# user; venv binaries symlinked into /usr/local/bin; on-demand certificate model
-# (operator ruling after CR round 2: NO standing re-issue timer — the wrapper mints
-# at operator session start via sudo, and the drift service mints per run via
-# ExecStartPre into its own root-only dir, deleting it via ExecStopPost) with an
-# ssh_config.d drop-in (systemd services have no ssh-agent); drift output goes to
+# Control-plane tooling (ADR 63 / #281, runbook 63 §3–§4; executed 2027-01-01).
+# Layer 2 of the three-layer layout: step CLI comes from the security role
+# (Layer 1); repo clone + collections run as the daily-run user; venv binaries
+# symlinked into /usr/local/bin; on-demand certificate model (NO standing
+# re-issue timer — the wrapper mints at operator session start via sudo, and the
+# drift service mints per run via ExecStartPre into its own root-only dir,
+# deleting it via ExecStopPost) with an ssh_config.d drop-in (systemd services
+# have no ssh-agent); drift output goes to
 # a root-only file, not journald; units set WorkingDirectory to the repo root so the
 # root-level ansible.cfg is loaded.
 #
@@ -78,11 +77,17 @@
       - install
       - -r
       - "{{ control_plane_repo_path }}/ansible/requirements.yml"
-  # ⚠ galaxy has no clean check mode — make this idempotent at execution
-  # (compare `ansible-galaxy collection list` against requirements.yml).
-  changed_when: true
+  register: control_plane_collection_install
+  # galaxy reconciles installed versions against the requirements.yml pins itself;
+  # with everything satisfied it prints "Nothing to do." — changed only on real installs
+  changed_when: "'Nothing to do' not in control_plane_collection_install.stdout"
 
-- name: Install collection Python requirements into the venv (azure.azcollection pins, httpx for oxlorg.opnsense)
+- name: Install the Key Vault Python requirements into the venv (curated pins — see defaults)
+  ansible.builtin.pip:
+    name: "{{ control_plane_keyvault_python_pins }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+
+- name: Install the remaining collection Python requirements into the venv (httpx for oxlorg.opnsense)
   ansible.builtin.pip:
     requirements: "{{ item }}"
     virtualenv: "{{ control_plane_venv_path }}"
@@ -90,7 +95,7 @@
   # Read from the daily-run user's collections tree (installed by the task above),
   # installed into the root-owned venv. No failed_when override: a missing pin file
   # fails the run loudly — a silent skip is how the azure lookup runtime break
-  # happened (requirements.yml comment). ⚠ paths verified at execution.
+  # happened (requirements.yml comment).
 
 - name: Create the key custody directory (0750 root:fleetadm — traverse-only for the group; the JWK inside stays 0600 root)
   ansible.builtin.file:
