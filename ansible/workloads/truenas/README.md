@@ -57,6 +57,7 @@ tasks that carry them).
 | Static interface IP | `truenas_manage_interface` | Applying it drops the API connection mid-run; payload shape (`aliases[]` vs `ipv4_addresses[]`) differs across releases |
 | Nameservers | `truenas_manage_nameservers` | REST payload shape (flat `nameserver1..3` vs `nameservers[]`) must be confirmed on 25.10.10 |
 | Admin group membership | `truenas_manage_admin_group` | Group member field shape (names vs ids) must be confirmed |
+| UI certificate import + activation | `truenas_manage_ui_certificate` | Import payload + `system/general` `ui_certificate` shape must be confirmed; cert generation stays a controller openssl step (runbook 62 §4 item 1) |
 
 Until a flag is enabled, the corresponding runbook 62 step stays the manual
 procedure (§3 static IP, §2 admin group).
@@ -84,12 +85,11 @@ Authored 2026-12-31 on the `docs/add-truenas-install-runbook` branch.
 - **`ansible-lint` passed** — 2026-12-31, in the repo dev container
   (`funny_goodall`): ansible-lint 26.11.1 / ansible-core 2.22.1,
   `ansible-lint ansible/workloads/truenas/truenas-playbook.yml
-  ansible/workloads/truenas/truenas` → **0 failures, 0 warnings, 12 files,
-  production profile** (repo `ansible.cfg` honored). The first run found
-  5 violations — 3× `literal-compare` false-positives (the rule's regex reads
-  the `true` prefix of `!= truenas_…` variable names), 1× jinja spacing,
-  1× line-length — fixed by renaming registered facts to the `tn_` prefix and
-  reformatting; re-run clean.
+  ansible/workloads/truenas/truenas` → **0 failures, 0 warnings, 13 files,
+  production profile** (repo `ansible.cfg` honored). First runs found
+  `literal-compare` false-positives (the rule's regex reads the `true` prefix
+  of `!= truenas_…` names — fixed with the `tn_` fact prefix and parenthesized
+  comparison RHS), 1× jinja spacing, 1× line-length; all fixed, re-runs clean.
 - **`ansible-playbook --syntax-check` passed** with a stub `nas` inventory.
 - **Not yet executed against a live appliance** — the Beetle is still shut
   down on OMV; the first live run happens at M1 execution (runbook 62 §6).

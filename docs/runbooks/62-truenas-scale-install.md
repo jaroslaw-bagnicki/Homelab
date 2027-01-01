@@ -37,11 +37,12 @@
 - Base configuration: static IP **`192.168.2.209`** ([ADR 31](../decisions/31-static-address-scheme.md)),
   hostname **`nas`**, admin access, pending updates applied, first-login hardening
   (HTTPS-only UI per [ADR 34](../decisions/34-lan-tls-only.md), dedicated admin account,
-  config backup taken, native UPS secondary per [ADR 39](../decisions/39-nut-host-native.md)).
+  native UPS secondary per [ADR 39](../decisions/39-nut-host-native.md)).
 - **Fleet integration** (§5): step-ca SSH host certificate + fleet user-CA trust, Netdata child
   streaming to the `pve1` parent, Fluent Bit shipping to VictoriaLogs, `nas.internal` exposure.
 - **API convergence** (§6): DB-tracked state converged via `ansible/workloads/truenas/` — the
   API as single writer, re-runnable to correct manual drift.
+- **DR baseline** (§7): config backup taken offline after integration, retaken after every change.
 - **No pool, no share, no export, no identity configuration** — all M2 / #278.
 
 ## Status
@@ -52,7 +53,8 @@ Authored 2026-12-31, before execution — the checklist fills in as the install 
 - [ ] §1 TrueNAS SCALE 25.10.10 installed on the SanDisk SSD; Seagates untouched
 - [ ] §2 Console-local first login done; TLS certificate issued before any network login; admin access hardened; pending updates applied
 - [ ] §3 Static IP `192.168.2.209` + hostname `nas` set and verified from the LAN
-- [ ] §4 First-login hardening complete (HTTPS-only UI, config backup offline, UPS secondary)
+- [ ] §4 First-login hardening complete (HTTPS-only UI, UPS secondary)
+- [ ] §7 Config backup taken offline after integration (post-§5/§6 baseline)
 - [ ] §5 Fleet integration done — SSH CA host cert + user-CA trust, Netdata child on the pve1 dashboard, Fluent Bit logs in VictoriaLogs, `nas.internal` answers
 - [ ] §6 API convergence run clean (`truenas-playbook.yml`); immediate re-run performs no PUTs
 - [ ] No pool created on the Seagates; no share/export/identity configured (M2 / #278)
@@ -171,7 +173,7 @@ execution — appliance screens move between versions.
    run time).
 5. **Updates** — apply all pending updates for the pinned release train (System → Update in the
    UI). **Appliance upgrades are whole-system events** ([idea 17](../ideas/17-truenas-vs-omv-nas-os.md)
-   risks): take a config backup first (§4), and prefer staying on the release the ISO installed
+   risks): take a config backup first (§7), and prefer staying on the release the ISO installed
    unless a fix is needed.
 6. **Timezone + NTP** — set the timezone and confirm time sync (the fleet standard is `Etc/UTC`;
    Kerberos later will need <5 min skew — [ADR 56](../decisions/56-mit-kdc-kerberized-smb.md)).
@@ -212,19 +214,10 @@ confirm it still does; the `omv.internal` Caddy site re-point/rename is fleet pr
    for name-based access, and the fleet-facing name is served by the `edge` Caddy with a
    `step-ca` leaf (that re-point is #278). Verify the **HTTP → HTTPS redirect** is enabled and
    nothing serves plaintext content; inspect the served certificate in the browser (IP SAN
-   present).
-2. **Base roles stay excluded** — the fleet's Ansible enrollment (`playbook-nas.yml`: `common →
-   security → nut_client → netdata`) **must not be run against TrueNAS**: the appliance replaces
-   system files on update and the roles install Debian packages and manage systemd/UFW
-   (`fleetadm`, [ADR 28](../decisions/28-fleet-admin-account-and-key.md)). SSH itself is enabled
-   in §5.1 with step-ca certificate trust (no password auth); the Ansible exclusion
-   is settled by [ADR 62](../decisions/62-truenas-scale-on-beetle.md) (decision 5) — until the
-   §5 integrations are done, the management plane is **console + UI only**.
-3. **Config backup** — save the system configuration file (System → General → Save Config on
-   recent releases; confirm the path on the pinned version) after base configuration, and store
-   it **offline** (CA kit / password manager) — an appliance config restores in minutes where a
-   reinstall does not. Retake after every change.
-4. **UPS (NUT) secondary** — TrueNAS ships a **native UPS service**, so [ADR 39](../decisions/39-nut-host-native.md)
+   present). API alternative: §6 opt-in `truenas_manage_ui_certificate` automates import +
+   activation; cert generation stays a controller step:
+   `openssl req -x509 -newkey rsa:4096 -nodes -keyout nas-ui.key -out nas-ui.crt -days 825 -subj '/CN=nas.internal' -addext 'subjectAltName=IP:192.168.2.209,DNS:nas.internal'`.
+2. **UPS (NUT) secondary** — TrueNAS ships a **native UPS service**, so [ADR 39](../decisions/39-nut-host-native.md)
    is unaffected: configure it (Services → UPS; confirm field names on the pinned release) as a
    **secondary** of the host-native NUT server on `pve1` — the [runbook 30](30-deploy-nut-clients.md)
    secondary pattern, natively. Fields: **remote host** `192.168.2.201`, **port** `3493`,
@@ -236,12 +229,13 @@ confirm it still does; the `omv.internal` Caddy site re-point/rename is fleet pr
    modified-sine pull-the-plug test for the Beetle's active-PFC
    supply ([runbook 29 §7](29-nut-ups-shutdown.md), [#117](https://github.com/jaroslaw-bagnicki/Homelab/issues/117))
    stays a follow-up — now testable against the TrueNAS UPS service. API alternative: §6
-   (`truenas_ups.*`).
-5. **Leave the Seagates disconnected.** No pool, no dataset, no share, no export, no directory
+   (`truenas_ups.*`) — this item is already converged by the workload when
+   `truenas_ups_enabled` is true (the default).
+3. **Leave the Seagates disconnected.** No pool, no dataset, no share, no export, no directory
    service, no Kerberos — all of that is M2 / #278.
 
 **Verify:** UI serves HTTPS only (plaintext port redirects, no content); SSH not enabled yet
-(§5.1 enables it with certificate trust); config backup file saved offline; **UPS verified from the Beetle itself** — the UI's UPS status
+(§5.1 enables it with certificate trust); **UPS verified from the Beetle itself** — the UI's UPS status
 shows the secondary connected and `OL`, and the UPS service log (UI → Services → UPS, or
 `journalctl` in the console shell) shows it polling `ups@192.168.2.201:3493`. (Running
 `upsc ups@192.168.2.201` **on the Beetle**, if the pinned release ships it, proves reachability
@@ -356,7 +350,7 @@ ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
 
 - **Converges unconditionally:** hostname `nas`, domain `internal`, gateway
   `192.168.2.1`, timezone `Etc/UTC` (§3); admin user create-if-missing (§2);
-  SSH service enable (§5.1); UPS secondary config + service (§4 item 4).
+  SSH service enable (§5.1); UPS secondary config + service (§4 item 2).
 - **Opt-in flags** (verify payload shapes against the live `/api/docs` first):
   static interface IP (§3), nameservers, admin group membership — see the
   workload README.
@@ -373,6 +367,25 @@ ansible-playbook ansible/workloads/truenas/truenas-playbook.yml
 **Verify:** first run converges; an immediate re-run performs no PUTs; the
 report tasks show hostname/domain/gateway/timezone as declared.
 
+## 7. Config backup — the DR baseline (taken after integration)
+
+**Purpose, stated honestly:** this is a disaster-recovery artifact, **not a data
+backup** — pools and data are not in it. It captures users, shares, network,
+certificates and service configuration, so a boot-SSD failure or a bad appliance
+update is a minutes-long restore instead of a hand rebuild. On a fresh install
+it protects almost nothing, which is why it sits **after** §5/§6: the baseline
+worth keeping is the *integrated* state.
+
+1. Save the system configuration file (System → General → Save Config on
+   recent releases; confirm the path on the pinned version).
+2. Store it **offline** (CA kit / password manager) — never only on the NAS
+   itself.
+3. **Retake after every change** (§5 integrations, §6 convergence runs, M2
+   shares) — an out-of-date config backup is a false sense of safety.
+
+**Verify:** the config file downloads, and the offline copy exists with a date
+in its name and is not stored on the NAS itself.
+
 ---
 
 ## Verification Checklist
@@ -381,7 +394,8 @@ report tasks show hostname/domain/gateway/timezone as declared.
 - [ ] §1 TrueNAS SCALE 25.10.10 installed on the SanDisk SSD (serial `191702804011` confirmed); Seagates disconnected throughout
 - [ ] §2 Console-local first login; TLS certificate (IP SAN `192.168.2.209` + DNS SAN `nas.internal`) issued before any network login; dedicated admin account created; pending updates applied; time synced
 - [ ] §3 Static `192.168.2.209` + hostname `nas`/`nas.internal` verified from the LAN
-- [ ] §4 HTTPS-only UI; SSH disabled; config backup offline; UPS secondary live
+- [ ] §4 HTTPS-only UI; UPS secondary live
+- [ ] §7 config backup stored offline (post-integration baseline, dated)
 - [ ] §5 Fleet integration verified — host cert lists nas/nas.internal/.209, operator cert login works, Netdata child visible on pve1, logs in VictoriaLogs, `nas.internal` answers
 - [ ] §6 API convergence verified — report tasks show the declared hostname/domain/gateway/timezone; re-run is a no-op
 - [ ] **No pool created on the Seagates; no share/export/identity configured** — M2 and #278 remain out of scope

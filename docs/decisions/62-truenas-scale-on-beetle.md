@@ -65,7 +65,7 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
   backup target; ADR 34's encrypted-storage requirement becomes a supported product feature once
   the identity leg lands.
 - **Appliance upgrades are whole-system events** — a failed TrueNAS upgrade takes the backup
-  target with it; config backups (runbook 62 §4) are the mitigation, and the §5 integrations
+  target with it; config backups (runbook 62 §7) are the mitigation, and the §5 integrations
   (sshd drop-in, apt-installed Netdata/Fluent Bit) must be **re-verified after every update** —
   middleware may overwrite them; that risk is accepted (2026-12-31).
 - **Base roles stay excluded for `nas`** — the shared roles manage middleware-owned config, so

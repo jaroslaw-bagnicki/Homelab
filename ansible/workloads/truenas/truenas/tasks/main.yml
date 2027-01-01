@@ -7,6 +7,10 @@
 - name: Converge general settings (hostname, domain, gateway, timezone)
   ansible.builtin.include_tasks: general.yml
 
+- name: Import + activate the UI certificate (opt-in, see defaults)
+  ansible.builtin.include_tasks: certificate.yml
+  when: truenas_manage_ui_certificate | bool
+
 - name: Ensure the admin user exists
   ansible.builtin.include_tasks: users.yml
 

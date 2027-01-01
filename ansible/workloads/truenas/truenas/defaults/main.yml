@@ -66,3 +66,14 @@ truenas_manage_interface: false
 truenas_interface_name: "enp0s31f6"
 truenas_interface_address: "192.168.2.209"
 truenas_interface_netmask: 24
+
+# --- UI certificate (opt-in) --------------------------------------------------
+# OFF by default: the certificate import payload and the system/general
+# ui_certificate field shape must be verified against the live /api/docs on
+# 25.10.10 first. Cert GENERATION stays a controller step (openssl one-liner in
+# runbook 62 §4 item 1, with IP+DNS SANs); this automates import + activation.
+truenas_manage_ui_certificate: false
+truenas_ui_cert_name: "nas-ui"
+truenas_ui_cert_file: ""   # controller path to the PEM certificate
+truenas_ui_key_file: ""    # controller path to the PEM private key
+truenas_ui_https_redirect: true
