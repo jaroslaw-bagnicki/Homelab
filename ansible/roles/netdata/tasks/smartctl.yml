@@ -1,0 +1,82 @@
+---
+# SMART disk metrics — one self-contained feature: the go.d `smartctl` collector job and
+# the disk-health alarms. Gated by `netdata_smartctl_enabled` (bare-metal default; `edge`
+# opts out in host_vars — eMMC has no SMART). Imported from tasks/main.yml; iterate on
+# this feature alone with `--tags smartctl`.
+#
+# The collector runs `smartctl` as root through Netdata's setuid `ndsudo` helper, so no
+# sudoers rule is needed — it only needs the smartmontools package (7.0+ for JSON output),
+# installed here idempotently: the `common` role declares the same package for smartd,
+# first writer wins. smartctl lands in /usr/sbin, which ndsudo searches.
+
+- name: Install smartmontools for the SMART collector
+  when:
+    - netdata_smartctl_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+
+# Telemetry — `jobs: - name: smartctl` monitors every device `smartctl --scan` finds.
+# Defaults are deliberate: poll each device every 5 min, never wake a sleeping disk
+# (no_check_power_mode), re-scan for devices every 15 min.
+- name: Ensure the Netdata go.d config directory exists
+  when: netdata_smartctl_enabled | bool
+  ansible.builtin.file:
+    path: /etc/netdata/go.d
+    state: directory
+    owner: root
+    group: netdata
+    mode: "0755"
+
+- name: Configure the Netdata SMART (smartctl) collector
+  when: netdata_smartctl_enabled | bool
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible — netdata role (fleet disk health, SMART metrics).
+      # Monitors every device `smartctl --scan` finds; smartctl runs as root via
+      # Netdata's setuid ndsudo helper. Default polling: every 5 min per device,
+      # sleeping disks are not woken, device re-scan every 15 min.
+      jobs:
+        - name: smartctl
+    dest: /etc/netdata/go.d/smartctl.conf
+    owner: root
+    group: netdata
+    mode: "0644"
+  notify: Restart netdata
+
+- name: Remove the SMART collector job on hosts that opt out
+  when: not netdata_smartctl_enabled | bool
+  ansible.builtin.file:
+    path: /etc/netdata/go.d/smartctl.conf
+    state: absent
+  notify: Restart netdata
+
+# Disk-health alarms — the collector ships no alerts of its own, so these evaluate
+# locally on the per-device contexts it publishes (contexts/dimensions per the
+# collector README, Metrics → Per device).
+- name: Ensure the Netdata health config directory exists
+  when: netdata_smartctl_enabled | bool
+  ansible.builtin.file:
+    path: /etc/netdata/health.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the SMART disk-health alarms
+  when: netdata_smartctl_enabled | bool
+  ansible.builtin.copy:
+    src: health-smartctl.conf
+    dest: /etc/netdata/health.d/smartctl.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart netdata
+
+- name: Remove the SMART disk-health alarms on hosts that opt out
+  when: not netdata_smartctl_enabled | bool
+  ansible.builtin.file:
+    path: /etc/netdata/health.d/smartctl.conf
+    state: absent
+  notify: Restart netdata

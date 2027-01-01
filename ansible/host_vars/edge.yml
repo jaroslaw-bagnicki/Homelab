@@ -95,3 +95,8 @@ corosync_qnetd_client_ips:
 # eMMC, so smartd would have nothing to watch. The node's health path is the EXT_CSD
 # wear read (research 28); opt out of the common role's smartd block.
 common_smartd_enabled: false
+
+# Netdata SMART metrics: same eMMC reasoning — SMART does not cover eMMC, and the common
+# role installs no smartmontools here, so the go.d smartctl collector would find no
+# smartctl binary. Opt out of the netdata role's smartctl feature as well.
+netdata_smartctl_enabled: false

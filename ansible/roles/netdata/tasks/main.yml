@@ -211,6 +211,11 @@
   ansible.builtin.import_tasks: upsd.yml
   tags: [upsd]
 
+# SMART disk metrics + disk-health alarms — the whole smartctl feature lives in tasks/smartctl.yml.
+- name: Manage the SMART (smartctl) collector and alarms
+  ansible.builtin.import_tasks: smartctl.yml
+  tags: [smartctl]
+
 - name: Let Netdata resolve Proxmox VM/CT names
   when: netdata_role == 'parent' and netdata_proxmox_host | bool
   ansible.builtin.user:
