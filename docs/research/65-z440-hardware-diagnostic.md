@@ -75,8 +75,8 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
 | Arctic PST REV2 4-fan PWM splitter | electric_Midas, 2026-12-29 | Paid | 13,89 |
 | Kolink Schuko-C13 power cord ×1 | electric_Midas, 2026-12-29 | Paid | 8,99 |
 | WD PC SN7100S 512 GB 2242 Gen4×4 NVMe (Lenovo OEM pull, SMART-verified 1% wear) | SOKOL-PC, 2027-01-01 | Paid, ETA ~2027-01-05 (279,00 + 10,95 shipping) | 289,95 |
-| Goodram C40 120 GB SSD (OS disk) | reused from decommissioned ML110 | Reused | 0,00 |
 | 2× 16 GB ECC RDIMM (HMA42GR7AFR4N-TF / `752369-081`) | TrustComp, 2027-01-01 | Paid, ETA ~2027-01-08, free SMART delivery | 618,00 |
+| Goodram C40 120 GB SSD (OS disk) | reused from decommissioned ML110 | Reused | 0,00 |
 | **Total — all hardware paid** | | | **3 121,05** |
 
 Notes: most orders shipped free via Allegro SMART; the workstation's 17,22 shipping is included
