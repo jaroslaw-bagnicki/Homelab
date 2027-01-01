@@ -1,8 +1,21 @@
 [Unit]
-Description=Fleet drift report from the control plane (--check only, redacted — CR round 1 on PR #280)
-# ⚠ Scope and redaction filter decided at runbook 63 §5 execution: unattended --diff
-# can expose secret values and must never reach VictoriaLogs via fluentbit.
+Description=Fleet drift report from the control plane (--check only, root-only file output — CR round 1 on PR #282)
+# CR round 1 fixes applied:
+#   - WorkingDirectory = repo root, so the root-level ansible.cfg (inventory,
+#     roles_path, log_path — all relative to it) is loaded; cwd=/ would silently
+#     fall back to defaults.
+#   - EnvironmentFile carries the Vault AppRole credentials placed at runbook 63 §4
+#     (0600 root, never committed); the leading dash makes it optional pre-§4.
+#   - Output goes to a ROOT-ONLY FILE, not journald — fluentbit collects journald,
+#     so the secret-bearing-output leak path is closed structurally. --check does not
+#     itself redact; the operator reads the file manually.
+#   - SSH auth comes from the on-disk certificate via the ssh_config.d drop-in
+#     (systemd services have no ssh-agent).
 
 [Service]
 Type=oneshot
+WorkingDirectory={{ control_plane_repo_path }}
+EnvironmentFile=-{{ control_plane_vault_env }}
 ExecStart={{ control_plane_venv_path }}/bin/ansible-playbook {{ control_plane_drift_playbook }} --check
+StandardOutput=append:{{ control_plane_drift_log }}
+StandardError=append:{{ control_plane_drift_log }}

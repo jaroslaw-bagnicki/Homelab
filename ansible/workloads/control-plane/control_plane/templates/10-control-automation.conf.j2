@@ -1,0 +1,11 @@
+# Control-plane outbound SSH identity (ADR 63 decision 3) — deployed by the
+# control_plane recipe. The wrapper (default on-disk mode) writes the key+cert here;
+# this drop-in makes outbound SSH from `control` — including systemd services, which
+# have no ssh-agent (CR round 1 on PR #282) — use the automation certificate.
+# ⚠ Verified at execution: CertificateFile path must match the wrapper's output
+# naming (expected /etc/control-plane/ssh/id-cert.pub). Scoped to fleet destinations
+# so non-fleet outbound SSH (e.g. git over SSH) is unaffected. No IdentitiesOnly:
+# agent identities remain usable for break-glass from this guest.
+Host 192.168.2.* *.internal
+    IdentityFile /etc/control-plane/ssh/id
+    CertificateFile /etc/control-plane/ssh/id-cert.pub

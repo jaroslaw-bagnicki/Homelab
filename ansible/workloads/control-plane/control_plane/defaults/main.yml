@@ -3,28 +3,40 @@
 # Layer 2 of the three-layer layout: separate from base host state
 # (playbook-control.yml) so neither re-run silently changes the other.
 
-# Repo clone on the guest — playbooks and requirements.yml are read from here.
+# Daily-run user on the guest: the operator's Authentik principal maps to fleetadm
+# (runbook 57), so daily runs execute as fleetadm — repo clone, collections and
+# ansible.cfg log/retry writes must all work for this user.
+control_plane_run_user: fleetadm
+control_plane_run_user_home: /home/fleetadm   # ⚠ confirm at execution (user created at bootstrap)
+
+# Repo clone on the guest — playbooks, requirements.yml and the root-level
+# ansible.cfg (inventory/roles_path/log_path are relative to the repo root) are
+# read from here; systemd units set WorkingDirectory to this path (CR round 1).
 control_plane_repo_path: /opt/homelab
 control_plane_repo_url: https://github.com/jaroslaw-bagnicki/Homelab.git
 control_plane_repo_branch: main
 
 # ansible-core runs from a venv (Debian 13 is externally managed — no system pip).
+# Root-owned, world read/exec (permissions task) so the daily-run user can execute it.
 # ⚠ Pin deliberately at execution (fleet dependency cadence per ADR 52); the value
 # below is a placeholder range, not a settled pin.
 control_plane_venv_path: /opt/control-venv
 control_plane_ansible_core_pin: "ansible-core>=2.18,<2.20"
 
-# Collection Python requirements, installed from the cloned collections tree.
-# ⚠ Paths verified at execution (collections land under the installing user's home).
+# Collection Python requirements, read from the daily-run user's collections tree
+# (galaxy installs there — ansible.cfg sets no collections_path) and installed into
+# the root-owned venv. ⚠ Paths verified at execution.
 control_plane_collection_python_requirements:
-  - "{{ ansible_env.HOME }}/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt"
-  - "{{ ansible_env.HOME }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
+  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt"
+  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
 
 # Wrapper + key custody paths (ADR 63 decision 3 — custody is an implementation gate;
 # the ruling is recorded in #281 at runbook 63 §3 execution).
 control_plane_wrapper_path: /usr/local/sbin/get-automation-cert.sh
 control_plane_key_dir: /etc/control-plane
 control_plane_jwk_path: "{{ control_plane_key_dir }}/automation.jwk"   # 0600 root — placed at execution per the custody ruling
+control_plane_ssh_dir: "{{ control_plane_key_dir }}/ssh"               # on-disk cert+key (CR round 1 redesign)
+control_plane_vault_env: "{{ control_plane_key_dir }}/vault.env"       # 0600 root — placed at §4 (never committed)
 control_plane_provisioner_name: control-node   # ⚠ pinned at execution; must match the step_ca declarative entry
 
 # Re-issue timer: JWK provisioners cannot renew SSH certs (smallstep docs), so the
@@ -33,8 +45,9 @@ control_plane_cert_timer_enabled: true
 control_plane_cert_timer_interval: 6h
 control_plane_cert_lifetime: 8h
 
-# Drift reports: --check ONLY, redacted output (CR round 1 on PR #280 — unattended
-# --diff can expose secret values in file/template diffs and must never reach
-# VictoriaLogs via fluentbit). Disabled until runbook 63 §5 cutover enables it.
+# Drift reports: --check ONLY, output to a root-only file (NOT journald — CR round 1:
+# unattended output must never reach VictoriaLogs via fluentbit). Disabled until
+# runbook 63 §5 cutover enables it.
 control_plane_drift_timer_enabled: false
 control_plane_drift_playbook: "{{ control_plane_repo_path }}/ansible/playbooks/playbook-security.yml"
+control_plane_drift_log: /var/log/control-plane/drift.log

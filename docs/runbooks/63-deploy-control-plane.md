@@ -187,21 +187,30 @@ not asserted).
    ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml --diff
    ```
 
-   Installs the venv + collections, deploys `get-automation-cert.sh` and the re-issue
-   timer. Then place the private JWK per the §3.1 custody ruling (0600 root) — the one
-   manual secret motion of this runbook.
+   Installs the venv + collections (as the daily-run user `fleetadm`), symlinks the
+   venv binaries into `/usr/local/bin` (bare `ansible-playbook` works — CR round 1),
+   deploys `get-automation-cert.sh`, the re-issue timer and the outbound-SSH
+   drop-in (`/etc/ssh/ssh_config.d/10-control-automation.conf`). Then place the
+   private JWK per the §3.1 custody ruling (0600 root) — the one manual secret
+   motion of this runbook. Certificate model (CR round 1 redesign): the wrapper's
+   default mode writes key+cert to `/etc/control-plane/ssh/` (0700 root) and outbound
+   SSH uses them via the drop-in — systemd services have no ssh-agent; `--agent`
+   mode is for the operator's interactive tmux session.
 7. **⏸ RULING — DR recovery choice** (ADR 63: rotation-on-rebuild default vs optional
    encrypted Vault-held key backup for same-key restore): record here and in #281.
 8. **Retire the shared password for this path**: `step-ca-ssh-automation-password`
    stops being fetched for `control` runs (the workstation loader keeps it until its
    own migration — #281 open question).
 
-**Verify gate §3:** from `control`, run the wrapper → `ssh-add -l` shows the certificate;
-`ssh fleetadm@192.168.2.200` (lab) works with principal `automation`; the re-issue timer
-fires (`systemctl list-timers control-automation-cert.timer`); **revocation drill**: PR
-removes the declarative entry + `step ca provisioner remove` on `ca` (⚠ live CLI) → new
-mints fail, existing cert dies within ≤ 8 h; **DR drill** (if ruled): rebuild rotation
-per the §3.7 ruling.
+**Verify gate §3:** from `control`, run the wrapper in `--agent` mode → `ssh-add -l`
+shows the certificate; run it in default mode → `/etc/control-plane/ssh/id-cert.pub`
+exists (0600) and `ssh -G fleetadm@192.168.2.200 | grep -i identityfile` shows the
+drop-in path (⚠ verify at execution); `ssh fleetadm@192.168.2.200` (lab) works with
+principal `automation` from a clean environment (no agent — proves the on-disk model);
+the re-issue timer fires (`systemctl list-timers control-automation-cert.timer`);
+**revocation drill**: PR removes the declarative entry + `step ca provisioner remove`
+on `ca` (⚠ live CLI) → new mints fail, existing cert dies within ≤ 8 h; **DR drill**
+(if ruled): rebuild rotation per the §3.7 ruling.
 
 > **Execution record — §3 (date, operator):** custody ruling: ___ · provisioner name: ___ ·
 > role-extension PR: ___ · DR recovery ruling: ___ · mint+SSH gate: ___ · revocation drill: ___ ·
@@ -224,7 +233,8 @@ is #269 scope, not repeated here. Interim option per the §Pre-flight ruling: Az
 3. Point the tooling at Vault: `VAULT_ADDR=https://vault.internal:8200`,
    `VAULT_CACERT` = the fleet root `ca_trust` delivered (§2), role/secret IDs from the
    0600 files — ⚠ exact env/mechanism confirmed against `community.hashi_vault` docs at
-   execution.
+   execution. Also write `/etc/control-plane/vault.env` (0600 root, same credentials)
+   for the drift timer's `EnvironmentFile` (§5).
 
 **Verify gate §4:** a playbook lookup against Vault succeeds from `control` with no Azure
 context and no WAN path (`Get-AzContext` absent / offline test); secret renders to a
@@ -239,8 +249,10 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
 
 1. **Daily runs move to `control`**: operator SSHes in with the Authentik certificate
    (runbook 57), `tmux`, runs `ansible-playbook … --diff` **bare** (AGENTS.md live-run
-   rule preserved from the new terminal). Workstation keeps break-glass — do not remove
-   the fleet-key path.
+   rule preserved from the new terminal; bare commands resolve via the `/usr/local/bin`
+   symlinks the recipe deploys — CR round 1). Interactive certificate via
+   `get-automation-cert.sh --agent`; the timer uses on-disk mode. Workstation keeps
+   break-glass — do not remove the fleet-key path.
 2. **⏸ RULING — AI agent sessions**: run on `control` under `agent-ai`, or stay on the
    workstation and SSH in (research 66 §6) — record here and in #281; affects the
    AGENTS.md live-run workflow.
@@ -248,9 +260,14 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
    `control` address + break-glass workstation (execution-PR host_vars changes; the
    Red Hat AAP hardening guidance adapted per research 66 §3.5).
 4. **fluentbit redaction rule** on `control`: unattended output must be `--check` with
-   redaction — secret-bearing `--diff` output never reaches VictoriaLogs (CR round 1).
+   redaction — secret-bearing `--diff` output never reaches VictoriaLogs. Structural
+   fix (CR round 1): the drift service writes to the root-only
+   `/var/log/control-plane/drift.log`, **not journald**, so fluentbit never sees it.
 5. **Enable the drift timer** (`control_plane_drift_timer_enabled: true` + re-run the
-   recipe) — `--check` only, redacted; `--diff` stays operator-run.
+   recipe) — `--check` only; the unit sets `WorkingDirectory` to the repo root (so the
+   root-level `ansible.cfg` loads — CR round 1) and `EnvironmentFile=-/etc/control-plane/vault.env`
+   (placed at §4) for secret lookups; SSH auth comes from the on-disk certificate via
+   the ssh_config.d drop-in. `--diff` stays operator-run.
 6. **Docs**: `ansible/README.md` control-node note (updated in this PR — verify at
    execution), the `fleet-connect` skill, affected runbooks; #281 checkboxes ticked with
    execution records.

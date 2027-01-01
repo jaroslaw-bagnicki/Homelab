@@ -31,20 +31,28 @@ control_plane/
   tasks/main.yml                    packages, repo clone, venv, collections, wrapper, units
   handlers/main.yml                 systemd reload + timer enable
   files/get-automation-cert.sh      the wrapper (⚠ step CLI syntax verified at execution)
-  templates/                        cert re-issue service+timer, drift-check service+timer
+  templates/                        cert re-issue service+timer, drift-check service+timer,
+                                    10-control-automation.conf (ssh_config.d drop-in)
 ```
 
 ## Identity flow (ADR 63 decision 3)
 
 `control` holds the per-node JWK private key (`/etc/control-plane/automation.jwk`,
 0600 root by default until a TPM-backed signer is proven — custody ruling in #281).
-The wrapper mints a JWT with that key (`step ca token`), signs an ephemeral ed25519
-SSH key into an `automation`-principal certificate (`step ssh certificate`), and loads
-it into `ssh-agent` for the certificate lifetime. The public JWK is registered on `ca`
-as a dedicated provisioner whose metadata is declared in the step_ca role defaults
-(Git-owned; private key never in Git) — the role extension itself is runbook 63 §3
-execution work, verified against the live CA. Revocation and DR recovery are
-source-of-truth changes (PRs), per ADR 63.
+The wrapper mints a JWT with that key (`step ca token --ssh`) and signs an SSH key
+into an `automation`-principal certificate (`step ssh certificate --token <JWT>`).
+Two modes (CR round 1 redesign — systemd services have no ssh-agent):
+
+- **default (on-disk)** — key+cert written to `/etc/control-plane/ssh/` (0700 root);
+  outbound SSH (including systemd units) uses them via the deployed
+  `/etc/ssh/ssh_config.d/10-control-automation.conf` drop-in. This is the timer mode.
+- **`--agent`** — interactive operator mode: ephemeral key in `/dev/shm`, `ssh-add`
+  into the caller's agent (the `Get-HomelabSshAutomationCert.ps1` pattern).
+
+The public JWK is registered on `ca` as a dedicated provisioner whose metadata is
+declared in the step_ca role defaults (Git-owned; private key never in Git) — the
+role extension itself is runbook 63 §3 execution work, verified against the live CA.
+Revocation and DR recovery are source-of-truth changes (PRs), per ADR 63.
 
 ## Run
 

@@ -1,8 +1,16 @@
 ---
 # Control-plane tooling (ADR 63 / #281). ⚠ AUTHORED, NOT EXECUTED — package names,
 # step CLI syntax and collection requirement paths are verified against the live
-# guest at execution (runbook 63 §3). Idempotency notes are marked where a task
-# needs an execution-time check.
+# guest at execution (runbook 63 §3). CR round 1 on PR #282 applied: step CLI comes
+# from the security role (Layer 1); repo clone + collections run as the daily-run
+# user; venv binaries symlinked into /usr/local/bin; on-disk certificate model with
+# an ssh_config.d drop-in (systemd services have no ssh-agent); drift output goes to
+# a root-only file, not journald; units set WorkingDirectory to the repo root so the
+# root-level ansible.cfg is loaded.
+#
+# Task order matters: venv → permissions → symlinks → collections (as daily-run
+# user, needs the venv binary) → collection Python requirements (read from the
+# daily-run user's collections tree, installed into the root-owned venv).
 
 - name: Install prerequisite packages
   ansible.builtin.apt:
@@ -10,26 +18,45 @@
       - python3
       - python3-venv
       - git
-      # ⚠ step CLI package/source on Debian 13 verified at execution
-      # (smallstep APT repo, per runbook 35's install pattern).
-      - step-cli
+      # step CLI intentionally NOT installed here: the security role (Layer 1,
+      # playbook-control.yml) already installs /usr/local/bin/step on every managed
+      # host (roles/security/tasks/step_cli.yml) — CR round 1 on PR #282.
     state: present
     update_cache: true
 
-- name: Clone the Homelab repo on the guest
+- name: Clone the Homelab repo on the guest (owned by the daily-run user — root-level ansible.cfg log_path/retry files need write access)
   ansible.builtin.git:
     repo: "{{ control_plane_repo_url }}"
     dest: "{{ control_plane_repo_path }}"
     version: "{{ control_plane_repo_branch }}"
     force: true
+  become_user: "{{ control_plane_run_user }}"
 
-- name: Create the ansible venv and install ansible-core
+- name: Create the ansible venv and install ansible-core (root-owned)
   ansible.builtin.pip:
     name: "{{ control_plane_ansible_core_pin }}"
     virtualenv: "{{ control_plane_venv_path }}"
     virtualenv_command: python3 -m venv
 
-- name: Install the fleet collections from the repo requirements
+- name: Make the venv readable/executable by the daily-run user
+  ansible.builtin.file:
+    path: "{{ control_plane_venv_path }}"
+    state: directory
+    recurse: true
+    mode: "0755"
+
+- name: Symlink the venv binaries into /usr/local/bin (bare ansible-playbook works for the daily-run user — CR round 1)
+  ansible.builtin.file:
+    src: "{{ control_plane_venv_path }}/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+    force: true
+  loop:
+    - ansible
+    - ansible-playbook
+    - ansible-galaxy
+
+- name: Install the fleet collections as the daily-run user (their default collections path — ansible.cfg sets no collections_path)
   ansible.builtin.command:
     argv:
       - "{{ control_plane_venv_path }}/bin/ansible-galaxy"
@@ -37,22 +64,40 @@
       - install
       - -r
       - "{{ control_plane_repo_path }}/ansible/requirements.yml"
+  become_user: "{{ control_plane_run_user }}"
   # ⚠ galaxy has no clean check mode — make this idempotent at execution
   # (compare `ansible-galaxy collection list` against requirements.yml).
   changed_when: true
 
-- name: Install collection Python requirements (azure.azcollection pins, httpx for oxlorg.opnsense)
+- name: Install collection Python requirements into the venv (azure.azcollection pins, httpx for oxlorg.opnsense)
   ansible.builtin.pip:
     requirements: "{{ item }}"
     virtualenv: "{{ control_plane_venv_path }}"
   loop: "{{ control_plane_collection_python_requirements }}"
-  # ⚠ requirements.txt paths verified at execution. No failed_when override: a missing
-  # pin file fails the run loudly — a silent skip is how the azure lookup runtime
-  # break happened (requirements.yml comment).
+  # Read from the daily-run user's collections tree (installed by the task above),
+  # installed into the root-owned venv. No failed_when override: a missing pin file
+  # fails the run loudly — a silent skip is how the azure lookup runtime break
+  # happened (requirements.yml comment). ⚠ paths verified at execution.
 
 - name: Create the key custody directory (0600 root content placed at execution per the #281 ruling)
   ansible.builtin.file:
     path: "{{ control_plane_key_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create the on-disk certificate directory (wrapper default mode — CR round 1 redesign)
+  ansible.builtin.file:
+    path: "{{ control_plane_ssh_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create the drift log directory (root-only file output — never journald)
+  ansible.builtin.file:
+    path: "{{ control_plane_drift_log | dirname }}"
     state: directory
     owner: root
     group: root
@@ -65,6 +110,14 @@
     owner: root
     group: root
     mode: "0755"
+
+- name: Deploy the outbound-SSH identity drop-in (on-disk cert model — works for systemd services with no agent)
+  ansible.builtin.template:
+    src: 10-control-automation.conf.j2
+    dest: /etc/ssh/ssh_config.d/10-control-automation.conf
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Deploy the certificate re-issue service and timer
   ansible.builtin.template:
