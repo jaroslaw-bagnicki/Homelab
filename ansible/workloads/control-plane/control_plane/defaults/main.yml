@@ -52,7 +52,7 @@ control_plane_key_dir: /etc/control-plane                                   # 07
 control_plane_jwk_path: "{{ control_plane_key_dir }}/automation.jwk"       # 0600 root — minting credential, placed at execution per the custody ruling
 control_plane_ssh_dir: "{{ control_plane_key_dir }}/ssh"                   # 0750 root:fleetadm — operator session day-pass
 control_plane_vault_env: "{{ control_plane_key_dir }}/vault.env"           # 0640 root:fleetadm — placed at §4 (never committed)
-control_plane_provisioner_name: control-node   # ⚠ pinned at execution; must match the step_ca declarative entry
+control_plane_provisioner_name: automation   # the single Ansible provisioner, re-keyed to this node (operator ruling 2027-01-01); must match the step_ca entry
 
 # On-demand minting (operator ruling after CR round 2 on PR #282): NO standing
 # re-issue timer — a valid certificate exists only when someone/something needs it.

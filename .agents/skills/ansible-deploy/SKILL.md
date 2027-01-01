@@ -79,12 +79,14 @@ whenever it is used.
 
 ## Identity split — ruled 2027-01-01 (runbook 63 §5.2)
 
-- **Ansible deployments → `automation` identity**: planned, reviewed playbook runs
-  happen from `control` via the session ritual above (the automation day-pass).
+- **Ansible deployments → `automation` identity**: all Ansible runs go through `control`
+  by default via the session ritual above; the `automation` provisioner is tightened to
+  `control` — its JWK exists only on that node (operator ruling 2027-01-01: one Ansible
+  provisioner). Workstation `automation` minting is retired.
 - **Manual inspection + urgent in-place fixes on nodes → `agent-ai` identity**: an
   agent SSHes directly to the node with an `agent-ai` certificate (≤ 8 h, principal
   mapped to `fleetadm` per ADR 41; issuance per `fleet-connect`) — ad-hoc shell
-  work, not playbook runs.
+  work, not playbook runs. This includes emergency agent sessions on the workstation.
 - **Never mix the two**: no ad-hoc shell work under the `automation` day-pass; no
   playbook deploys under `agent-ai`. Urgent in-place fixes create drift — fold them
   back into Ansible code via a PR (ADR 60: Ansible owns host state).

@@ -133,15 +133,18 @@ Pre-flight: if the workspace is world-writable, `chmod 755` it and `ansible/` fi
 > **Execution record — §2 (___)** · inventory/host_vars activated: ___ · playbook run
 > (changed/failed): ___ · gate: ___
 
-## 3. Identity — passwordless per-node JWK provisioner ⏸
+## 3. Identity — `automation` provisioner tightened to `control` ⏸
 
-Authenticate `control` to the fleet with its own JWK provisioner (ADR 63 decision 3):
-no password file, no AKV/Vault read at mint time.
+One Ansible provisioner only: the existing **`automation`** provisioner, re-keyed to a
+JWK generated on `control` (operator ruling 2027-01-01). No password file, no AKV/Vault
+read at mint time. At the re-key (step 3) the workstation's old AKV-password minting
+stops working — workstation emergency access uses `agent-ai` (§5.2), human login uses
+the `jarek` OIDC certificate, break-glass fleet key remains.
 
 **0. Code first** — extend the step-ca workload role before running this section (⚠ PR):
-add a default-empty `step_ca_ssh_external_provisioners` list (name, public JWK,
-template, durations) + registration tasks to `ansible/workloads/step-ca/` — today it only
-knows `--create --password-file` (keys generated on `ca`). Empty list = no-op on `ca`.
+add a re-key path for existing provisioners (name + public_jwk) whose tasks run
+`step ca provisioner update <name> --public-key …` — today the role only knows
+`--create --password-file` (keys generated on `ca`, password from AKV).
 
 **1. On `control` — generate the keypair** (`ssh fleetadm@192.168.2.219`, then `sudo -i`):
 
@@ -155,43 +158,40 @@ chmod 0600 /etc/control-plane/automation.jwk
 cat /etc/control-plane/automation.pub.json    # public JWK → step 2
 ```
 
-**2. Declare the provisioner metadata** (Git — public only, private key never in Git);
-add to the step-ca role defaults:
+**2. Retire the AKV password on the `automation` entry** (Git — public only, private key
+never in Git); in the step-ca role defaults the existing entry loses its `secret:`:
 
 ```yaml
-# ansible/workloads/step-ca/step_ca/defaults/main.yml — new default-empty list,
-# mirroring step_ca_ssh_provisioners entries (minus the AKV secret) + public_jwk:
-step_ca_ssh_external_provisioners:
-  - name: control-node                              # must match the registration below
-    public_jwk: <contents of automation.pub.json>   # public only
-    template: automation.tpl   # existing template: principals ["automation"], user certs only
+# ansible/workloads/step-ca/step_ca/defaults/main.yml — existing entry, re-keyed:
+step_ca_ssh_provisioners:
+  - name: automation
+    # secret: step-ca-ssh-automation-password    # RETIRED at this re-key (AKV freeze per #269)
+    public_jwk: <contents of automation.pub.json> # re-key input for the step-0 path
+    template: automation.tpl   # unchanged: principals ["automation"], user certs only
     user_default: 8h
     user_max: 8h
 ```
 
-**3. Register on `ca`** — from the workstation repo root:
+**3. Re-key `automation` on `ca`** — from the workstation repo root:
 
 ```powershell
 ansible-playbook ansible/workloads/step-ca/step-ca-playbook.yml --diff
 ```
 
-The extended role's tasks run these on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`;
-`STEPPATH=/etc/step-ca`) — argv mirrors the existing add/update tasks in
-`tasks/ssh_ca_provisioners.yml`, minus `--create`/`--password-file` (key generated on
-`control`), plus `--public-key`:
+The extended role's tasks run this on `ca` (`ssh fleetadm@192.168.2.215`, then `sudo -i`;
+`STEPPATH=/etc/step-ca`) — mirrors the role's existing update-task argv plus
+`--public-key` (local `step 0.31.1 --help`: `provisioner update name [--public-key=file]`):
 
 ```sh
-step ca provisioner add control-node --type JWK \
-  --public-key /run/step-ca-ssh/control-node.pub.json \
-  --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
-  --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
-
-step ca provisioner update control-node --ssh \
-  --ssh-user-default-dur 8h --ssh-user-max-dur 8h \
+step ca provisioner update automation --public-key /run/step-ca-ssh/automation.pub.json \
+  --ssh --ssh-user-default-dur 8h --ssh-user-max-dur 8h \
   --ssh-template /etc/step-ca/config/templates/ssh/automation.tpl \
   --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt \
   --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password
 ```
+
+From this moment the old key is invalid: workstation `automation` minting is dead
+(already-issued certs die ≤ 8 h); AKV secret `step-ca-ssh-automation-password` retires.
 
 **4. Deploy the tooling recipe** — from the workstation, then self-applied from `control`:
 
@@ -200,10 +200,9 @@ ansible-playbook ansible/workloads/control-plane/control-plane-playbook.yml --di
 ```
 
 Installs the venv + collections (as `fleetadm`), symlinks binaries into `/usr/local/bin`,
-deploys the mint wrapper `/usr/local/sbin/get-automation-cert.sh` (root-only) and the
-outbound-SSH drop-in `/etc/ssh/ssh_config.d/10-control-automation.conf`. The private JWK
-from step 1 is already at `/etc/control-plane/automation.jwk` (0600 root) — the one
-manual secret motion.
+deploys the mint wrapper `/usr/local/sbin/get-automation-cert.sh` (root-only; default
+provisioner `automation`) and the drop-in `/etc/ssh/ssh_config.d/10-control-automation.conf`.
+The private JWK from step 1 is already at `/etc/control-plane/automation.jwk` (0600 root).
 
 **5. Mint + verify** — on `control`:
 
@@ -225,11 +224,13 @@ ansible-playbook … --diff                     # bare — operator watches live
 After expiry outbound SSH fails closed until the next mint. The drift service mints per
 run into its own root-only `/etc/control-plane/ssh-drift/` and deletes the pass after.
 
-**Revocation drill** — PR removes the declarative entry (step 2), then on `ca`:
+**Revocation drill** — with one provisioner, removal stops ALL Ansible minting
+fleet-wide: run as planned maintenance with the break-glass fleet key ready. PR retires
+the `automation` entry (step 2), then on `ca`:
 
 ```sh
 # on ca (STEPPATH=/etc/step-ca):
-step ca provisioner remove control-node \
+step ca provisioner remove automation \
   --admin-provisioner admin --admin-password-file /etc/step-ca/secrets/password \
   --ca-url https://ca.internal:9000 --root /etc/step-ca/certs/root_ca.crt
 
@@ -238,12 +239,13 @@ sudo /usr/local/sbin/get-automation-cert.sh   # on control — must now FAIL
 
 **Verify gate §3:** mint succeeds; `id-cert.pub` exists (0644, group `fleetadm`); fleetadm
 SSH to lab works with principal `automation`; with no minted cert outbound SSH fails
-closed; non-root wrapper run refuses loudly; after revocation new mints fail and the
-existing cert dies within ≤ 8 h.
+closed; non-root wrapper run refuses loudly; `step ca provisioner list` on `ca` shows
+exactly one Ansible provisioner (`automation`); after the drill, new mints fail and
+existing certs die within ≤ 8 h.
 
-> **Execution record — §3 (___)** · role-extension PR: ___ · provisioner name: ___ ·
-> custody ruling confirmed: ___ · DR recovery ruling (rotation-on-rebuild default vs
-> optional encrypted Vault-held key backup): ___ · mint+SSH gate: ___ · revocation
+> **Execution record — §3 (___)** · re-key PR: ___ · custody ruling confirmed: ___ ·
+> DR recovery ruling (rotation-on-rebuild default vs optional encrypted Vault-held key
+> backup): ___ · mint+SSH gate: ___ · workstation minting retired: ___ · revocation
 > drill: ___ · deviations: ___
 
 ## 4. Secrets — Vault AppRole (with/after #269)
@@ -270,12 +272,16 @@ context and no WAN path; secret renders to a `0600` file on the target as today.
 
 1. **Daily runs move to `control`** — operator SSHes in with the Authentik certificate
    (runbook 57), `tmux`, session ritual from §3, bare `ansible-playbook … --diff`
-   (operator watches live — no pipes, no redirects). Workstation keeps break-glass — do
-   not remove the fleet-key path.
-2. **AI agent sessions** (identity split, §3): Ansible deployments use the `automation`
-   identity from `control`; manual inspection + urgent in-place fixes on nodes use the
-   `agent-ai` identity (direct SSH, ad-hoc shell) — never mixed; urgent fixes are folded
-   back into code via a PR (ADR 60).
+   (operator watches live — no pipes, no redirects). Workstation `automation`-cert
+   minting (AKV password path) is retired at the §3 re-key. Workstation keeps
+   break-glass — do not remove the fleet-key path.
+2. **AI agent sessions** (identity split): all Ansible deployments go through `control`
+   by default, using the `automation` provisioner tightened to that node (its JWK lives
+   only on `control`). Workstation emergency/agent sessions use the `agent-ai`
+   provisioner (direct SSH, ad-hoc shell); human operator login uses the `jarek` OIDC
+   certificate; break-glass fleet key remains. Never mixed: no ad-hoc shell under
+   `automation`, no playbook deploys under `agent-ai`; urgent fixes are folded back
+   into code via a PR (ADR 60).
 3. **Narrow managed-node SSH origin**: `security_ufw_allow_ssh_from` on managed nodes →
    `control`'s address + break-glass workstation (execution-PR host_vars changes).
 4. **Enable the drift timer** (`control_plane_drift_timer_enabled: true` + re-run the

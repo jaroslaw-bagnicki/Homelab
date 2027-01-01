@@ -32,7 +32,7 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
-PROVISIONER="${1:-control-node}"     # ⚠ must match the step_ca declarative entry (pinned at execution)
+PROVISIONER="${1:-automation}"     # the single Ansible provisioner, re-keyed to this node (must match the step_ca entry)
 PRINCIPAL="automation"               # shared principal, mapped to fleetadm on every host (ADR 41)
 CA_URL="https://ca.internal:9000"
 ROOT="/etc/ssl/certs/ca-certificates.crt"   # fleet root via ca_trust + update-ca-certificates
