@@ -30,17 +30,14 @@ Two things have moved since:
 
 ## Decision
 
-**Address static devices by class — `20x` physical servers, `21x` Proxmox guests — and make a
-guest's VMID its address's last octet.**
+**Address static devices by class — `200–209` physical nodes, `210–229` PVE LXC guests, `250–254` PVE VM guests (`.255` is broadcast) — and make a guest's VMID its address's last octet.** The `230–249` gap keeps the existing non-PVE infrastructure assignments (switch, edge). Guest pools are shared across nodes — no per-node blocks.
 
 | Block | Class | Members |
 |---|---|---|
-| `200–209` | physical servers | `lab` M910q `.200` · `pve1` Wyse 5070 `.201` · `pve2` OptiPlex 7050 `.202` · `.203–.208` free · Beetle NAS `.209` |
-| `210–219` | Proxmox guests on the `pve1` node | **VM 210** `.210` · **LXC 211** `.211` · **LXC 212** `.212` · **LXC 213** `.213` (retired — NUT host-native, [ADR 39](39-nut-host-native.md)) · **LXC 214** `.214` |
-| `220–229` | LLM server (Phase 2) | — |
-| `230–239` | switch management | TL-SG108E `.230` |
-| `240–249` | edge/ingress appliances | Wyse 3040 `.240` |
-| `250–254` | Proxmox guests on the `pve2` node | **VM 250** `.250` (FreeIPA, [ADR 43](43-freeipa-domain-realm.md)) · `.251–.254` free — `.255` is the broadcast address, so the block has five usable addresses |
+| `200–209` | physical nodes | `lab` M910q `.200` · `pve1` Wyse 5070 `.201` · `pve2` OptiPlex 7050 `.202` · `.203–.208` free · Beetle NAS `.209` |
+| `210–229` | PVE LXC guests (any node) | in use: LXC 214 `vtstack` `.214` · LXC 215 `ca` `.215` · LXC 217 `pwdman` `.217` · LXC 218 `vault` `.218` · LXC 219 `control` `.219` · free: `.210–.213`, `.216`, `.220–.229` |
+| `230–249` | non-PVE infrastructure (existing assignments) | TL-SG108E switch `.230` · `edge` Wyse 3040 `.240` |
+| `250–254` | PVE VM guests (any node; `.255` broadcast) | free — VMs take these when built. Note: LXC 250 `auth` currently sits in this range and is misplaced under this scheme (re-addressing = restore under a new ID, separate change) |
 
 The ID and the address are **the same number** — `VM 210` is `.210`, `LXC 214` is `.214` — so
 neither needs a lookup or an offset. Everything else stays on mesh DHCP. The IDs are assigned while
@@ -51,28 +48,26 @@ is a restore, not an edit.
 ## Consequences
 
 - **A guest's address needs no derivation** — the ID *is* the address, so `qm list` / `pct list` read
-  as the address plan, and a new guest's address is known from the ID it is handed. `pve2` guests
-  therefore use VMIDs/CTIDs `250–254`.
+  as the address plan, and a new guest's address is known from the ID it is handed.
+  therefore use CTIDs `210–229` (LXC) and VMIDs `250–254` (VM), on any node.
 - **Each role sits in a block of its own class.** The Beetle takes a `20x` address as the physical
   NAS; the ML110 — retained as a powered-off standby per [ADR 62](62-truenas-scale-on-beetle.md) —
-  vacates `.210` when it re-addresses to a free `20x` (`.203`–`.208`) before its next boot.
+  vacates `.210` when it re-addresses to a free `20x` (`.203`–`.208`) before its next boot, returning `.210` to the LXC pool.
   *(Amended 2026-12-31 — the amendment note below overrides the original retirement rule.)*
-- **The numbering follows the addresses, not a shared counter.** A second hypervisor gets its
-  **own guest block allocated before it exists** — `pve2` takes `25x` (`.250–.254`), which is the
-  last free tens-block in the `/24`. `22x` stays the Phase 2 LLM server's block. The `/24` is now
-  full: a third hypervisor would need a second subnet or a VLAN, not a new tens-block.
+- **The numbering follows the addresses, not a shared counter.** Guest pools are shared across
+  nodes — a third hypervisor draws from the same `210–229` (LXC) and `250–254` (VM) pools. Pool
+  capacity: 20 LXC addresses (14 free at 2027-01-01) and 5 VM addresses (all free).
 - **The address and the ID move together.** Re-addressing a guest means changing its ID as well, and
   Proxmox has no in-place ID change — the guest is restored under the new ID. Accepted because the
   addresses are stable by design: it is the price of the identity.
 - **The Beetle NAS moved from `.202` to `.209`** on 2026-11-06 so `pve2` can take `.202`; the
   `20x` block still has `.203–.208` free for future physical servers.
-- **`.210` frees for VM 210 at the standby's re-address, not at a retirement** — *(amended
+- **`.210` returns to the LXC pool at the standby's re-address, not at a retirement** — *(amended
   2026-12-31 by [ADR 62](62-truenas-scale-on-beetle.md); the amendment note below overrides the
   original text of this bullet)*. The ML110 is configured static at `.210`
   ([runbook 23](../runbooks/23-ml110-omv-setup.md)), so it must be re-addressed to a free
   **static** `20x` (`.203`–`.208`) at the console with the NIC unplugged **before its next boot** —
-  any boot at `.210` collides with the HA VM, and re-addressing the HA VM would cost it its VMID
-  too. No DHCP alternative: the scheme is deterministic static.
+  `.210` returns to the LXC pool once vacated; VM guests take `250–254` when built. No DHCP alternative: the scheme is deterministic static.
 - **Only infrastructure is static.** The house, the work laptop dock, and anything without a
   reservation keep taking a DHCP lease from the mesh.
 - **The scheme lives in one place per audience** — this ADR owns the policy,
@@ -102,11 +97,11 @@ is a restore, not an edit.
 [ADR 62](62-truenas-scale-on-beetle.md) retains the ML110 as a powered-off standby instead of
 retiring it. What changes: the consequence "`.210` stays occupied until the ML110 is retired"
 becomes "`.210` frees when the standby **re-addresses** to a free `20x` (`.203`–`.208`) at the
-console with the NIC unplugged, before its next boot" — so `.210` is released for VM 210 at the
-re-address, not at a retirement that no longer happens. The earlier normative sections (Context,
+console with the NIC unplugged, before its next boot" — so `.210` returns to the LXC pool at the
+re-address, not at a retirement that no longer happens (VM guests take `250–254` under the current scheme). The earlier normative sections (Context,
 Consequences) are updated in place above and explicitly marked as overridden by this amendment.
-What does not change: the block scheme,
-the ID-is-the-address rule, and the Beetle NAS at `.209`.
+What does not change: the ID-is-the-address rule and the Beetle NAS at `.209`.
+The block scheme itself was later simplified in place to `200–209` physical / `210–229` LXC / `250–254` VM.
 
 ## References
 
