@@ -272,7 +272,11 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
 1. **Daily runs move to `control`**: operator SSHes in with the Authentik certificate
    (runbook 57), `tmux`, runs `ansible-playbook … --diff` **bare** (AGENTS.md live-run
    rule preserved from the new terminal; bare commands resolve via the `/usr/local/bin`
-   symlinks the recipe deploys — CR round 1). **Mint the day-pass first** (on-demand
+   symlinks the recipe deploys — CR round 1). **Pull fresh code first** (operator
+   ruling — session + drift auto-pull): `git -C /opt/homelab pull --ff-only` as
+   `fleetadm` (the clone is fleetadm-owned; `--ff-only` fails loudly on local
+   modifications instead of discarding them). Collection/venv changes are not in
+   git — they come via a recipe re-run. **Mint the day-pass first** (on-demand
    model — no standing timer keeps one warm): `sudo /usr/local/sbin/get-automation-cert.sh`
    (the wrapper refuses non-root — the JWK is 0600 root) mints an ≤ 8 h pass into
    `/etc/control-plane/ssh/` (group-readable root:fleetadm); outbound SSH then uses
@@ -302,7 +306,13 @@ context and no WAN path (`Get-AzContext` absent / offline test); secret renders 
    `ANSIBLE_PRIVATE_KEY_FILE` points ansible at that key (OpenSSH offers the
    sibling `id-cert.pub` automatically), and `ExecStopPost` deletes the day-pass
    after the run — the cert exists only during the run and never collides with an
-   operator session day-pass. `--diff` stays operator-run. **If the Pre-flight ruling
+   operator session day-pass. The unit also **pulls `main` before each run**
+   (`ExecStartPre=runuser -u fleetadm -- git -C /opt/homelab pull --ff-only`,
+   operator ruling — session + drift auto-pull; run as `fleetadm` so root never
+   writes into the fleetadm-owned repo): drift always evaluates the latest `main`;
+   whatever merges to `main` auto-executes on `control` in `--check` mode within
+   24 h — accepted because `main` is PR-protected. A failed pull fails the run
+   loudly (fail closed — no silent stale-code reports). `--diff` stays operator-run. **If the Pre-flight ruling
    chose the interim Azure SP**: keep this timer disabled until #269 completes — the
    service loads only `vault.env`, and no cloud-credential file goes on the crown
    jewel (CR round 2).

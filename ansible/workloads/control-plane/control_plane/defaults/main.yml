@@ -15,6 +15,13 @@ control_plane_run_user_home: /home/fleetadm   # ⚠ confirm at execution (user c
 control_plane_repo_path: /opt/homelab
 control_plane_repo_url: https://github.com/jaroslaw-bagnicki/Homelab.git
 control_plane_repo_branch: main
+# Freshness model (operator ruling — session + drift auto-pull): the clone above is
+# made at recipe deploy time; afterwards the operator pulls `git -C <repo> pull
+# --ff-only` at session start (fails loudly on local mods), and the drift unit pulls
+# main via ExecStartPre (runuser -u <run_user>) before each check — drift always
+# evaluates the latest main; whatever merges to main auto-executes in --check mode
+# within 24 h (accepted: main is PR-protected). Collection/venv changes are NOT in
+# git — they come via a recipe re-run.
 
 # ansible-core runs from a venv (Debian 13 is externally managed — no system pip).
 # Root-owned, world read/exec (permissions task) so the daily-run user can execute it.

@@ -73,6 +73,21 @@ declared in the step_ca role defaults (Git-owned; private key never in Git) — 
 role extension itself is runbook 63 §3 execution work, verified against the live CA.
 Revocation and DR recovery are source-of-truth changes (PRs), per ADR 63.
 
+## Code freshness (operator ruling: session + drift auto-pull)
+
+The recipe clones GitHub `main` to `/opt/homelab` (fleetadm-owned) at deploy time;
+freshness afterwards is explicit:
+
+- **Operator session start**: `git -C /opt/homelab pull --ff-only` (next to the cert
+  mint) — `--ff-only` fails loudly on local modifications instead of discarding them.
+- **Drift service**: `ExecStartPre` pulls `main` as `fleetadm` (`runuser -u fleetadm
+  -- git -C /opt/homelab pull --ff-only`) before minting and checking — drift always
+  evaluates the latest `main`; whatever merges to `main` auto-executes on `control`
+  in `--check` mode within 24 h (accepted: `main` is PR-protected). A failed pull
+  fails the run loudly — no silent stale-code reports. Root never writes into the
+  fleetadm-owned repo (ownership poisoning).
+- **Collection/venv changes are not in git** — they come via a recipe re-run.
+
 ## Run
 
 ```bash
