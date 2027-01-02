@@ -36,7 +36,7 @@ full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arr
 | Decision | Outcome (as of 2026-12-29) |
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
-| CPU | ⚠ **Misdescription triple-confirmed (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 120 W) but **BIOS + lscpu + dmidecode all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 4.0 GHz, 140 W)** — seller claim with Blastnet, evidence complete; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
+| CPU | ⚠ **Misdescription triple-confirmed (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 120 W) but **BIOS + lscpu + dmidecode all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 3.6 GHz, 140 W)** — seller claim with Blastnet, evidence complete; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
 | RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; the Z440 is **single-socket** — all **8 DIMM slots are active**, so **6 are free** (headroom to 128 GB per HP QuickSpecs) |
 | RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB, with 6 free slots allowing up to 128 GB with 16 GB sticks. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
 | PSU | **700 W confirmed** via asset label; electrical nameplate (+12 V rail amps, OEM model) still pending |
@@ -217,7 +217,8 @@ despite the empty UEFI boot order in the BIOS survey). Read-only commands; full 
 the operator.
 
 - **CPU triple-confirmed**: `lscpu` + `dmidecode` both report **E5-1620 v3 @ 3.50 GHz, 4C/8T,
-  1 socket, max turbo 4.0 GHz** — third independent source after the BIOS; Blastnet claim
+  1 socket, turbo 3.6 GHz** (dmidecode's "Max Speed 4000 MHz" is the socket maximum, not this
+  CPU's turbo) — third independent source after the BIOS; Blastnet claim
   evidence complete.
 - **DIMM population**: CPU0-DIMM1 (s/n `236AE52A`) + CPU0-DIMM8 (s/n `236AE49B`) populated, both
   HMA42GR7MFR4N-TF @ 2133 MT/s; DIMM2–DIMM7 empty (6 free).
