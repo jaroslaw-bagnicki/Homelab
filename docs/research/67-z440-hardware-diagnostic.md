@@ -12,8 +12,8 @@ to the box. Same audit pattern as [28](28-wyse3040-hardware-diagnostic.md) ·
 **Status**: 🔨 In progress — label/photo audit done (identity, RAM, PSU wattage, GPU power
 leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01-02** + **SystemRescue
 live session done 2027-01-02** (see respective sections; **CPU misdescription confirmed by 4
-independent sources** — BIOS, lscpu, dmidecode, Memtest86+ all report E5-1620 v3; seller claim
-evidence complete); **pending**: PSU
+independent sources** — BIOS, lscpu, dmidecode, Memtest86+ all report E5-1620 v3; **claim dropped
+by operator 2027-01-02** (deal price accepted) — self-fix CPU ordered (E5-2683 v3)); **pending**: PSU
 electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+, VGA-card identification,
 full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arrival gates
 ([Pending checks](#pending-checks)).
@@ -37,7 +37,7 @@ full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arr
 | Decision | Outcome (as of 2026-12-29) |
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
-| CPU | ⚠ **Misdescription confirmed by 4 independent sources (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 30 MB L3, 120 W) but **BIOS + lscpu + dmidecode + Memtest86+ all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 3.6 GHz, 10 MB L3, 140 W)** — seller claim with Blastnet, evidence complete; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
+| CPU | ⚠ **Misdescription confirmed by 4 independent sources (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 30 MB L3, 120 W) but **BIOS + lscpu + dmidecode + Memtest86+ all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 3.6 GHz, 10 MB L3, 140 W)** — **claim dropped by operator 2027-01-02** (deal price accepted; the delivered 2× 16 GB RAM a positive surprise vs the feared 4× 8 GB); self-fix: **E5-2683 v3 (14C/28T, 120 W) ordered** — drop-in swap on arrival; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
 | RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; the Z440 is **single-socket** — all **8 DIMM slots are active**, so **6 are free** (headroom to 128 GB per HP QuickSpecs) |
 | RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB, with 6 free slots allowing up to 128 GB with 16 GB sticks. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
 | PSU | **700 W confirmed** via asset label; electrical nameplate (+12 V rail amps, OEM model) still pending |
@@ -68,11 +68,12 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
   operator feared — this leaves 6 free DIMM slots, so the 64 GB expansion is an add, not a
   replace (headroom to 128 GB)
 
-## Cost summary (as of 2027-01-01)
+## Cost summary (as of 2027-01-02)
 
 | Item | Source / order | Status | Cost (PLN) |
 |---|---|---|---|
-| HP Z440 workstation (E5-2680 v3, 32 GB, K620, 700 W) | Blastnet #127621, 2026-12-27 | Paid, delivered | 880,68 |
+| HP Z440 workstation (advertised E5-2680 v3, 32 GB, K620, 700 W — delivered E5-1620 v3, see CPU row) | Blastnet #127621, 2026-12-27 | Paid, delivered | 880,68 |
+| E5-2683 v3 CPU (14C/28T, `SR1XH`, 120 W — self-fix for the misdescribed CPU) | fp_investment, 2027-01-02 | Ordered, delivery ~Jan 8–11 (35,00 + 4,45 shipping) | 39,45 |
 | Tesla P100 16 GB PCIe (`699-2H400`) | AgileStore, 2026-12-27 | Paid, in preparation, ETA ~2027-01-04 | 1 179,00 |
 | P100 fan shroud (80 mm, M40-listed) | WeebAll_pl, 2026-12-29 | Paid, ETA ~2026-12-31 | 64,66 |
 | SAVIO AK-40 2.5″ caddy | avans_pl, 2026-12-29 | Paid | 11,99 |
@@ -83,7 +84,7 @@ check the P100 installation will depend on. Tracking: issue #274, milestones M1�
 | WD PC SN7100S 512 GB 2242 Gen4×4 NVMe (Lenovo OEM pull, SMART-verified 1% wear) | SOKOL-PC, 2027-01-01 | Paid, ETA ~2027-01-05 (279,00 + 10,95 shipping) | 289,95 |
 | 2× 16 GB ECC RDIMM (HMA42GR7AFR4N-TF / `752369-081`) | TrustComp, 2027-01-01 | Paid, ETA ~2027-01-08, free SMART delivery | 618,00 |
 | Goodram C40 120 GB SSD (OS disk) | reused from decommissioned ML110 | Reused | 0,00 |
-| **Total — all hardware paid** | | | **3 121,05** |
+| **Total — all hardware committed** | | | **3 160,50** |
 
 Notes: most orders shipped free via Allegro SMART; the workstation's 17,22 shipping is included
 in its 880,68.
@@ -183,7 +184,8 @@ Read-only survey via video-grabber screenshots; no settings changed. Change-set 
 **System Information (Main):** HP Z440 Workstation · serial `CZC5430TNZ` · SKU `F5W13AV` ·
 BIOS **M60 v01.62 (07/22/2015)**, boot block 07/02/2014 · ME firmware 9.1.30.1008, **ME mode: AMT** ·
 memory 32 GB ECC RDIMM @ 2133 MHz detected · ⚠ **CPU mismatch: BIOS reports E5-1620 v3 @ 3.50 GHz
-(4C/8T), not the advertised E5-2680 v3 (12C/24T)** — misdescription claim with Blastnet pending.
+(4C/8T), not the advertised E5-2680 v3 (12C/24T)** — misdescription confirmed; claim dropped by
+operator 2027-01-02, self-fix CPU ordered.
 
 | Area | Surveyed settings (current values) | Phase B action |
 |---|---|---|
@@ -220,8 +222,8 @@ the operator.
 - **CPU confirmed (4 sources)**: `lscpu` + `dmidecode` both report **E5-1620 v3 @ 3.50 GHz, 4C/8T,
   1 socket, turbo 3.6 GHz** (dmidecode's "Max Speed 4000 MHz" is the socket maximum, not this
   CPU's turbo) — third independent source after the BIOS; Memtest86+ v7.20 later showed the same
-  model string, 4C/8T and **10 MB L3** (the E5-2680 v3 has 30 MB) — fourth confirmation. Blastnet
-  claim evidence complete.
+  model string, 4C/8T and **10 MB L3** (the E5-2680 v3 has 30 MB) — fourth confirmation. Claim
+  dropped by operator 2027-01-02; self-fix CPU ordered.
 - **DIMM population**: CPU0-DIMM1 (s/n `236AE52A`) + CPU0-DIMM8 (s/n `236AE49B`) populated, both
   HMA42GR7MFR4N-TF @ 2133 MT/s; DIMM2–DIMM7 empty (6 free).
 - **Slots**: dmidecode SLOT 1–6 = physical S1–S6; **only SLOT 2 (×16) In Use** (the K620); the
@@ -271,11 +273,14 @@ assessment: comparable to the OptiPlex 7050 (`pve2`). Input to the fan-policy de
 - [ ] ADR 23 / idea 17 amendment to record the fallback-role withdrawal (follow-up PR)
 - [ ] PSU electrical nameplate photo (+12 V rail amps, OEM model, connector set)
 - [x] BIOS survey (Phase A, 2027-01-02) — version M60 v01.62 (2015), 32 GB detected, **CPU
-  mismatch found (E5-1620 v3 delivered vs E5-2680 v3 advertised — claim evidence now complete:
-  BIOS + lscpu + dmidecode)**, Above 4G absent → BIOS update required; see BIOS walk section
-- [ ] **Send the Blastnet misdescription claim** — evidence complete (BIOS + lscpu + dmidecode +
-  Memtest86+ screenshot all show E5-1620 v3, 4C/8T, 10 MB L3 vs advertised E5-2680 v3, 12C/24T,
-  30 MB); Polish message draft ready, time-sensitive (Allegro claim window)
+  mismatch found (E5-1620 v3 delivered vs E5-2680 v3 advertised — confirmed by 4 sources;
+  claim dropped 2027-01-02)**, Above 4G absent → BIOS update required; see BIOS walk section
+- [x] Blastnet claim — **dropped by operator 2027-01-02** (workstation price accepted as a good
+  deal; the delivered 2× 16 GB RAM was a positive surprise vs the feared 4× 8 GB) — self-fix
+  instead: E5-2683 v3 ordered (39,45 PLN)
+- [ ] **CPU swap on arrival (~Jan 8–11)**: install E5-2683 v3 (14C/28T, `SR1XH`, 120 W — drop-in,
+  current BIOS supports v3; thermal paste included); verify POST + dmidecode reports 14C/28T;
+  keep the E5-1620 v3 as spare
 - [ ] BIOS update + Phase B change-set (AHCI mode, Above 4G post-update, VT-d, PCIe Performance
   Mode, admin password, AMT decision, fan idle bar, power policy) — see BIOS walk table
 - [ ] Memtest86+ (current 32 GB) — **pass 1 completed 2027-01-02 in 1h13m, 0 errors** (v7.20;
