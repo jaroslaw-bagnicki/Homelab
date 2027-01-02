@@ -20,9 +20,11 @@ Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month 
 
 ## 2026‑12
 
-- **(docs)** TrueNAS SCALE on the Beetle supersedes OMV; ML110 kept as standby — [ADR 62](docs/decisions/62-truenas-scale-on-beetle.md) · [runbook 62](docs/runbooks/62-truenas-scale-install.md)
+- **(docs)** TrueNAS SCALE on the Beetle supersedes OMV — [ADR 62](docs/decisions/62-truenas-scale-on-beetle.md) · [runbook 62](docs/runbooks/62-truenas-scale-install.md)
 - **(feat)** Runbook 61 executed — Vault live as the fleet secret store: OIDC operator login gate proven, off-site backups with rehearsed restore — [runbook 61](docs/runbooks/61-deploy-vault.md)
 - **(docs)** Add on-demand LLM power-controller idea — WoL start, guarded shutdown and a prominent S3 fast-resume evaluation track — [idea 25](docs/ideas/25-llm-power-controller.md)
+- **(chore)** Decommission the ML110 G5 emergency NAS — fallback role withdrawn; its Goodram OS disk reused as the Z440 LLM node boot disk — [research 67](docs/research/67-z440-hardware-diagnostic.md)
+- **(docs)** HP Z440 LLM node arrived — Phase 0 hardware diagnostic opened (issue #274); 225 W GPU power envelope vs the 250 W P100 flagged; card pending — [research 67](docs/research/67-z440-hardware-diagnostic.md)
 - **(feat)** Plan 02 M1 executed — off-site B2 foundation live, restic gate proven, Azure Blob POC migrated + decommissioned — [runbook 58](docs/runbooks/58-b2-offsite-foundation.md)
 - **(docs)** Adopt HashiCorp Vault as the fleet secret store replacing Azure Key Vault for automation secrets — [ADR 61](docs/decisions/61-hashicorp-vault-secret-store.md)
 - **(feat)** Read-only Plan agent for Vibe sessions — write tools disabled, shell gated behind approval; best-effort boundary (sandbox bypass known) — [.vibe/agents/plan.toml](.vibe/agents/plan.toml)

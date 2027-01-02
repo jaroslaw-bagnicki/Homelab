@@ -8,12 +8,13 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Node | Role | Device | CPU | RAM | Storage | Network |
 |---|---|---|---|---|---|---|
 | **Lab** | main workload host | Lenovo ThinkCentre M910q Tiny | i5-7500T (4C/4T, 35 W) | 16 GB DDR4 | 256 GB NVMe (+ free 2.5" bay) | 1× GbE `enp0s31f6` |
+| **LLM server** 🔨 | local LLM inference — build in progress (M1 diagnostics, [research 67](research/67-z440-hardware-diagnostic.md)) | HP Z440 Workstation | Xeon E5-1620 v3 4C/8T (E5-2683 v3 14C/28T swap ordered) | 32 GB ECC RDIMM (2× 16 GB; 64 GB with expansion in transit) | Goodram C40 120 GB SSD (boot disk, install pending) · WD SN7100S 512 GB NVMe planned | 1× GbE `eno1` (model TBD, cabling pending) |
 | **Beetle NAS** | OMV NAS backup target (successor to ML110) | Wincor Beetle M-III | Pentium G4400 (2C/2T, 3.3 GHz) | 8 GB DDR4 (1×, 1 free slot) | SanDisk 128 GB SSD + 2× Seagate 1 TB 2.5" | 1× GbE Intel I219-V |
 | **Edge Ingress** | LAN DNS + reverse proxy + public Cloudflare Tunnel (ADR 24 (2026-11-14 amendment)) | Dell Wyse 3040 | Atom x5-Z8350 (2 W TDP) | 2 GB DDR3L | 8 GB eMMC | 1× GbE |
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 | Celeron J4105 (Gemini Lake, 10 W) | 8 GB DDR4-2400 (2× 4 GB) | M.2 SATA SK hynix 128 GB | 1× GbE + WiFi |
 | **Proxmox VE (second node)** | second virtualisation host — `homelab` cluster member | Dell OptiPlex 7050 MFF | i5-7500 (4C/4T, 65 W) | 8 GB DDR4-2400 (1× 8 GiB, 1 slot free) | M.2 SATA SK hynix 128 GB (+ free 2.5″ bay) | 1× GbE Intel I219-LM |
 | **OPNsense Router** | LAN router / firewall | Fujitsu Futro S930 | GX-424CC (4C/4T, 25 W TDP) | 4 GB DDR3 (1×, 1 free slot) | Kingston 24 GB mSATA | 3× GbE (BCM5720 2× + Realtek 1×) |
-| **OMV NAS** 🪦 | retired 2027-01-01 (operator ruling) — was OpenMediaVault emergency NAS, powered-off fallback | HP ProLiant ML110 G5 | Pentium E2160 (2C/2T, 65 W) | 4 GB DDR2 | Goodram 120 GB SSD + RAID1 arrays | 1× GbE BCM5722 |
+| **OMV NAS** 🪦 | retired 2026-12-29 (operator ruling) — was OpenMediaVault emergency NAS, powered-off fallback; Goodram OS disk pulled and reused as the Z440 LLM node boot disk ([research 67](research/67-z440-hardware-diagnostic.md)) | HP ProLiant ML110 G5 | Pentium E2160 (2C/2T, 65 W) | 4 GB DDR2 | RAID1 arrays remain; OS SSD removed | 1× GbE BCM5722 |
 | **Cloudlab VPS** 🪦 | retired — was staging / playground; torn down 2026-11-29, Contabo termination 2026-12-16 | Contabo Cloud VPS 10 | 4 vCPU (cloud — no TDP) | 8 GB | 75 GB NVMe | public IP |
 
 ## Compute & Storage Nodes
@@ -31,13 +32,17 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Role | Main workload host |
 | Docs | [ADR 01](decisions/01-hardware-selection-m910q.md) · [runbook 25](runbooks/25-m910q-os-refresh.md) |
 
-### OMV NAS — HP ProLiant ML110 G5 🪦 retired 2027-01-01 (operator ruling)
+### OMV NAS — HP ProLiant ML110 G5 🪦 retired 2026-12-29 (operator ruling)
+
+> 🪦 **Decommissioned 2026-12-29** — emergency-fallback role withdrawn by operator (Beetle `nas`
+> is the successor); the Goodram OS disk was pulled and is reused as the Z440 LLM node boot disk
+> ([research 67](research/67-z440-hardware-diagnostic.md)). ADR 23 / idea 17 amendment pending.
 
 | Item | Spec |
 |---|---|
 | CPU | Intel Pentium E2160 @ 1.8 GHz (2C/2T, 65 W TDP) |
 | RAM | 4 GB (2× 2 GiB DDR2-800) |
-| Boot | Goodram C40 120 GB SSD (ICH9 SATA #5, OMV 8.3) |
+| Boot | Goodram C40 120 GB SSD (ICH9 SATA #5, OMV 8.3) — **removed 2026-12-29**, reused in the Z440 |
 | Data | `md0` = 2× 500 GB Hitachi HDS721050CLA660 (RAID1 → XFS) · `md1` = 2× 250 GB (RAID1 → ext4) |
 | Spare | 1 TB WD10EZEX — **offline** (role: offline, decided 2026-08-15) |
 | Controllers | ICH9R 4-port + ICH9 2-port SATA; Dell SAS 6/iR **removed** (no hardware RAID) |
