@@ -244,7 +244,7 @@ Measured at the wall plug (operator), base machine only (no internal disk, K620 
 |---|---|
 | Booting (POST) | 80–85 W |
 | SystemRescue idle session | **50 W** |
-| Memtest86+ running | 89–93 W |
+| Memtest86+ running | 89–115 W (varies by test phase) |
 
 Idle 50 W ≈ ~440 kWh/year if left powered 24/7 — input to the power-policy decisions
 (After Power Loss / WoL / scheduled power-on, see BIOS walk table). Full CPU+GPU load
@@ -287,7 +287,7 @@ assessment: comparable to the OptiPlex 7050 (`pve2`). Input to the fan-policy de
 - [ ] Re-run `lspci -nn`/`-tv` (PCI list, NIC model, GPU enumeration), `sensors`, `dmesg`
   greps; **plug in Ethernet** (`eno1` NO-CARRIER) and capture the NIC model
 - [ ] Wall-power: **idle measured — 50 W** (SystemRescue idle; boot transient 80–85 W; Memtest86+
-  89–93 W, see Wall-power baseline) — full CPU+GPU load measurement still pending (P100 gates)
+  89–115 W by test phase, see Wall-power baseline) — full CPU+GPU load measurement still pending (P100 gates)
 - [ ] P100 arrival gates: adapter input pinout vs the 2× 6-pin leads, card socket PCIe-vs-EPS,
   shroud/fan fit, sustained-load temperatures, possible `nvidia-smi -pl` cap
 - [ ] AMT/MEBx provisioning check (M2)
