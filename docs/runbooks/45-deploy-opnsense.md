@@ -53,7 +53,7 @@ Authored 2026-10-09, before execution — the checklist fills in as the install 
 **Execution started 2027-01-02** (issue #96) — see [Execution record](#execution-record) below.
 
 - [x] OPNsense 26.7 installed (ZFS, stripe, GPT/UEFI Hybrid) on the 24 GB mSATA (`ada0`) ✅ 2027-01-02 — hostname `router` still pending (§5 wizard)
-- [ ] Interfaces assigned (`bge0` WAN1, `bge1` LAN, `re0` WAN2_LTE) — ⏳ in progress 2027-01-02: installer auto-assigned them swapped (LAN=`bge0`, WAN=`bge1`); MACs verified via `ifconfig` (bge0=…14, bge1=…15, re0=90:1b:0e:f0:ec:6b); console reassignment pending
+- [x] Interfaces assigned (`bge0` WAN1, `bge1` LAN, `re0` WAN2_LTE) ✅ 2027-01-02 — auto-assignment came up swapped; corrected via console option 1 (evidence in §3 record)
 - [ ] Build: temporary LAN `192.168.99.1/24` + WAN1 DHCP via the Tenda verified
 - [ ] `bge` offloading disabled
 - [ ] LAN DHCP + NAT + firewall working
@@ -157,7 +157,7 @@ Follow the installer ([official flow](https://docs.opnsense.org/manual/install.h
 > SN `50026B7242000EB5`), not the USB stick `da0`. Deviation: progress appeared stalled at 90%
 > but completed (slow mSATA). Root password stored in **Bitwarden** (`pwdman`, ADR 58).
 
-## 3. Interface assignment (first boot)
+## 3. Interface assignment (first boot) ✅
 
 At the console, when prompted to **assign interfaces**:
 
@@ -169,6 +169,8 @@ At the console, when prompted to **assign interfaces**:
 
 > Identify ports by **MAC**, not by `bge0`/`bge1` order. If the names look swapped, re-run
 > option **1) Assign interfaces** on the console menu, or check with `ifconfig` via **8) Shell**.
+
+> **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of the assignment confirmation (`WAN -> bge0`, `LAN -> bge1`, `OPT1 -> re0`, "Writing configuration...done"); verified read-only from the operator's laptop — `Ethernet 2` leased `192.168.1.199/24` from DHCP server `192.168.1.1`. Deviation: 26.7 auto-assigned interfaces at first boot without prompting (came up swapped: LAN=`bge0`, WAN=`bge1`); corrected manually via console menu option 1) Assign interfaces.
 
 ## 4. Console IPs (build-time LAN first)
 
