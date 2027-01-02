@@ -86,11 +86,7 @@ Authored 2026-10-09, before execution — the checklist fills in as the install 
 
 ### Media & tools
 
-- **Boot stick** with **`OPNsense-26.7-dvd-amd64.iso`** — verify the ISO's **size and SHA256**
-  before flashing (a truncated copy boots partway, then fails with EIO read errors). In a
-  multiboot tool (YUMI PY / Ventoy) boot it via **memdisk mode** (`d`/Ctrl+d on the highlighted
-  entry) — a plain multiboot boot fails at `mountroot` error 19 on FreeBSD 15; alternatively
-  write the image raw to a dedicated stick (balenaEtcher / Win32 Disk Imager, DD mode).
+- **YUMI multiboot USB** with **`OPNsense-26.7-dvd-amd64.iso`** added (already done).
 - **Monitor** (DisplayPort/DVI-I/VGA) + **USB keyboard** on the S930.
 - **4G modem** — **Huawei B593u-12** / Speedport LTE II (`hardware.md`), Orange Flex SIM,
   Ethernet cable (needed only at [§8](#8-wan2_lte--lte-failover)).
@@ -129,25 +125,12 @@ rides a **temporary LAN** so nothing collides:
 
 ## 1. Boot the installer
 
-> ✅ **Executed 2027-01-02** — live environment reached the login prompt (`installer`/`opnsense`).
-> **Media lesson:** a plain multiboot boot fails at `mountroot` error 19 (the FreeBSD 15 kernel
-> cannot see the ISO inside the multiboot partition) — boot via **memdisk mode** (YUMI PY:
-> highlight the entry, press `d`/Ctrl+d) or from a raw-written stick. Verify the ISO's **size +
-> SHA256 before flashing**: a truncated copy (704 774 144 B) caused EIO read errors mid-boot.
-> Full details: [Execution record](#execution-record).
-
-1. Boot from the stick → select the **OPNsense 26.7** entry — in YUMI PY use **memdisk mode**
-   (`d`/Ctrl+d on the highlighted entry); a plain multiboot boot fails (see note above).
+1. Boot from the YUMI stick → select the **OPNsense 26.7** entry.
 2. When **"Press any key to start the configuration importer"** appears, **do nothing** — there
    is no existing configuration to import (a fresh install).
 3. At the live-environment login, log in as **`installer` / `opnsense`**.
 
 ## 2. Install OPNsense (ZFS)
-
-> ✅ **Executed 2027-01-02** — ZFS / stripe / GPT-UEFI Hybrid installed on **`ada0`** (22902 MB
-> Kingston SMS151S324G, SN `50026B7242000EB5`); `mount` confirms `zroot/ROOT/default on /`.
-> Progress appeared stalled at 90% but completed (slow mSATA). Root password stored in
-> **Bitwarden** (`pwdman`). Full details: [Execution record](#execution-record).
 
 Follow the installer ([official flow](https://docs.opnsense.org/manual/install.html)):
 
