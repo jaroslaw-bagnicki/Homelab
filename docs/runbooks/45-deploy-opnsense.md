@@ -123,14 +123,28 @@ rides a **temporary LAN** so nothing collides:
    exit.
 4. Keep the other defaults; the S930 has no PCIe link-speed option anyway (research 31).
 
-## 1. Boot the installer
+## 1. Boot the installer ✅
+
+> **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of the
+> live-environment login prompt; login as `installer`/`opnsense` succeeded. Deviation: booted
+> via YUMI PY **memdisk mode** (`d`/Ctrl+d on the highlighted entry) — a plain multiboot boot
+> fails at `mountroot` error 19 (the FreeBSD 15 kernel cannot see the ISO inside the multiboot
+> partition). The first ISO copy on the stick was truncated (704 774 144 B) and caused EIO read
+> errors mid-boot; it was replaced with the full image (2 101 714 944 B, SHA256 `1EFD5DC9…`,
+> see morning entry in the consolidated record below).
 
 1. Boot from the YUMI stick → select the **OPNsense 26.7** entry.
 2. When **"Press any key to start the configuration importer"** appears, **do nothing** — there
    is no existing configuration to import (a fresh install).
 3. At the live-environment login, log in as **`installer` / `opnsense`**.
 
-## 2. Install OPNsense (ZFS)
+## 2. Install OPNsense (ZFS) ✅
+
+> **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of `mount`
+> output showing `zroot/ROOT/default on /`; first boot from `ada0` reached the console login.
+> Choices made: ZFS / stripe / GPT-UEFI Hybrid; target `ada0` (22902 MB Kingston SMS151S324G,
+> SN `50026B7242000EB5`), not the USB stick `da0`. Deviation: progress appeared stalled at 90%
+> but completed (slow mSATA). Root password stored in **Bitwarden** (`pwdman`, ADR 58).
 
 Follow the installer ([official flow](https://docs.opnsense.org/manual/install.html)):
 
