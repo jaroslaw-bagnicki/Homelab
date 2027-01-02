@@ -125,6 +125,11 @@ rides a **temporary LAN** so nothing collides:
 
 ## 1. Boot the installer ✅
 
+1. Boot from the YUMI stick → select the **OPNsense 26.7** entry.
+2. When **"Press any key to start the configuration importer"** appears, **do nothing** — there
+   is no existing configuration to import (a fresh install).
+3. At the live-environment login, log in as **`installer` / `opnsense`**.
+
 > **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of the
 > live-environment login prompt; login as `installer`/`opnsense` succeeded. Deviation: booted
 > via YUMI PY **memdisk mode** (`d`/Ctrl+d on the highlighted entry) — a plain multiboot boot
@@ -133,18 +138,7 @@ rides a **temporary LAN** so nothing collides:
 > errors mid-boot; it was replaced with the full image (2 101 714 944 B, SHA256 `1EFD5DC9…`,
 > see morning entry in the consolidated record below).
 
-1. Boot from the YUMI stick → select the **OPNsense 26.7** entry.
-2. When **"Press any key to start the configuration importer"** appears, **do nothing** — there
-   is no existing configuration to import (a fresh install).
-3. At the live-environment login, log in as **`installer` / `opnsense`**.
-
 ## 2. Install OPNsense (ZFS) ✅
-
-> **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of `mount`
-> output showing `zroot/ROOT/default on /`; first boot from `ada0` reached the console login.
-> Choices made: ZFS / stripe / GPT-UEFI Hybrid; target `ada0` (22902 MB Kingston SMS151S324G,
-> SN `50026B7242000EB5`), not the USB stick `da0`. Deviation: progress appeared stalled at 90%
-> but completed (slow mSATA). Root password stored in **Bitwarden** (`pwdman`, ADR 58).
 
 Follow the installer ([official flow](https://docs.opnsense.org/manual/install.html)):
 
@@ -161,6 +155,12 @@ Follow the installer ([official flow](https://docs.opnsense.org/manual/install.h
 > ZFS needs only a couple of GB and is OPNsense's recommended filesystem; it gives boot
 > environments (safe upgrades/rollback) and checksums. On 4 GB RAM the ARC is capped in
 > [§9](#9-flash-care--4-gb-ram-tuning).
+
+> **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of `mount`
+> output showing `zroot/ROOT/default on /`; first boot from `ada0` reached the console login.
+> Choices made: ZFS / stripe / GPT-UEFI Hybrid; target `ada0` (22902 MB Kingston SMS151S324G,
+> SN `50026B7242000EB5`), not the USB stick `da0`. Deviation: progress appeared stalled at 90%
+> but completed (slow mSATA). Root password stored in **Bitwarden** (`pwdman`, ADR 58).
 
 ## 3. Interface assignment (first boot)
 
