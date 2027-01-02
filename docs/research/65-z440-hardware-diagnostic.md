@@ -10,15 +10,18 @@ to the box. Same audit pattern as [28](28-wyse3040-hardware-diagnostic.md) ·
 [32](32-wincor-beetle-m3-hardware-diagnostic.md) · [52](52-optiplex7050-hardware-diagnostic.md).
 
 **Status**: 🔨 In progress — label/photo audit done (identity, RAM, PSU wattage, GPU power
-leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01-02** (see BIOS
-walk section; **CPU misdescription found** — seller claim pending); **pending**: PSU electrical
-nameplate, BIOS update + Phase B, MEBx check,
-Memtest86+, VGA-card identification, first boot + OS-side inventory, wall-power measurements, and
-the P100 arrival gates ([Pending checks](#pending-checks)).
+leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01-02** + **SystemRescue
+live session done 2027-01-02** (see respective sections; **CPU misdescription triple-confirmed** —
+BIOS + lscpu + dmidecode all report E5-1620 v3; seller claim evidence complete); **pending**: PSU
+electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+, VGA-card identification,
+lspci re-run (flaky boot stick), wall-power measurements, and the P100 arrival gates
+([Pending checks](#pending-checks)).
 
-> ⚠️ **Verification status**: this audit is photo- and label-based — the machine has not been
-> booted yet. Wattage and slot data come from stickers, PCB silkscreen and operator reading, not
-> from a live OS inventory. Items marked *to verify* need the pending checks below.
+> ⚠️ **Verification status**: mostly photo- and label-based; the machine has been booted once
+> (SystemRescue live session, 2027-01-02 — see below), which confirmed CPU, DIMM population, slot
+> occupancy, TPM absence and MEI presence via dmidecode. Wattage data still comes from stickers;
+> the full PCI inventory (lspci) is blocked by a flaky boot stick. Items marked *to verify* need
+> the pending checks below.
 
 ---
 
@@ -33,7 +36,7 @@ the P100 arrival gates ([Pending checks](#pending-checks)).
 | Decision | Outcome (as of 2026-12-29) |
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
-| CPU | ⚠ **Misdescription found in BIOS walk (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 120 W) but BIOS reports **E5-1620 v3 (4C/8T, 3.5 GHz, 140 W)** — seller claim with Blastnet pending; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
+| CPU | ⚠ **Misdescription triple-confirmed (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 120 W) but **BIOS + lscpu + dmidecode all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 4.0 GHz, 140 W)** — seller claim with Blastnet, evidence complete; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
 | RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; the Z440 is **single-socket** — all **8 DIMM slots are active**, so **6 are free** (headroom to 128 GB per HP QuickSpecs) |
 | RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB, with 6 free slots allowing up to 128 GB with 16 GB sticks. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
 | PSU | **700 W confirmed** via asset label; electrical nameplate (+12 V rail amps, OEM model) still pending |
@@ -104,7 +107,9 @@ from earlier audits (research 32/52) serves as installer/memtest media.
 ## Memory and the 64 GB expansion
 
 - Installed: 2× **HMA42GR7MFR4N-TF** (16 GB 2Rx4 PC4-2133P ECC RDIMM). The `P` suffix = registered;
-  matches the E5-2680 v3's native DDR4-2133 — no downclocking.
+  matches the E5-2680 v3's native DDR4-2133 — no downclocking. Live-session dmidecode (2027-01-02):
+  factory population is **CPU0-DIMM1** (s/n `236AE52A`) + **CPU0-DIMM8** (s/n `236AE49B`) — the
+  outermost pair; DIMM2–DIMM7 empty.
 - The Z440 is **single-socket** (HP QuickSpecs; the service manual's CPU1 notes are boilerplate
   from the shared Z440/Z640/Z840 guide) — all **8 DIMM slots are active** with the one CPU, so
   **6 are free**. 64 GB needs only 2 more sticks; headroom reaches 128 GB with 16 GB sticks.
@@ -143,8 +148,11 @@ Operator-corrected map (supersedes an earlier misreading of the PCB silkscreen):
 | **S5** | **PCIe3 ×16 (CPU-direct)** | **Quadro K620** (setup display) |
 | S6 | PCI legacy | avoid |
 
-Open: which slots currently hold the K620 and the VGA-bracket card — anything in S2 must move
-before the P100 arrives.
+Live-session dmidecode (2027-01-02) confirms the numbering (SLOT 1–6 = S1–S6) and shows **only
+SLOT 2 (×16) In Use** — the K620 per the BIOS survey; all other slots Available. The unidentified
+VGA-bracket card is **not detected in any slot** — re-check physically (dummy bracket vs poorly
+seated card) and re-run lspci once the boot media is fixed. Anything in S2 must move before the
+P100 arrives.
 
 ## Display adapters and the headless path
 
@@ -197,9 +205,38 @@ memory 32 GB ECC RDIMM @ 2133 MHz detected · ⚠ **CPU mismatch: BIOS reports E
 UEFI Drivers surveyed) → **BIOS update required before the P100 can work** (large-BAR card).
 Update paths: Main → Update System BIOS (USB) or Advanced → Update BIOS via Network.
 
-**Still open from the survey:** Advanced System Information page (DIMM slot population + core-count
-evidence) screenshot pending; VT-x/VT-d setting location not yet found (possibly below the visible
-Device Configurations list or in System Security); MEBx provisioning check after exit; TPM status.
+**Still open from the survey:** VT-x/VT-d setting location not yet found (possibly below the visible
+Device Configurations list or in System Security); MEBx provisioning check after exit.
+*(DIMM slot population + core-count evidence — resolved via the SystemRescue live session, see
+below.)*
+
+## SystemRescue live session (2027-01-02)
+
+First boot of the machine — SystemRescue (Ventoy USB) booted **UEFI** (the UEFI boot path works
+despite the empty UEFI boot order in the BIOS survey). Read-only commands; full log retained by
+the operator.
+
+- **CPU triple-confirmed**: `lscpu` + `dmidecode` both report **E5-1620 v3 @ 3.50 GHz, 4C/8T,
+  1 socket, max turbo 4.0 GHz** — third independent source after the BIOS; Blastnet claim
+  evidence complete.
+- **DIMM population**: CPU0-DIMM1 (s/n `236AE52A`) + CPU0-DIMM8 (s/n `236AE49B`) populated, both
+  HMA42GR7MFR4N-TF @ 2133 MT/s; DIMM2–DIMM7 empty (6 free).
+- **Slots**: dmidecode SLOT 1–6 = physical S1–S6; **only SLOT 2 (×16) In Use** (the K620); the
+  VGA-bracket card is not detected in any slot.
+- **TPM: absent** — no `/dev/tpm*`; consistent with the grayed BIOS option → no TPM module
+  installed (TPM was optional on the Z440).
+- **MEI present** — `/dev/mei0` exists (ME alive, driver bound); AMT provisioning state still
+  unknown (Ctrl+P MEBx check pending).
+- **NIC**: `eno1` (MAC `ec:b1:d7:59:3c:b2`) **NO-CARRIER — no Ethernet cable plugged in**; model
+  unknown (lspci failed, below).
+- **Optical drive present**: hp CDDVDW **SU-208GB** (s/n `S16I6YDG800A4F`, SATA) — occupies a SATA
+  port; factor into port planning at OS install.
+- **No internal disk** — as expected (Goodram C40 still in `lab`, pending the pull).
+- **⚠ Boot media flaky**: `lspci` and `head` failed with **I/O errors reading from the SystemRescue
+  USB stick** (Kingston DataTraveler, `sdb`) — this also explains the empty hardinfo2 report and
+  0-byte file saves during the session. Remedy: different rear USB port / re-create the stick /
+  boot with `copytoram` (loads the live system into RAM). **Blocked re-runs**: `lspci -nn`/`-tv`
+  (PCI device list, NIC model, GPU enumeration), `sensors`, `dmesg` greps.
 
 ## Pending checks
 
@@ -215,19 +252,30 @@ Device Configurations list or in System Security); MEBx provisioning check after
 - [ ] ADR 23 / idea 17 amendment to record the fallback-role withdrawal (follow-up PR)
 - [ ] PSU electrical nameplate photo (+12 V rail amps, OEM model, connector set)
 - [x] BIOS survey (Phase A, 2027-01-02) — version M60 v01.62 (2015), 32 GB detected, **CPU
-  mismatch found (E5-1620 v3 delivered vs E5-2680 v3 advertised — seller claim pending)**,
-  Above 4G absent → BIOS update required; see BIOS walk section
+  mismatch found (E5-1620 v3 delivered vs E5-2680 v3 advertised — claim evidence now complete:
+  BIOS + lscpu + dmidecode)**, Above 4G absent → BIOS update required; see BIOS walk section
+- [ ] **Send the Blastnet misdescription claim** — evidence complete (BIOS + lscpu + dmidecode all
+  report E5-1620 v3 4C/8T vs advertised E5-2680 v3 12C/24T); Polish message draft ready,
+  time-sensitive (Allegro claim window)
 - [ ] BIOS update + Phase B change-set (AHCI mode, Above 4G post-update, VT-d, PCIe Performance
   Mode, admin password, AMT decision, fan idle bar, power policy) — see BIOS walk table
 - [ ] Memtest86+ (current 32 GB, then again after the 64 GB expansion)
 - [ ] Identify the VGA-bracket card and the occupied slot numbers; finalize placement
-- [ ] First boot + OS-side inventory (dmidecode/lspci) to confirm the photo audit
+  (dmidecode 2027-01-02: only SLOT 2 In Use — the card is not detected in any slot; re-check
+  physically)
+- [x] First boot + OS-side inventory — SystemRescue **UEFI** boot 2027-01-02; dmidecode done
+  (CPU, DIMM population, slot occupancy, TPM absent, MEI present — see live-session section)
+- [ ] **Fix or replace the flaky SystemRescue boot stick** (I/O errors on reads) or boot with
+  `copytoram`; re-run `lspci -nn`/`-tv` (PCI list, NIC model, GPU enumeration), `sensors`,
+  `dmesg` greps; **plug in Ethernet** (`eno1` NO-CARRIER) and capture the NIC model
 - [ ] Idle and load wall-power measurement
 - [ ] P100 arrival gates: adapter input pinout vs the 2× 6-pin leads, card socket PCIe-vs-EPS,
   shroud/fan fit, sustained-load temperatures, possible `nvidia-smi -pl` cap
 - [ ] AMT/MEBx provisioning check (M2)
 - [x] 64 GB RAM expansion **purchased** (TrustComp, 2027-01-01, 618,00 PLN, ETA ~2027-01-08) —
-  install pending: 2× HMA42GR7AFR4N-TF / HP 752369-081 into the free DIMM slots, memtest after
+  install pending: 2× HMA42GR7AFR4N-TF / HP 752369-081 into the free DIMM slots (factory pair is
+  DIMM1+DIMM8; next pair per HP population order — verify against the service manual table),
+  memtest after
 
 ---
 
