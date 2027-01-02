@@ -325,7 +325,9 @@ With `router` owning the LAN (`192.168.2.1`), bring it under Ansible. It is the 
 **FreeBSD per-OS exception** — the Linux roles (`common`/`security`/`netdata`/`fluentbit`) do
 **not** apply. Ansible drives it over its **REST API** with the
 [`oxlorg.opnsense`](https://ansible-opnsense.oxl.app) collection (`connection: local`, modules
-run on the controller) — **no SSH, no `fleetadm`, no sudo**
+run on the controller) — **no `fleetadm`, no sudo**; Ansible itself never SSHes to the
+router (the one manual SSH exception is the one-time `stream.conf` write in
+[§13d](#13d-netdata--tier-b-child))
 ([ADR 10](../decisions/10-ansible-host-config.md) supplement · [ADR 27](../decisions/27-monitoring-strategy.md) ·
 [ADR 36](../decisions/36-log-collector-fluentbit.md)).
 
@@ -336,23 +338,41 @@ run on the controller) — **no SSH, no `fleetadm`, no sudo**
 2. Store the key/secret in Azure Key Vault `homelab-bysxdb-kv` as **`opnsense-api-key`** and
    **`opnsense-api-secret`**.
 
-### 13b. Controller prerequisites (LAN workstation)
+### 13b. Controller prerequisites
+
+Run from the Ansible controller per the **`ansible-deploy` skill** — routinely from **`control`**
+(runbook 63; the workstation is break-glass only until its §5 cutover completes). On `control`
+the session ritual applies first: `git -C /opt/homelab pull --ff-only`, mint the day-pass, then
+run bare from the repo root.
 
 ```sh
 python3 -m pip install --upgrade httpx                 # the collection's API client
-python3 -m pip install --break-system-packages azure-identity azure-keyvault-secrets   # Key Vault lookup (runbook 16/33)
 ansible-galaxy collection install -r ansible/requirements.yml
+python3 -m pip install -r ~/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt
 ```
 
-> The `oxlorg.opnsense` collection has **no multi-version support** — pin the release that
-> matches the router's **OPNsense 26.7** before running.
+The Key Vault lookup in the `opnsense` role uses the **`azure.azcollection`** lookup with a
+service principal — it needs **`AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` and `AZURE_TENANT_ID`**
+exported in the controller's environment (the role asserts them and fails loudly otherwise).
+⚠ **`control` has no cloud credentials until #269 completes** — until then, run §13c from the
+workstation break-glass path with the SP env vars exported, or finish #269 first.
+
+> The `oxlorg.opnsense` collection has **no multi-version support** —
+> [requirements.yml](../../ansible/requirements.yml) pins **26.7.11**, the release line matching
+> the router's **OPNsense 26.7**. If the router is upgraded (27.1 is due January 2027), re-pin
+> the collection to the matching release in the same change.
 
 ### 13c. Run the playbook
 
+From the controller's repo root, after the session ritual (§13b) — run bare so the operator
+watches the run live:
+
 ```sh
-chmod 755 /workspaces/Homelab /workspaces/Homelab/ansible   # world-writable fix
 ansible-playbook ansible/playbooks/playbook-router.yml --diff
 ```
+
+(The devcontainer-era `chmod 755 /workspaces/...` pre-flight does not apply on `control` — the
+repo lives at `/opt/homelab` with correct permissions.)
 
 `playbook-router.yml` targets `router` with `connection: local` and the `opnsense` role, which:
 - installs the **`os-netdata`** plugin (`oxlorg.opnsense.package`);
@@ -363,8 +383,12 @@ ansible-playbook ansible/playbooks/playbook-router.yml --diff
 
 The `os-netdata` plugin's GUI (**System → Netdata**) exposes only **Enable**, **Listen address**
 and **Listen port** — it cannot configure streaming. The collection has **no module** for it
-either, so the child configuration is a **persistent `stream.conf`** written over SSH:
+either, so the child configuration is a **persistent `stream.conf`** written over SSH — the one
+manual SSH exception in this section (Ansible itself never SSHes to the router):
 
+0. **Enable SSH once** — **System → Settings → Administration → Secure Shell**: check
+   *Enable Secure Shell*, permit `root` login (key-based preferred), **Save**. Needed for the
+   steps below; disable SSH again afterwards if wanted.
 1. **Fetch the Parent's shared stream key** from Key Vault `homelab-bysxdb-kv`
    (`netdata-stream-api-key`) — the same key the `netdata` role renders for `edge`.
 2. **Write `/usr/local/etc/netdata/stream.conf`** (FreeBSD path; the plugin does not manage this
