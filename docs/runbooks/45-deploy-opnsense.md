@@ -419,6 +419,25 @@ destination can be enabled as soon as the router is onboarded:
 
 ---
 
+## Execution record
+
+> **Execution record — 2027-01-02** (operator at the S930 console; agent session tracking issue #96)
+>
+> - **Machine state at session start** (operator-reported): the S930 is booted from the
+>   `OPNsense-26.7-dvd-amd64` live USB and sits at a `root@OPNsense:~ #` shell. One earlier
+>   boot was interrupted (a ^C at "Starting Unbound DNS" dropped to a shell prompt) — step 1
+>   is a clean reboot, then verify Unbound/Dnsmasq come up.
+> - **Installation media**: `OPNsense-26.7-dvd-amd64.iso`, 2 101 714 944 bytes, SHA256
+>   `1EFD5DC9FA12A1F93571183FE5E3823E22E332872DE8417FAFB5E4E4D48D5DCD`.
+>   **Verification against the official release: PENDING.** The official checksums file
+>   (`pkg.opnsense.org/releases/26.7/OPNsense-26.7-checksums-amd64.sha256`) publishes only the
+>   `.bz2` hash `95cafedda6d5b22ce832e249dc2309110fbee19f813ad78cf28bb3d387186bfb` — verify
+>   by downloading the `.bz2`, checking its SHA256, decompressing, and comparing the resulting
+>   ISO's SHA256 against the local hash above.
+> - The live hostname `OPNsense.internal` is the live-environment default only — the
+>   **installed** system must be hostname `router`, domain `internal`, timezone `Etc/UTC`
+>   (§5 first-boot wizard).
+
 ## References
 
 - [ADR 48 — LAN Router — OPNsense on the Futro S930, Routing-First](../decisions/48-lan-router-futro-s930.md)
