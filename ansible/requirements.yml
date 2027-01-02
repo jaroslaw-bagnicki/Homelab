@@ -16,9 +16,10 @@ collections:
   - name: azure.azcollection
     version: "1.19.0"
   # OPNsense router (`router`) — manages the FreeBSD appliance over its REST API.
-  # Pinned exactly: the collection has NO multi-version support (one release per OPNsense
-  # release), so an unbounded range would let a fresh install pull modules for a newer
-  # OPNsense against the fixed 26.7 appliance. 26.1.11 is the collection's own
-  # "stable/tested" release. Needs `httpx` on the controller.
+  # Pinned exactly: the collection has NO multi-version support (one release line per
+  # OPNsense release), so the pin must match the appliance's OPNsense version.
+  # 26.7.11 targets OPNsense 26.7 — the version runbook 45 installs. Re-pin in the same
+  # change if the router is upgraded (27.1 is due January 2027). Needs `httpx` on the
+  # controller.
   - name: oxlorg.opnsense
-    version: "26.1.11"
+    version: "26.7.11"
