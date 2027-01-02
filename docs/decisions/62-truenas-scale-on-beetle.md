@@ -1,8 +1,8 @@
-# TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Retained as Standby
+# TrueNAS SCALE on the Beetle — OMV Superseded, ML110 Decommissioned
 
 **Date:** 2026-12-31  
 **Status:** Accepted (operator acceptance at PR #279 review, 2026-12-31)  
-**Supersedes:** [ADR 29](29-nas-backup-target-beetle-m3-omv.md) (the OS choice and the ML110-retirement consequence)  
+**Supersedes:** [ADR 29](29-nas-backup-target-beetle-m3-omv.md) (the OS choice only — its ML110-retirement consequence is restored by the 2027-01-02 amendment below)  
 **Amends:** [ADR 31](31-static-address-scheme.md) (the ML110's `.210` occupancy)  
 **Amended:** 2026-12-31 — decision 5 **reversed at operator direction**: fleet integration
 (SSH CA host certificate + user-CA trust, Netdata child, Fluent Bit, `nas.internal`) **is**
@@ -12,6 +12,11 @@ accepted and recorded in Consequences.
 `ansible/workloads/truenas/` (runbook 62 §5): the API is the single writer for middleware state,
 re-runnable to correct manual drift; REST transport on the 25.10 pin, WebSocket migration
 required before any 27.x upgrade.
+**Amended:** 2027-01-02 — decision 2 **reversed at operator direction** (ruling dated
+2026-12-29): the ML110 is **decommissioned**, not retained as standby — the emergency-fallback
+role is withdrawn (Beetle `nas` is the successor) and its Goodram C40 OS disk is reused as the
+Z440 LLM node boot disk ([research 67](../research/67-z440-hardware-diagnostic.md)); the
+ADR 23 / idea 17 amendment remains a follow-up.
 
 ---
 
@@ -41,9 +46,13 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
    unchanged ([ADR 31](31-static-address-scheme.md) /
    [ADR 33](33-fleet-node-hostnames.md)); the M1 procedure is
    [runbook 62](../runbooks/62-truenas-scale-install.md).
-2. **The ML110 is retained as a powered-off standby**, amending ADR 29's retirement consequence
-   and [ADR 31](31-static-address-scheme.md)'s `.210` rule (amendment recorded in ADR 31); its
-   handling is an operator prerequisite in runbook 62 (Prerequisites).
+2. **The ML110 is decommissioned** (operator ruling 2026-12-29, reversing the standby retention
+   originally recorded here on 2026-12-31): the emergency-fallback role is withdrawn — the Beetle
+   `nas` is the successor — and its Goodram C40 OS disk is reused as the Z440 LLM node boot disk
+   ([research 67](../research/67-z440-hardware-diagnostic.md)). This restores ADR 29's
+   retirement consequence; the `.210` handling stays as recorded in
+   [ADR 31](31-static-address-scheme.md)'s own amendment log; the ADR 23 / idea 17 amendment
+   remains a follow-up.
 3. **Delivery is milestone-gated**: M1 is non-destructive; M2 is the destructive re-pool plus the
    first workload backup. **After the re-pool, data previously on `md0` is unrecoverable** —
    operator-accepted risk (2026-12-31); no rollback copy is staged.
@@ -74,9 +83,11 @@ FreeIPA withdrawn ([ADR 55](55-withdraw-freeipa-domain.md)) with the identity le
 - **8 GB sits at the documented floor** — performance risk accepted; the 16 GB upgrade is
   scheduled once the cutover is stable.
 - **After M2, data previously on `md0` is unrecoverable** — operator-accepted risk (2026-12-31);
-  the ML110 standby remains the OS/service fallback only.
-- **ADR 29 is superseded** (OS choice + ML110 retirement only; its hardware findings stand) and
-  **ADR 31 is amended** (decision 2) — no two NAS truths remain in the docs.
+  with the ML110 decommissioned (2026-12-29 ruling) there is no second-NAS fallback — recovery
+  relies on the [ADR 50](50-backblaze-b2-offsite-backup.md) off-site copies.
+- **ADR 29 is superseded** on the OS choice only (its hardware findings stand; its
+  ML110-retirement consequence is restored by the 2027-01-02 amendment) and **ADR 31 is
+  amended** (decision 2) — no two NAS truths remain in the docs.
 
 ### Alternatives Considered
 
