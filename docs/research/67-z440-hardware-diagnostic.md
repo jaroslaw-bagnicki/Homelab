@@ -1,4 +1,4 @@
-# 65 — HP Z440 Hardware Diagnostic: Pre-Boot Audit of the LLM Node
+# 67 — HP Z440 Hardware Diagnostic: Pre-Boot Audit of the LLM Node
 
 **Source**: Operator photo/label audit, 2026-12-29 · issue [#274 — Build the LLM server node](https://github.com/jaroslaw-bagnicki/Homelab/issues/274)
 
