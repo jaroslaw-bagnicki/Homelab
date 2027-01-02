@@ -11,8 +11,9 @@ to the box. Same audit pattern as [28](28-wyse3040-hardware-diagnostic.md) ·
 
 **Status**: 🔨 In progress — label/photo audit done (identity, RAM, PSU wattage, GPU power
 leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01-02** + **SystemRescue
-live session done 2027-01-02** (see respective sections; **CPU misdescription triple-confirmed** —
-BIOS + lscpu + dmidecode all report E5-1620 v3; seller claim evidence complete); **pending**: PSU
+live session done 2027-01-02** (see respective sections; **CPU misdescription confirmed by 4
+independent sources** — BIOS, lscpu, dmidecode, Memtest86+ all report E5-1620 v3; seller claim
+evidence complete); **pending**: PSU
 electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+, VGA-card identification,
 full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arrival gates
 ([Pending checks](#pending-checks)).
@@ -36,7 +37,7 @@ full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arr
 | Decision | Outcome (as of 2026-12-29) |
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
-| CPU | ⚠ **Misdescription triple-confirmed (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 120 W) but **BIOS + lscpu + dmidecode all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 3.6 GHz, 140 W)** — seller claim with Blastnet, evidence complete; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
+| CPU | ⚠ **Misdescription confirmed by 4 independent sources (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 30 MB L3, 120 W) but **BIOS + lscpu + dmidecode + Memtest86+ all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 3.6 GHz, 10 MB L3, 140 W)** — seller claim with Blastnet, evidence complete; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
 | RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; the Z440 is **single-socket** — all **8 DIMM slots are active**, so **6 are free** (headroom to 128 GB per HP QuickSpecs) |
 | RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB, with 6 free slots allowing up to 128 GB with 16 GB sticks. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
 | PSU | **700 W confirmed** via asset label; electrical nameplate (+12 V rail amps, OEM model) still pending |
@@ -216,10 +217,11 @@ First boot of the machine — SystemRescue (Ventoy USB) booted **UEFI** (the UEF
 despite the empty UEFI boot order in the BIOS survey). Read-only commands; full log retained by
 the operator.
 
-- **CPU triple-confirmed**: `lscpu` + `dmidecode` both report **E5-1620 v3 @ 3.50 GHz, 4C/8T,
+- **CPU confirmed (4 sources)**: `lscpu` + `dmidecode` both report **E5-1620 v3 @ 3.50 GHz, 4C/8T,
   1 socket, turbo 3.6 GHz** (dmidecode's "Max Speed 4000 MHz" is the socket maximum, not this
-  CPU's turbo) — third independent source after the BIOS; Blastnet claim
-  evidence complete.
+  CPU's turbo) — third independent source after the BIOS; Memtest86+ v7.20 later showed the same
+  model string, 4C/8T and **10 MB L3** (the E5-2680 v3 has 30 MB) — fourth confirmation. Blastnet
+  claim evidence complete.
 - **DIMM population**: CPU0-DIMM1 (s/n `236AE52A`) + CPU0-DIMM8 (s/n `236AE49B`) populated, both
   HMA42GR7MFR4N-TF @ 2133 MT/s; DIMM2–DIMM7 empty (6 free).
 - **Slots**: dmidecode SLOT 1–6 = physical S1–S6; **only SLOT 2 (×16) In Use** (the K620); the
@@ -246,7 +248,13 @@ Measured at the wall plug (operator), base machine only (no internal disk, K620 
 
 Idle 50 W ≈ ~440 kWh/year if left powered 24/7 — input to the power-policy decisions
 (After Power Loss / WoL / scheduled power-on, see BIOS walk table). Full CPU+GPU load
-measurement still pending (P100 arrival gates).
+measurement still pending (P100 arrival gates). Memtest86+ load also read **CPU 65–66 °C**
+(v7.20 screenshot); operator notes the Z440 runs noticeably quieter than the OptiPlex 7050
+(pve2) at this load — full CPU+GPU load acoustic test still pending.
+
+Operator note from the same Memtest86+ session: the machine is **acoustically quiet** —
+assessment: comparable to the OptiPlex 7050 (`pve2`). Input to the fan-policy decision
+(Fan Idle Mode bar, see BIOS walk); full-load noise (CPU + P100 + shroud fan) still unmeasured.
 
 ## Pending checks
 
@@ -264,12 +272,13 @@ measurement still pending (P100 arrival gates).
 - [x] BIOS survey (Phase A, 2027-01-02) — version M60 v01.62 (2015), 32 GB detected, **CPU
   mismatch found (E5-1620 v3 delivered vs E5-2680 v3 advertised — claim evidence now complete:
   BIOS + lscpu + dmidecode)**, Above 4G absent → BIOS update required; see BIOS walk section
-- [ ] **Send the Blastnet misdescription claim** — evidence complete (BIOS + lscpu + dmidecode all
-  report E5-1620 v3 4C/8T vs advertised E5-2680 v3 12C/24T); Polish message draft ready,
-  time-sensitive (Allegro claim window)
+- [ ] **Send the Blastnet misdescription claim** — evidence complete (BIOS + lscpu + dmidecode +
+  Memtest86+ screenshot all show E5-1620 v3, 4C/8T, 10 MB L3 vs advertised E5-2680 v3, 12C/24T,
+  30 MB); Polish message draft ready, time-sensitive (Allegro claim window)
 - [ ] BIOS update + Phase B change-set (AHCI mode, Above 4G post-update, VT-d, PCIe Performance
   Mode, admin password, AMT decision, fan idle bar, power policy) — see BIOS walk table
-- [ ] Memtest86+ (current 32 GB, then again after the 64 GB expansion)
+- [ ] Memtest86+ (current 32 GB) — **in progress 2027-01-02 (v7.20): pass 1 at ~40%, 0 errors so
+  far, CPU 65–66 °C** — let it complete ≥1 full pass (ideally 4); re-run after the 64 GB expansion
 - [ ] Identify the VGA-bracket card and the occupied slot numbers; finalize placement
   (dmidecode 2027-01-02: only SLOT 2 In Use — the card is not detected in any slot; re-check
   physically)
