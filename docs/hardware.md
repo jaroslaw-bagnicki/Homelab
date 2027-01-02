@@ -8,6 +8,7 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Node | Role | Device | CPU | RAM | Storage | Network |
 |---|---|---|---|---|---|---|
 | **Lab** | main workload host | Lenovo ThinkCentre M910q Tiny | i5-7500T (4C/4T, 35 W) | 16 GB DDR4 | 256 GB NVMe (+ free 2.5" bay) | 1× GbE `enp0s31f6` |
+| **LLM server** 🔨 | local LLM inference — build in progress (M1 diagnostics, [research 67](research/67-z440-hardware-diagnostic.md)) | HP Z440 Workstation | Xeon E5-1620 v3 4C/8T (E5-2683 v3 14C/28T swap ordered) | 32 GB ECC RDIMM (2× 16 GB; 64 GB with expansion in transit) | Goodram C40 120 GB SSD (boot disk, install pending) · WD SN7100S 512 GB NVMe planned | 1× GbE `eno1` (model TBD, cabling pending) |
 | **Beetle NAS** | OMV NAS backup target (successor to ML110) | Wincor Beetle M-III | Pentium G4400 (2C/2T, 3.3 GHz) | 8 GB DDR4 (1×, 1 free slot) | SanDisk 128 GB SSD + 2× Seagate 1 TB 2.5" | 1× GbE Intel I219-V |
 | **Edge Ingress** | LAN DNS + reverse proxy + public Cloudflare Tunnel (ADR 24 (2026-11-14 amendment)) | Dell Wyse 3040 | Atom x5-Z8350 (2 W TDP) | 2 GB DDR3L | 8 GB eMMC | 1× GbE |
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 | Celeron J4105 (Gemini Lake, 10 W) | 8 GB DDR4-2400 (2× 4 GB) | M.2 SATA SK hynix 128 GB | 1× GbE + WiFi |

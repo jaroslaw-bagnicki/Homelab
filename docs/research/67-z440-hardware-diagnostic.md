@@ -14,7 +14,7 @@ leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01
 live session done 2027-01-02** (see respective sections; **CPU misdescription confirmed by 4
 independent sources** — BIOS, lscpu, dmidecode, Memtest86+ all report E5-1620 v3; **claim dropped
 by operator 2027-01-02** (deal price accepted) — self-fix CPU ordered (E5-2683 v3)); **pending**: PSU
-electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+, VGA-card identification,
+electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+ passes 2–4 + post-expansion retest, VGA-card identification,
 full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arrival gates
 ([Pending checks](#pending-checks)).
 
@@ -34,7 +34,7 @@ full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arr
 > map (operator-corrected, see below) and the RAM expansion part (the `AFR4N` variant is also a
 > RDIMM, not a UDIMM).
 
-| Decision | Outcome (as of 2026-12-29) |
+| Decision | Outcome (as of 2027-01-02) |
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
 | CPU | ⚠ **Misdescription confirmed by 4 independent sources (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 30 MB L3, 120 W) but **BIOS + lscpu + dmidecode + Memtest86+ all report E5-1620 v3 (4C/8T, 3.5 GHz, turbo 3.6 GHz, 10 MB L3, 140 W)** — **claim dropped by operator 2027-01-02** (deal price accepted; the delivered 2× 16 GB RAM a positive surprise vs the feared 4× 8 GB); self-fix: **E5-2683 v3 (14C/28T, 120 W) ordered** — drop-in swap on arrival; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
@@ -236,7 +236,8 @@ the operator.
   still to capture (lspci re-run pending).
 - **Optical drive present**: hp CDDVDW **SU-208GB** (s/n `S16I6YDG800A4F`, SATA) — occupies a SATA
   port; factor into port planning at OS install.
-- **No internal disk** — as expected (Goodram C40 still in `lab`, pending the pull).
+- **No internal disk in the Z440 yet** — the Goodram C40 (pulled from the ML110 on 2026-12-29,
+  SMART-checked while temporarily in `lab`) is destined as the Z440 boot disk; install pending.
 
 ## Wall-power baseline (2027-01-02)
 
@@ -267,8 +268,9 @@ assessment: comparable to the OptiPlex 7050 (`pve2`). Input to the fan-policy de
   health **PASSED**, **6% endurance used (~94% remaining)**, 0 reallocated events, empty error
   logs, clean 6.0 Gb/s link; 13 904 POH, 4 417 power cycles, no temperature attribute. Verdict:
   fit for Z440 OS duty with `smartd` monitoring; OMV layout to be wiped at install
-- [ ] Before the pull: boot the ML110 once and take an OMV configuration backup (useful if the
-  box is ever revived)
+- [ ] ~~Before the pull: boot the ML110 once and take an OMV configuration backup~~ — **not
+  performed**: the ML110 was decommissioned (2026-12-29) and the OS disk pulled before the backup
+  was taken; the config is lost and no revival is planned
 - [x] State docs updated (`docs/overview.md`, `docs/hardware.md`) — ML110 tombstoned
 - [ ] ADR 23 / idea 17 amendment to record the fallback-role withdrawal (follow-up PR)
 - [ ] PSU electrical nameplate photo (+12 V rail amps, OEM model, connector set)
