@@ -248,8 +248,9 @@ Measured at the wall plug (operator), base machine only (no internal disk, K620 
 
 Idle 50 W ≈ ~440 kWh/year if left powered 24/7 — input to the power-policy decisions
 (After Power Loss / WoL / scheduled power-on, see BIOS walk table). Full CPU+GPU load
-measurement still pending (P100 arrival gates). Memtest86+ load also read **CPU 65–66 °C**
-(v7.20 screenshot); operator notes the Z440 runs noticeably quieter than the OptiPlex 7050
+measurement still pending (P100 arrival gates). Memtest86+ pass 1 read **CPU 65–69 °C** across
+the run (v7.20 screenshots), wall draw stable at **115 W** through the later test phases; operator
+notes the Z440 runs noticeably quieter than the OptiPlex 7050
 (pve2) at this load — full CPU+GPU load acoustic test still pending.
 
 Operator note from the same Memtest86+ session: the machine is **acoustically quiet** —
@@ -277,8 +278,9 @@ assessment: comparable to the OptiPlex 7050 (`pve2`). Input to the fan-policy de
   30 MB); Polish message draft ready, time-sensitive (Allegro claim window)
 - [ ] BIOS update + Phase B change-set (AHCI mode, Above 4G post-update, VT-d, PCIe Performance
   Mode, admin password, AMT decision, fan idle bar, power policy) — see BIOS walk table
-- [ ] Memtest86+ (current 32 GB) — **in progress 2027-01-02 (v7.20): pass 1 at ~40%, 0 errors so
-  far, CPU 65–66 °C** — let it complete ≥1 full pass (ideally 4); re-run after the 64 GB expansion
+- [ ] Memtest86+ (current 32 GB) — **pass 1 completed 2027-01-02 in 1h13m, 0 errors** (v7.20;
+  CPU 67–69 °C, wall draw stable 115 W); pass 2 running — let it reach ~4 passes; re-run after
+  the 64 GB expansion
 - [ ] Identify the VGA-bracket card and the occupied slot numbers; finalize placement
   (dmidecode 2027-01-02: only SLOT 2 In Use — the card is not detected in any slot; re-check
   physically)
