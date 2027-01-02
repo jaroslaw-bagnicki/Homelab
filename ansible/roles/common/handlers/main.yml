@@ -15,3 +15,13 @@
 - name: Reload systemd after posture removal
   ansible.builtin.systemd_service:
     daemon_reload: true
+
+- name: Restart smartd
+  # 'smartd' so tagged runs (--tags smartd) still restart the daemon when the config
+  # task notifies this handler — handlers are tag-filtered too (same lesson as the
+  # netdata role's 'always' tag).
+  tags: [smartd]
+  when: common_smartd_enabled | bool
+  ansible.builtin.service:
+    name: "{{ common_smartd_unit | default('smartd.service') }}"
+    state: restarted

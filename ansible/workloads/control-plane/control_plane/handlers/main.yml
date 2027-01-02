@@ -1,0 +1,13 @@
+---
+# Handlers for the control-plane tooling role (ADR 63 / #281).
+# No cert re-issue timer handler: minting is on demand (operator ruling after
+# CR round 2 on PR #282) — operator session start via sudo, drift run via the
+# service's ExecStartPre.
+
+- name: Reload systemd and enable the drift timer
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: control-drift-check.timer
+    enabled: true
+    state: restarted
+  when: control_plane_drift_timer_enabled | bool

@@ -1,0 +1,12 @@
+---
+- name: Daemon-reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart vault
+  ansible.builtin.systemd:
+    name: vault
+    state: restarted
+  # No-op on the first install (the unit does not exist yet when the binary and
+  # config land); the enable-and-start task brings the service up instead.
+  when: vault_unit_stat.stat.exists | bool

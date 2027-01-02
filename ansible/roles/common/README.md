@@ -5,8 +5,8 @@ Base host identity and services applied to every managed host: sets the hostname
 ## Files
 
 - `defaults/main.yml` — role parameters.
-- `tasks/main.yml` — hostname, `/etc/hosts`, host resolver, UTC, NTP, Avahi, fleet key, OS patching (ADR 57).
-- `handlers/main.yml` — restart the selected NTP service, restart the patch posture timer.
+- `tasks/main.yml` — hostname, `/etc/hosts`, host resolver, UTC, NTP, Avahi, fleet key, OS patching (ADR 57), SMART disk health (smartd — run the block alone with `--tags smartd`).
+- `handlers/main.yml` — restart the selected NTP service, restart the patch posture timer, restart smartd (tagged `smartd`).
 - `templates/50unattended-upgrades.j2` — the role-owned UU policy (origins, blacklist, reboot window per class).
 - `templates/patch-posture.{service,timer}.j2` — daily posture report into journald.
 - `files/patch-posture.sh` — the posture reporter (one JSON line per run).
@@ -27,6 +27,7 @@ Base host identity and services applied to every managed host: sets the hostname
 | `common_patch_auto_reboot` | preset `true` | `Unattended-Upgrade::Automatic-Reboot`. |
 | `common_patch_reboot_time` | preset | `Automatic-Reboot-Time` window — staggered on `pve1`/`pve2` so the cluster never reboots together. |
 | `common_patch_reboot_with_users` | `true` | Reboot even with users logged in — the homelab leans in (ADR 57). |
+| `common_smartd_enabled` | bare-metal only | Install `smartmontools` + run `smartd` (SMART disk health). Guests skip automatically (no visibility of host disks); `edge` opts out in `host_vars` — eMMC-only box, health via the EXT_CSD wear read (research 28). |
 
 ## Notes
 
@@ -36,6 +37,7 @@ Base host identity and services applied to every managed host: sets the hostname
 - **Resolver — hosts only, guests inherit.** The host's `/etc/resolv.conf` is written (replacing a `systemd-resolved` symlink rather than writing through it); containers skip the task, because PVE rewrites their `/etc/resolv.conf` from the host's own file at every start — the same host-vs-guest split as the clock ([#171](https://github.com/jaroslaw-bagnicki/Homelab/issues/171)).
 - **An unreachable fleet resolver fails the run.** The probe (`wait_for` on `:53`, 3 s) stops the host before its file is replaced, so no host is ever pointed at a resolver that is not there. Raise the edge stack first ([runbook 37](../../../docs/runbooks/37-deploy-internal-access-stack.md) §1–§4), or pass `-e common_dns_server=` for a bootstrap before `edge` exists.
 - **OS patching (ADR 57).** This role is the single owner of `unattended-upgrades` fleet-wide: `20auto-upgrades`, the role-owned `50unattended-upgrades` (per-class origins/blacklist/reboot window) and the timer. The daily `patch-posture` timer feeds VictoriaLogs via journald → Fluent Bit (ADR 36). `common_patch_enabled: false` is an active off-switch, not a skip: a `99homelab-patch-disabled` drop-in (lexically last in `apt.conf.d`) gates off the unattended run without modifying files the role does not own, the posture artifacts are removed, and `apt-daily.timer` index updates continue for other services.
+- **Disk health (SMART).** Bare-metal hosts get `smartmontools` + `smartd` (`DEVICESCAN`, daily short self-test at 02:00 — ahead of the ADR 57 reboot windows — and `-m nomail`: the fleet has no local MTA, so alerts ride journald → Fluent Bit → VictoriaLogs, ADR 36). LXC guests skip automatically; `edge` opts out in `host_vars` because its only disk is eMMC, which SMART does not cover — its health path is the EXT_CSD wear read (research 28). Opting out is an active off-switch: a previously converged host gets smartd stopped and disabled. The systemd unit name is distro-dependent (`smartmontools.service` on Debian 13, `smartd.service` on Ubuntu — the daemon binary is `smartd` either way) and is detected at runtime from service facts after the package install, not hardcoded. The block's tasks and the restart handler are tagged `smartd` — iterate on it alone with `--tags smartd`.
 
 ---
 

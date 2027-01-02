@@ -1,0 +1,33 @@
+---
+# HashiCorp Vault workload (ADR 61, runbook 61 §4) — native systemd service on the
+# `vault` guest. Pinned release; license re-check (BUSL-1.1, licensor IBM, ADR 61 §5)
+# at every version bump — OpenBao remains the named fallback.
+vault_version: "2.2.3"
+vault_release_base: "https://releases.hashicorp.com/vault/{{ vault_version }}"
+vault_asset: "vault_{{ vault_version }}_linux_amd64.zip"
+vault_sha256sums: "vault_{{ vault_version }}_SHA256SUMS"
+vault_sha256sums_sig: "vault_{{ vault_version }}_SHA256SUMS.sig"
+
+# HashiCorp release-signing key (HashiCorp Security <security@hashicorp.com>),
+# full fingerprint pinned — short key IDs are spoofable, so the role asserts the
+# full fingerprint after import and fails closed on any mismatch. The armored key
+# lives in files/ (no keyserver dependency at run time). Watch item: HashiCorp
+# key rotations (e.g. HCSEC-2026-03) require re-pinning at the next version bump.
+vault_pgp_fingerprint: "C874011F0AB405110D02105534365D9472D7468F"
+vault_pgp_key_file: "hashicorp-releases-pgp.asc"
+
+vault_user: vault
+vault_group: vault
+vault_home: /opt/vault
+vault_bin_dir: /opt/vault/bin
+vault_config_dir: /opt/vault/config
+vault_data_dir: /opt/vault/data
+vault_backup_dir: /opt/vault/backup
+vault_domain: vault.internal
+# Top-level cluster_addr — required by Vault 2.x for Raft storage (the 1.x
+# listener-level cluster_address alone no longer satisfies it; verified on
+# 2.2.3 via `vault operator diagnose`). Loopback: single-node lab, cluster
+# traffic never leaves the guest.
+vault_cluster_addr: "https://127.0.0.1:8201"
+vault_cert_days: 825
+vault_install_dir: "/var/tmp/vault-install/{{ vault_version }}"

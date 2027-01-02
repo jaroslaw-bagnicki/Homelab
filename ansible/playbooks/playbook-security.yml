@@ -27,13 +27,13 @@
 # Control node: the LAN nodes from a workstation (`--limit 'physical:proxmox_guests'`).
 
 - name: Trust the fleet CA root on the fleet
-  hosts: all:!ca:!router
+  hosts: all:!ca:!router:!truenas
   become: true
   roles:
     - ca_trust
 
 - name: Apply host hardening and SSH certificate trust
-  hosts: all:!router
+  hosts: all:!router:!truenas
   become: true
   roles:
     - security

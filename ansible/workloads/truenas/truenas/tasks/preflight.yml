@@ -1,0 +1,47 @@
+---
+# Preflight: fail loud, never silent. Probe the REST transport and the API key
+# before any change is attempted.
+- name: Assert an API key was provided
+  ansible.builtin.assert:
+    that:
+      - truenas_api_key | length > 0
+    fail_msg: >-
+      TRUENAS_API_KEY is empty. Create an API key once in the TrueNAS UI,
+      keep it in the secret store of record, and export it as TRUENAS_API_KEY
+      on the controller before running this playbook. Never commit it.
+  delegate_to: localhost
+
+- name: Probe the REST API (system/info)
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/system/info"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_system_info
+  delegate_to: localhost
+  no_log: true
+  failed_when: false
+
+- name: Fail loud if the REST transport is not served or the key is rejected
+  ansible.builtin.assert:
+    that:
+      - tn_system_info.status | default(0) | int == 200
+    fail_msg: >-
+      REST /api/v2.0 is not usable at {{ truenas_api_base }} (HTTP
+      {{ tn_system_info.status | default('no response') }}). On the pinned
+      25.10.10 REST is deprecated but still served; it is REMOVED in 27.0
+      (WebSocket JSON-RPC 2.0 only). Check reachability, the API key, and the
+      transport against https://{{ truenas_host }}/api/docs — see README.md
+      "Transport" before running against any newer train.
+  delegate_to: localhost
+
+- name: Show the appliance version being converged
+  ansible.builtin.debug:
+    msg: >-
+      TrueNAS {{ tn_system_info.json.version | default('unknown') }} at
+      {{ truenas_host }} — converging DB-tracked state via REST (deprecated
+      upstream; WebSocket migration required before any 27.x upgrade).
+  delegate_to: localhost

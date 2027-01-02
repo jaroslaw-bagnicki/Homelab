@@ -1,0 +1,39 @@
+---
+# Report — read back the converged state so the run leaves visible evidence.
+# Re-running the playbook after any manual UI edit is the drift check: any
+# manual change to DB-tracked state shows up as a PUT in this run.
+- name: Read back the converged network configuration
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/network/configuration"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_report_net
+  delegate_to: localhost
+  no_log: true
+
+- name: Read back the converged general settings
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/system/general"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
+    validate_certs: "{{ truenas_validate_certs }}"
+    ca_path: "{{ truenas_ca_bundle | default(omit) }}"
+    return_content: true
+  register: tn_report_general
+  delegate_to: localhost
+  no_log: true
+
+- name: Show the converged state
+  ansible.builtin.debug:
+    msg:
+      - "hostname={{ tn_report_net.json.hostname | default('?') }}"
+      - "domain={{ tn_report_net.json.domain | default('?') }}"
+      - "gateway={{ tn_report_net.json.ipv4gateway | default('?') }}"
+      - "timezone={{ tn_report_general.json.timezone | default('?') }}"
+      - "Re-run after any manual UI edit: drift in DB-tracked state appears here as a PUT."
+  delegate_to: localhost

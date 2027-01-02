@@ -173,7 +173,7 @@ ansible-playbook ansible/playbooks/playbook-pve1.yml --diff
 ansible-playbook ansible/playbooks/playbook-pve2.yml --diff
 ansible-playbook ansible/playbooks/playbook-lab.yml --diff
 ansible-playbook ansible/playbooks/playbook-edge.yml --diff
-ansible-playbook ansible/playbooks/playbook-nas.yml --diff
+# nas — TrueNAS SCALE: host certificate per runbook 62 §6.1 (console step-ca sign; no base playbook)
 ansible-playbook ansible/playbooks/playbook-logs.yml --diff
 
 # ca guest: the CA must be healthy for the host certificate

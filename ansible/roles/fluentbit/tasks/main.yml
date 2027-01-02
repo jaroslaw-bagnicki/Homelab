@@ -17,7 +17,7 @@
 - name: Install the Fluent Bit repository prerequisites (Debian/Ubuntu)
   when: ansible_facts['os_family'] == 'Debian'
   # `deb822_repository` needs the `python3-debian` library on the target, and ansible-core 2.16 has
-  # no `install_python_debian` option — minimal Debian installs (e.g. the OMV `nas`) do not ship it.
+  # no `install_python_debian` option — minimal Debian installs do not ship it.
   ansible.builtin.apt:
     name:
       - ca-certificates

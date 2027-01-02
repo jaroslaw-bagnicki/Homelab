@@ -598,6 +598,15 @@ ssh fleetadm@nas 'systemctl is-active nut-monitor; upsc ups@192.168.2.201 | grep
   in the PR that **executes** this runbook.
 - Report on issue #98.
 
+## 10. Clean-up — OMV-era automation pruned (2027-01-01, PR #279)
+
+With OMV dead (#187) and the node moving to TrueNAS SCALE ([runbook 62](62-truenas-scale-install.md)), the OMV-era automation was pruned completely. **This runbook stays as the hardware/OMV history — the playbook instructions in §7–§8 and the troubleshooting entries are historical: the files they name no longer exist.**
+
+- **`ansible/playbooks/playbook-nas.yml` deleted** — the OMV base-provision playbook (`common → ca_trust → security → nut_client → netdata → fluentbit`). `nas` re-enrolls under a dedicated `[truenas]` inventory group and is API-managed via `ansible/workloads/truenas` (runbook 62 §5); the `all`-targeting playbooks exclude `!truenas`.
+- **`ansible/host_vars/nas.yml` deleted** — OMV-era host vars (Avahi, UFW, patch off-switch, Netdata child).
+- **`omv.internal` Caddy site removed** from `ansible/roles/caddy/defaults/main.yml` — it would have kept proxying a dead-OS name to `.209` on every edge run. The `nas.internal` host record stays direct; any edge-proxied NAS name is a fresh decision in #278.
+- Living "applied by" lists and runbook instructions (runbooks 30/34/39/40, roles READMEs, `ansible/README.md`) repointed to runbook 62; the dated execution records in this runbook and runbook 40 remain untouched as history.
+
 ## Troubleshooting
 
 - **OMV installer picked the wrong disk** — the Seagates were still attached. Reinstall with only

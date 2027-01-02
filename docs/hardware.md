@@ -8,12 +8,12 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Node | Role | Device | CPU | RAM | Storage | Network |
 |---|---|---|---|---|---|---|
 | **Lab** | main workload host | Lenovo ThinkCentre M910q Tiny | i5-7500T (4C/4T, 35 W) | 16 GB DDR4 | 256 GB NVMe (+ free 2.5" bay) | 1× GbE `enp0s31f6` |
-| **OMV NAS** 🪦 | decommissioned 2026-12-29 — fallback role withdrawn by operator; Goodram OS disk reused in the Z440 ([research 65](research/65-z440-hardware-diagnostic.md)) | HP ProLiant ML110 G5 | Pentium E2160 (2C/2T, 65 W) | 4 GB DDR2 | RAID1 arrays remain; OS SSD removed | 1× GbE BCM5722 |
 | **Beetle NAS** | OMV NAS backup target (successor to ML110) | Wincor Beetle M-III | Pentium G4400 (2C/2T, 3.3 GHz) | 8 GB DDR4 (1×, 1 free slot) | SanDisk 128 GB SSD + 2× Seagate 1 TB 2.5" | 1× GbE Intel I219-V |
 | **Edge Ingress** | LAN DNS + reverse proxy + public Cloudflare Tunnel (ADR 24 (2026-11-14 amendment)) | Dell Wyse 3040 | Atom x5-Z8350 (2 W TDP) | 2 GB DDR3L | 8 GB eMMC | 1× GbE |
 | **Proxmox VE** | virtualisation host — smart-home + always-on services | Dell Wyse 5070 | Celeron J4105 (Gemini Lake, 10 W) | 8 GB DDR4-2400 (2× 4 GB) | M.2 SATA SK hynix 128 GB | 1× GbE + WiFi |
 | **Proxmox VE (second node)** | second virtualisation host — `homelab` cluster member | Dell OptiPlex 7050 MFF | i5-7500 (4C/4T, 65 W) | 8 GB DDR4-2400 (1× 8 GiB, 1 slot free) | M.2 SATA SK hynix 128 GB (+ free 2.5″ bay) | 1× GbE Intel I219-LM |
 | **OPNsense Router** | LAN router / firewall | Fujitsu Futro S930 | GX-424CC (4C/4T, 25 W TDP) | 4 GB DDR3 (1×, 1 free slot) | Kingston 24 GB mSATA | 3× GbE (BCM5720 2× + Realtek 1×) |
+| **OMV NAS** 🪦 | retired 2027-01-01 (operator ruling) — was OpenMediaVault emergency NAS, powered-off fallback; Goodram OS disk pulled and reused as the Z440 LLM node boot disk ([research 67](research/67-z440-hardware-diagnostic.md)) | HP ProLiant ML110 G5 | Pentium E2160 (2C/2T, 65 W) | 4 GB DDR2 | RAID1 arrays remain; OS SSD removed | 1× GbE BCM5722 |
 | **Cloudlab VPS** 🪦 | retired — was staging / playground; torn down 2026-11-29, Contabo termination 2026-12-16 | Contabo Cloud VPS 10 | 4 vCPU (cloud — no TDP) | 8 GB | 75 GB NVMe | public IP |
 
 ## Compute & Storage Nodes
@@ -31,11 +31,11 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Role | Main workload host |
 | Docs | [ADR 01](decisions/01-hardware-selection-m910q.md) · [runbook 25](runbooks/25-m910q-os-refresh.md) |
 
-### OMV NAS — HP ProLiant ML110 G5
+### OMV NAS — HP ProLiant ML110 G5 🪦 retired 2027-01-01 (operator ruling)
 
-> 🪦 **Decommissioned 2026-12-29** — emergency-fallback role withdrawn by operator (Beetle `nas`
-> is the successor); the Goodram OS disk was reused as the Z440 LLM node boot disk
-> ([research 65](research/65-z440-hardware-diagnostic.md)). ADR 23 / idea 17 amendment pending.
+> 🪦 Emergency-fallback role withdrawn by operator (Beetle `nas` is the successor); the Goodram
+> OS disk was pulled and is reused as the Z440 LLM node boot disk
+> ([research 67](research/67-z440-hardware-diagnostic.md)). ADR 23 / idea 17 amendment pending.
 
 | Item | Spec |
 |---|---|
@@ -111,7 +111,7 @@ Per-node hardware detail for the homelab. For the high-level node/workload view 
 | Management | ⚠️ **AMT/vPro unreachable — treat as absent**: the platform qualifies (i5-7500 + Q270 + I219-LM, `USB Provision` present) and every BIOS gate for MEBx is satisfied (`OROM Keyboard Access` on, `MEBx Hotkey` on, admin password set), yet CTRL+P and F12 show nothing; CSME **11.8.94.4494** is alive, so the open question is whether that image is an AMT build (`mei-amt-version` still to run). Remote power therefore rests on **AC Recovery `Power On` + Wake-on-LAN `LAN Only`** — no remote console |
 | Virtualisation | VT-x ✅ · **VT-d ✅** · TXT off — firmware ready for Proxmox |
 | Wireless | Intel 8265 WLAN + Bluetooth, **both disabled in BIOS** — unused on a hypervisor |
-| Role | Second virtualisation host — `homelab` cluster member with `pve1`, QDevice on `edge`; guest block `25x` (`.250`–`.254`) — VM 250 `ipa` 🪦 retired 2026-12-20 ([runbook 52](runbooks/52-retire-freeipa-domain.md)); LXC 250 `auth` (Authentik IdP, milestone 3) on the freed slot since 2026-12-20 ([runbook 54](runbooks/54-deploy-authentik.md) §1); ZFS replication/HA later ([ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md)) |
+| Role | Second virtualisation host — `homelab` cluster member with `pve1`, QDevice on `edge`; guest pools LXC `210–229` / VM `250–254` ([ADR 31](decisions/31-static-address-scheme.md)) — VM 250 `ipa` 🪦 retired 2026-12-20 ([runbook 52](runbooks/52-retire-freeipa-domain.md)); LXC 250 `auth` (Authentik IdP, milestone 3) on the freed slot since 2026-12-20 ([runbook 54](runbooks/54-deploy-authentik.md) §1); LXC 218 `vault` (HashiCorp Vault secret store, [ADR 61](decisions/61-hashicorp-vault-secret-store.md)) on `.218` since 2026-12-27 ([runbook 61](runbooks/61-deploy-vault.md)); LXC 219 `control` (Ansible control node + Komodo control plane, [ADR 63](decisions/63-common-control-plane-node.md)) on `.219` since 2027-01-01 ([runbook 63](runbooks/63-deploy-control-plane.md) §1–§3); ZFS replication/HA later ([ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md)) |
 | Docs | [idea 15](ideas/15-second-proxmox-node.md) · [research 47](research/47-second-proxmox-node.md) · [research 52](research/52-optiplex7050-hardware-diagnostic.md) · [runbook 42](runbooks/42-pve2-proxmox-node.md) · [runbook 43](runbooks/43-proxmox-cluster-qdevice.md) · [ADR 47](decisions/47-second-proxmox-node-cluster-qdevice.md) · [#177](https://github.com/jaroslaw-bagnicki/Homelab/issues/177) |
 
 ### OPNsense Router — Fujitsu Futro S930 (planned)

@@ -8,12 +8,14 @@ deployed by [runbook 31](../../../docs/runbooks/31-deploy-netdata.md); tracked i
 ## Files
 
 - `defaults/main.yml` — role parameters (child defaults).
-- `tasks/main.yml` — install, Key Vault stream-key fetch, storage/retention/web config, `stream.conf`, Proxmox name resolution, service (imports `upsd.yml`).
+- `tasks/main.yml` — install, Key Vault stream-key fetch, storage/retention/web config, `stream.conf`, Proxmox name resolution, service (imports `upsd.yml` + `smartctl.yml`).
 - `tasks/upsd.yml` — the UPS (NUT) feature: collector job + power-state alarms, gated by `netdata_upsd_address`; run it alone with `--tags upsd`.
+- `tasks/smartctl.yml` — the SMART disk-metrics feature: go.d `smartctl` collector job + disk-health alarms, gated by `netdata_smartctl_enabled`; run it alone with `--tags smartctl`.
 - `handlers/main.yml` — restart `netdata`.
 - `templates/stream.conf.j2` — parent (`[<key>] enabled = yes`) or child (`[stream]` destination + key).
 - `templates/upsd.conf.j2` — optional go.d `upsd` job (NUT daemon address + job name).
 - `files/health-upsd-power.conf` — optional `upsd` power-state alarms (on battery / low battery).
+- `files/health-smartctl.conf` — optional `smartctl` disk-health alarms (status failed / ATA error log / temperature / SSD endurance).
 
 ## Roles
 
@@ -70,6 +72,26 @@ losing mains raises nothing. The role therefore installs `/etc/netdata/health.d/
 only**: `to: sitemgr` has no delivery path on an unclaimed, LAN-only Parent, so they surface in the
 Alerts view and the API ([ADR 27](../../../docs/decisions/27-monitoring-strategy.md)).
 
+## SMART disk metrics
+
+Bare-metal nodes chart per-disk SMART health through the bundled go.d `smartctl` collector
+(`jobs: - name: smartctl` in `/etc/netdata/go.d/smartctl.conf`): overall self-assessment
+status, temperature, power-on time, power cycles, ATA error-log count, per-attribute values
+and SSD endurance used — contexts `smartctl.device_*` per the collector README. The
+collector runs `smartctl` **as root via Netdata's setuid `ndsudo` helper**, so no sudoers
+rule is needed; the feature installs `smartmontools` itself (idempotent with the `common`
+role's smartd package — first writer wins). Polls run every 5 min by default and never wake
+a sleeping disk. LXC guests skip (no visibility of host disks); `edge` opts out in
+`host_vars` — eMMC has no SMART (health path: EXT_CSD wear read, research 28).
+
+**Disk-health alarms.** The collector ships no alerts of its own, so the role installs
+`/etc/netdata/health.d/smartctl.conf`: critical on a failed SMART self-assessment, warning
+on ATA error-log entries (cumulative count), temperature (warn 55 C / crit 65 C) and SSD
+endurance used (warn 80% / crit 95%). Like the UPS alarms they are **evaluation only**
+(`to: sitemgr` — no delivery path on an unclaimed, LAN-only Parent); they surface in the
+Alerts view, the API, and stream to the Parent. smartd (common role) remains the
+daemon-side logger → journald → VictoriaLogs (ADR 36).
+
 ## Parameters
 
 | Var | Default | Notes |
@@ -90,6 +112,7 @@ Alerts view and the API ([ADR 27](../../../docs/decisions/27-monitoring-strategy
 | `netdata_upgrade` | `false` | `true` re-runs the kickstart installer (`--reinstall`) for one run. |
 | `netdata_upsd_address` | `""` | NUT daemon `host:port` to poll for UPS telemetry (`go.d/upsd.conf`); empty = no job. The parent sets `192.168.2.201:3493`. |
 | `netdata_upsd_name` | `nut` | Job name in the rendered `go.d/upsd.conf`. **Use `local` when the node also runs `upsd`**: Netdata's go.d service discovery (`sd:net_listeners`) already configures a `local` job for any listener on port 3493, and a different name charts the same UPS twice. The parent sets `local`. |
+| `netdata_smartctl_enabled` | bare-metal only | go.d `smartctl` collector job + disk-health alarms (`tasks/smartctl.yml`). Guests skip automatically (no visibility of host disks); `edge` opts out in `host_vars` — eMMC-only box, health via the EXT_CSD wear read (research 28). |
 
 ## Secrets
 
@@ -123,11 +146,11 @@ every streaming child — so the controller needs `AZURE_CLIENT_ID` / `AZURE_CLI
 
 ## Hosts
 
-Applied by `playbook-pve1.yml` (parent), `playbook-pve2.yml` / `playbook-lab.yml` / `playbook-edge.yml` / `playbook-nas.yml`
+Applied by `playbook-pve1.yml` (parent), `playbook-pve2.yml` / `playbook-lab.yml` / `playbook-edge.yml`
 (children). **The LAN fleet only** — `cloudlab` is never targeted (it sits outside the LAN and Tier A
 already covers it, [ADR 27](../../../docs/decisions/27-monitoring-strategy.md)). The `nas` node (Beetle
-M-III OMV) joins as a child when OMV is installed ([runbook 32](../../../docs/runbooks/32-beetle-m3-omv-setup.md)
-§8); the OPNsense router runs FreeBSD and needs its own path.
+M-III) joins as a child per [runbook 62](../../../docs/runbooks/62-truenas-scale-install.md) §6.2 after
+the TrueNAS cutover (#187); the OPNsense router runs FreeBSD and needs its own path.
 
 ## Updating
 

@@ -63,7 +63,7 @@ malformed-URI `400` behaved during the rollout (`chunk will not be retried` once
 `vl_http_errors_total` at **0** the whole time). The realistic trigger is **password rotation** —
 `scripts/New-HomelabVictoriaLogsPassword.ps1 -Force` changes the store's password, the collectors keep
 sending the old one and get **401** until each playbook is re-run. **Rotate, then immediately re-run
-`playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-lab.yml`, `playbook-nas.yml` and `playbook-logs.yml`** —
+`playbook-pve1.yml`, `playbook-pve2.yml`, `playbook-edge.yml`, `playbook-lab.yml` and `playbook-logs.yml`** —
 the window between the two is permanent, silent log loss.
 
 **On `edge`, that loss is unobservable.** `memrb` overwrites the oldest chunks when its 16 MB ring fills
@@ -239,9 +239,7 @@ curl -u "vlogs:$VL_PASSWORD" -X POST --data-urlencode 'query={container_id:*}' h
 
 ## 4. Deploy `nas`
 
-```powershell
-ansible-playbook ansible/playbooks/playbook-nas.yml --diff
-```
+> **Post-cutover:** `nas` runs TrueNAS SCALE — Fluent Bit on the appliance is installed per [runbook 62 §6.3](62-truenas-scale-install.md), not via a base playbook (the OMV-era `playbook-nas.yml` is pruned). The verified OMV-era run below is kept as history.
 
 The OMV node does **not** ship `python3-debian`, which `deb822_repository` requires — the role installs it
 as a repository prerequisite, so this play doubles as the check that the fix holds on a minimal Debian

@@ -1,0 +1,80 @@
+---
+# Control-plane tooling role (ADR 63 / #281) — the Ansible deps on the `control` guest.
+# Layer 2 of the three-layer layout: separate from base host state
+# (playbook-control.yml) so neither re-run silently changes the other.
+
+# Daily-run user on the guest: the operator's Authentik principal maps to fleetadm
+# (runbook 57), so daily runs execute as fleetadm — repo clone, collections and
+# ansible.cfg log/retry writes must all work for this user.
+control_plane_run_user: fleetadm
+control_plane_run_user_home: /home/fleetadm   # created at bootstrap (runbook 63 §1, uid 1000)
+
+# Repo clone on the guest — playbooks, requirements.yml and the root-level
+# ansible.cfg (inventory/roles_path/log_path are relative to the repo root) are
+# read from here; systemd units set WorkingDirectory to this path (CR round 1).
+control_plane_repo_path: /opt/homelab
+control_plane_repo_url: https://github.com/jaroslaw-bagnicki/Homelab.git
+control_plane_repo_branch: main
+# Freshness model (operator ruling — session + drift auto-pull): the clone above is
+# made at recipe deploy time; afterwards the operator pulls `git -C <repo> pull
+# --ff-only` at session start (fails loudly on local mods), and the drift unit pulls
+# main via ExecStartPre (runuser -u <run_user>) before each check — drift always
+# evaluates the latest main; whatever merges to main auto-executes in --check mode
+# within 24 h (accepted: main is PR-protected). Collection/venv changes are NOT in
+# git — they come via a recipe re-run.
+
+# ansible-core runs from a venv (Debian 13 is externally managed — no system pip).
+# Root-owned, world read/exec (permissions task) so the daily-run user can execute it.
+# Pin matches the fleet controller standard (devcontainer setup-ansible.sh, ADR 52 cadence).
+control_plane_venv_path: /opt/control-venv
+control_plane_ansible_core_pin: "ansible-core==2.22.*"
+
+# Key Vault Python surface for the controller — curated pins mirroring
+# .devcontainer/scripts/setup-ansible.sh. NOT the collection's full
+# requirements-azure.txt: it pins azure-cli-core plus ~55 packages including
+# uamqp (a C extension with no wheel for some Pythons) — the install aborts and
+# Key Vault lookups then die with "name 'azure_cloud' is not defined".
+control_plane_keyvault_python_pins:
+  - azure-identity==1.7.0
+  - azure-core==1.28.0
+  - azure-keyvault==4.2.0
+  - azure-mgmt-keyvault==10.0.0
+
+# Remaining collection Python requirements, read from the daily-run user's
+# collections tree (galaxy installs there — ansible.cfg sets no collections_path)
+# and installed into the root-owned venv.
+control_plane_collection_python_requirements:
+  - "{{ control_plane_run_user_home }}/.ansible/collections/ansible_collections/oxlorg/opnsense/requirements.txt"
+
+# Wrapper + key custody paths (ADR 63 decision 3). Split-custody model (operator
+# ruling, runbook 63 §3): the JWK private key — the long-lived minting credential
+# the custody gate covers — stays 0600 root (minting only via a sudo-run wrapper).
+# The short-lived certificate derivatives (≤ 8 h, minted on demand) are
+# group-readable root:fleetadm so daily runs as fleetadm can use them via the
+# ssh_config.d drop-in.
+control_plane_identity_group: fleetadm
+control_plane_wrapper_path: /usr/local/sbin/get-automation-cert.sh
+control_plane_key_dir: /etc/control-plane                                   # 0750 root:fleetadm — traverse-only for the group
+control_plane_jwk_path: "{{ control_plane_key_dir }}/automation.jwk"       # 0600 root — minting credential, placed at execution per the custody ruling
+control_plane_ssh_dir: "{{ control_plane_key_dir }}/ssh"                   # 0750 root:fleetadm — operator session day-pass
+control_plane_vault_env: "{{ control_plane_key_dir }}/vault.env"           # 0640 root:fleetadm — placed at §4 (never committed)
+control_plane_provisioner_name: automation   # the single Ansible provisioner, re-keyed to this node (operator ruling 2027-01-01); must match the step_ca entry
+
+# On-demand minting (operator ruling after CR round 2 on PR #282): NO standing
+# re-issue timer — a valid certificate exists only when someone/something needs it.
+#   - Operator session: `sudo get-automation-cert.sh` at session start mints an
+#     ≤ 8 h day-pass into control_plane_ssh_dir (group-readable root:fleetadm);
+#     re-mint if a session runs past the lifetime. JWK provisioners cannot renew
+#     SSH certs (smallstep docs), so expiry means re-mint, never renew.
+#   - Drift service: mints per run into its own root-only dir (below) via
+#     ExecStartPre and deletes it via ExecStopPost — the cert exists only during
+#     the run and never collides with an operator session day-pass.
+control_plane_cert_lifetime: 8h
+control_plane_drift_ssh_dir: "{{ control_plane_key_dir }}/ssh-drift"        # root:root — drift-run-only day-pass
+
+# Drift reports: --check ONLY, output to a root-only file (NOT journald — CR round 1:
+# unattended output must never reach VictoriaLogs via fluentbit). Disabled until
+# runbook 63 §5 cutover enables it.
+control_plane_drift_timer_enabled: false
+control_plane_drift_playbook: "{{ control_plane_repo_path }}/ansible/playbooks/playbook-security.yml"
+control_plane_drift_log: /var/log/control-plane/drift.log

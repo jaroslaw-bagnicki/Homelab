@@ -1,0 +1,52 @@
+[Unit]
+Description=Fleet drift report from the control plane (--check only, root-only file output — CR round 1 on PR #282)
+# CR round 1 fixes applied:
+#   - WorkingDirectory = repo root, so the root-level ansible.cfg (inventory,
+#     roles_path, log_path — all relative to it) is loaded; cwd=/ would silently
+#     fall back to defaults.
+#   - EnvironmentFile carries the Vault AppRole credentials placed at runbook 63 §4
+#     (0600 root, never committed); the leading dash makes it optional pre-§4.
+#   - Output goes to a ROOT-ONLY FILE, not journald — fluentbit collects journald,
+#     so the secret-bearing-output leak path is closed structurally. --check does not
+#     itself redact; the operator reads the file manually.
+#   - ANSIBLE_COLLECTIONS_PATH points at the daily-run user's collections tree —
+#     this service runs as root but the recipe installs collections as fleetadm
+#     (CR round 2).
+#   - ANSIBLE_LOG_PATH overrides the repo ansible.cfg's ansible/ansible.log so
+#     sensitive check output cannot land in the checkout outside the protected
+#     drift directory (CR round 2).
+# On-demand minting (operator ruling after CR round 2 on PR #282 — no standing
+# re-issue timer):
+#   - ExecStartPre mints a fresh day-pass into the service's OWN root-only dir
+#     (CONTROL_PLANE_SSH_DIR, group root) moments before the run — the master key
+#     is used only when the report actually runs.
+#   - ANSIBLE_PRIVATE_KEY_FILE points ansible at that key; OpenSSH automatically
+#     offers the sibling id-cert.pub as the certificate. The global ssh_config.d
+#     drop-in also applies, but a session day-pass there is never required — and
+#     this dir never collides with one.
+#   - ExecStopPost deletes the day-pass after the run (success or failure) — the
+#     cert exists only during the run.
+# Code freshness (operator ruling — session + drift auto-pull):
+#   - ExecStartPre pulls `main` into the repo clone BEFORE minting/checking, run as
+#     the daily-run user via runuser (root must never write into the fleetadm-owned
+#     repo — it would poison file ownership for later fleetadm pulls).
+#   - Drift therefore always evaluates the latest `main`; whatever merges to `main`
+#     auto-executes on `control` in --check mode within 24 h — accepted because
+#     `main` is PR-protected. A failed pull (local mods, network) fails the run
+#     loudly — fail closed, no silent stale-code reports.
+
+[Service]
+Type=oneshot
+WorkingDirectory={{ control_plane_repo_path }}
+EnvironmentFile=-{{ control_plane_vault_env }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ control_plane_run_user_home }}/.ansible/collections
+Environment=ANSIBLE_LOG_PATH={{ control_plane_drift_log }}
+Environment=CONTROL_PLANE_SSH_DIR={{ control_plane_drift_ssh_dir }}
+Environment=CONTROL_PLANE_IDENTITY_GROUP=root
+Environment=ANSIBLE_PRIVATE_KEY_FILE={{ control_plane_drift_ssh_dir }}/id
+ExecStartPre=runuser -u {{ control_plane_run_user }} -- git -C {{ control_plane_repo_path }} pull --ff-only
+ExecStartPre={{ control_plane_wrapper_path }} {{ control_plane_provisioner_name }}
+ExecStart={{ control_plane_venv_path }}/bin/ansible-playbook {{ control_plane_drift_playbook }} --check
+ExecStopPost=rm -f {{ control_plane_drift_ssh_dir }}/id {{ control_plane_drift_ssh_dir }}/id.pub {{ control_plane_drift_ssh_dir }}/id-cert.pub
+StandardOutput=append:{{ control_plane_drift_log }}
+StandardError=append:{{ control_plane_drift_log }}

@@ -11,12 +11,21 @@ entry. Notable changes only: no instruction-file tweaks, typo/link fixes, cross-
 corrections, or changelog bookkeeping.  
 Entries sit under `## YYYY‑MM` headings — non-breaking hyphen, newest month and newest entry first.
 
+## 2027‑01
+
+- **(feat)** Runbook 63 §1–§3 executed — `control` (LXC 219) provisioned, `automation` re-keyed to it, `control.internal` registered — [runbook 63](docs/runbooks/63-deploy-control-plane.md)
+- **(docs)** Agent skill `ansible-deploy` — post-cutover Ansible deployment workflow from `control` (session ritual, break-glass, drift) — [skill](.agents/skills/ansible-deploy/SKILL.md)
+- **(feat)** Fleet disk health — smartd + Netdata SMART charts/alarms via the common + netdata roles on bare-metal hosts — [common role](ansible/roles/common/README.md)
+- **(docs)** ADR 63 — common control plane LXC `control` on pve2 (219/.219) co-hosting Ansible + Komodo; single `automation` provisioner re-keyed to it — [ADR 63](docs/decisions/63-common-control-plane-node.md)
+
 ## 2026‑12
 
-- **(chore)** Decommission the ML110 G5 emergency NAS — fallback role withdrawn; its Goodram OS disk reused as the Z440 LLM node boot disk — [research 65](docs/research/65-z440-hardware-diagnostic.md)
-- **(docs)** HP Z440 LLM node arrived — Phase 0 hardware diagnostic opened (issue #274); 225 W GPU power envelope vs the 250 W P100 flagged; card pending — [research 65](docs/research/65-z440-hardware-diagnostic.md)
+- **(docs)** TrueNAS SCALE on the Beetle supersedes OMV; ML110 kept as standby — [ADR 62](docs/decisions/62-truenas-scale-on-beetle.md) · [runbook 62](docs/runbooks/62-truenas-scale-install.md)
+- **(feat)** Runbook 61 executed — Vault live as the fleet secret store: OIDC operator login gate proven, off-site backups with rehearsed restore — [runbook 61](docs/runbooks/61-deploy-vault.md)
+- **(docs)** Add on-demand LLM power-controller idea — WoL start, guarded shutdown and a prominent S3 fast-resume evaluation track — [idea 25](docs/ideas/25-llm-power-controller.md)
+- **(chore)** Decommission the ML110 G5 emergency NAS — fallback role withdrawn; its Goodram OS disk reused as the Z440 LLM node boot disk — [research 67](docs/research/67-z440-hardware-diagnostic.md)
+- **(docs)** HP Z440 LLM node arrived — Phase 0 hardware diagnostic opened (issue #274); 225 W GPU power envelope vs the 250 W P100 flagged; card pending — [research 67](docs/research/67-z440-hardware-diagnostic.md)
 - **(feat)** Plan 02 M1 executed — off-site B2 foundation live, restic gate proven, Azure Blob POC migrated + decommissioned — [runbook 58](docs/runbooks/58-b2-offsite-foundation.md)
-- **(docs)** Runbook 61 — Vault initial setup authored (placement, unseal custody, restore gate, Authentik OIDC, first AppRole), NOT executed — [runbook 61](docs/runbooks/61-deploy-vault.md)
 - **(docs)** Adopt HashiCorp Vault as the fleet secret store replacing Azure Key Vault for automation secrets — [ADR 61](docs/decisions/61-hashicorp-vault-secret-store.md)
 - **(feat)** Read-only Plan agent for Vibe sessions — write tools disabled, shell gated behind approval; best-effort boundary (sandbox bypass known) — [.vibe/agents/plan.toml](.vibe/agents/plan.toml)
 - **(docs)** Email research — outbound relay options + self-hosted mail server assessed; operator input: Brevo POC selected, Gmail excluded — [research 63](docs/research/63-email-relay-and-mail-server.md)

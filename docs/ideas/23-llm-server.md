@@ -3,7 +3,7 @@
 **Status**: 🧠 Idea — candidate hardware direction; no purchase or ADR yet  
 **Date**: 2026-12-26  
 **Research**: [research 60 — Local LLM server](../research/60-llm-server.md), a 55-turn Gemini archive plus a three-turn P5000 comparison, covering platform/GPU selection, listings and TCO, power/cooling, RAM/PCIe expansion, MoE/dense placement, imports and NVMe storage  
-**Related**: [research 02](../research/02-llm-requirements.md) · [research 08](../research/08-llm-server-hardware.md) · [idea 16](16-ai-model-mistral-large-4.md)
+**Related**: [research 02](../research/02-llm-requirements.md) · [research 08](../research/08-llm-server-hardware.md) · [idea 16](16-ai-model-mistral-large-4.md) · [idea 25 — power controller](25-llm-power-controller.md) · [research 65](../research/65-llm-server-power-control.md) (T4 comparison, WoL/shutdown and startup/S3 estimates; all unverified)
 
 ## Proposal
 
@@ -96,9 +96,10 @@ This is a **workload fit hypothesis, not a measured compatibility guarantee**. T
 - Does the selected driver/inference stack still support the starting Pascal cards well enough for the intended workload?
 - Can the exact server cool a passive 250 W card safely and quietly with the proposed shroud?
 - Can the server boot and recover without a display device, and are SSH/API management sufficient for all routine operations?
-- Is on-demand operation acceptable for the intended agent workflows?
+- Is on-demand operation acceptable for the intended agent workflows? The proposed WoL/guarded-shutdown/readiness controller and its open questions are tracked separately in [idea 25](25-llm-power-controller.md).
 - Should this be bare metal, a Proxmox host, or a GPU-passthrough VM, given fleet operating conventions?
 - Does the T5810 alternative match the Z440 on PSU cabling, large-BAR support, memory and slot layout?
+- Does the Tesla T4 alternative in [research 65](../research/65-llm-server-power-control.md) change the measured performance, software-support or total-cost comparison?
 
 ## Exit criteria
 

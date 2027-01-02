@@ -1,0 +1,215 @@
+---
+# HashiCorp Vault workload (ADR 61, runbook 61 §4) — native systemd service,
+# the step-ca pattern (runbook 35), not LXC+Docker.
+
+- name: Install the verification and extraction tooling
+  ansible.builtin.apt:
+    name:
+      - unzip
+      - gnupg
+      - openssl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the dedicated vault service group
+  ansible.builtin.group:
+    name: "{{ vault_group }}"
+    system: true
+
+- name: Create the dedicated vault service user
+  ansible.builtin.user:
+    name: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ vault_home }}"
+    create_home: false
+
+- name: Create the /opt/vault layout
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ vault_home }}", owner: root, group: root, mode: "0755" }
+    - { path: "{{ vault_bin_dir }}", owner: root, group: root, mode: "0755" }
+    - { path: "{{ vault_config_dir }}", owner: root, group: "{{ vault_group }}", mode: "0750" }
+    - { path: "{{ vault_data_dir }}", owner: "{{ vault_user }}", group: "{{ vault_group }}", mode: "0700" }
+    - { path: "{{ vault_backup_dir }}", owner: "{{ vault_user }}", group: "{{ vault_group }}", mode: "0750" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Check whether the vault unit is already installed
+  ansible.builtin.stat:
+    path: /etc/systemd/system/vault.service
+  register: vault_unit_stat
+
+- name: Create the release download directory
+  ansible.builtin.file:
+    path: "{{ vault_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the pinned Vault release archive
+  ansible.builtin.get_url:
+    url: "{{ vault_release_base }}/{{ vault_asset }}"
+    dest: "{{ vault_install_dir }}/{{ vault_asset }}"
+    mode: "0644"
+
+- name: Download the release SHA256SUMS
+  ansible.builtin.get_url:
+    url: "{{ vault_release_base }}/{{ vault_sha256sums }}"
+    dest: "{{ vault_install_dir }}/{{ vault_sha256sums }}"
+    mode: "0644"
+
+- name: Download the SHA256SUMS GPG signature
+  ansible.builtin.get_url:
+    url: "{{ vault_release_base }}/{{ vault_sha256sums_sig }}"
+    dest: "{{ vault_install_dir }}/{{ vault_sha256sums_sig }}"
+    mode: "0644"
+
+- name: Create the isolated GPG home for release verification
+  ansible.builtin.file:
+    path: "{{ vault_install_dir }}/gnupg"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Stage the pinned HashiCorp release-signing key on the guest
+  ansible.builtin.copy:
+    src: "{{ vault_pgp_key_file }}"
+    dest: "{{ vault_install_dir }}/{{ vault_pgp_key_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Import the pinned HashiCorp release-signing key
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --batch
+      - --homedir
+      - "{{ vault_install_dir }}/gnupg"
+      - --import
+      - "{{ vault_install_dir }}/{{ vault_pgp_key_file }}"
+  changed_when: false
+
+- name: Assert the imported key matches the pinned HashiCorp fingerprint
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail &&
+      gpg --batch --homedir "{{ vault_install_dir }}/gnupg"
+      --with-colons --list-keys "{{ vault_pgp_fingerprint }}"
+      | grep -c "^fpr:::::::::{{ vault_pgp_fingerprint }}:"
+    executable: /bin/bash
+  register: vault_fpr_check
+  changed_when: false
+  failed_when: vault_fpr_check.stdout | int != 1
+
+- name: Verify the SHA256SUMS GPG signature
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --batch
+      - --homedir
+      - "{{ vault_install_dir }}/gnupg"
+      - --verify
+      - "{{ vault_install_dir }}/{{ vault_sha256sums_sig }}"
+      - "{{ vault_install_dir }}/{{ vault_sha256sums }}"
+  changed_when: false
+  # gpg --verify exits non-zero on a bad signature; the trust warning on a good
+  # signature is expected for a directly imported key and is not an error.
+
+- name: Verify the release archive against the signed SHA256SUMS
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail &&
+      grep -E ' +{{ vault_asset | regex_escape }}$' {{ vault_sha256sums }}
+      | sha256sum -c -
+    chdir: "{{ vault_install_dir }}"
+    executable: /bin/bash
+  changed_when: false
+
+- name: Extract the release archive
+  ansible.builtin.unarchive:
+    src: "{{ vault_install_dir }}/{{ vault_asset }}"
+    dest: "{{ vault_install_dir }}"
+    remote_src: true
+    creates: "{{ vault_install_dir }}/vault"
+
+- name: Install the vault binary
+  ansible.builtin.copy:
+    src: "{{ vault_install_dir }}/vault"
+    dest: "{{ vault_bin_dir }}/vault"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart vault
+
+- name: Generate the self-signed guest certificate (once — the client-facing leg is the step-ca leaf at the edge Caddy)
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:2048
+      - -nodes
+      - -keyout
+      - "{{ vault_config_dir }}/vault.key"
+      - -out
+      - "{{ vault_config_dir }}/vault.crt"
+      - -days
+      - "{{ vault_cert_days }}"
+      - -subj
+      - "/CN={{ vault_domain }}"
+      - -addext
+      - "subjectAltName=DNS:{{ vault_domain }}"
+    creates: "{{ vault_config_dir }}/vault.crt"
+  notify: Restart vault
+
+- name: Set the certificate material ownership and modes
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ vault_config_dir }}/vault.crt", mode: "0644" }
+    - { path: "{{ vault_config_dir }}/vault.key", mode: "0640" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Render the Vault configuration
+  ansible.builtin.template:
+    src: vault.hcl.j2
+    dest: "{{ vault_config_dir }}/vault.hcl"
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "0640"
+  notify: Restart vault
+
+- name: Install the vault systemd unit
+  ansible.builtin.template:
+    src: vault.service.j2
+    dest: /etc/systemd/system/vault.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Daemon-reload systemd
+    - Restart vault
+
+- name: Enable and start the vault service
+  ansible.builtin.systemd:
+    name: vault
+    enabled: true
+    state: started
+    daemon_reload: true

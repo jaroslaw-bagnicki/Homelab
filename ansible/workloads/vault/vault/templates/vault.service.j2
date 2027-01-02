@@ -1,0 +1,26 @@
+# Rendered by the vault workload role (ADR 61, runbook 61 §4).
+[Unit]
+Description=HashiCorp Vault secret store
+Documentation=https://developer.hashicorp.com/vault/docs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ vault_user }}
+Group={{ vault_group }}
+ExecStart={{ vault_bin_dir }}/vault server -config={{ vault_config_dir }}/vault.hcl
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+# HashiCorp production hardening: dedicated unprivileged account; mlock stays off
+# (disable_mlock=true in vault.hcl, required for integrated Raft storage) paired
+# with the guest's no-swap policy (runbook 61 §1).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

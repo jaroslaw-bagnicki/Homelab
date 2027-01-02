@@ -46,8 +46,12 @@
     name: Etc/UTC
   notify: Restart time sync
 
+# Shared with the smartd block: its opt-out path reads these facts to detect the unit
+# name, so the task is tagged `smartd` too — a `--tags smartd` run would otherwise skip
+# it and fail the opt-out detection on an undefined fact.
 - name: Gather service facts
   ansible.builtin.service_facts:
+  tags: [smartd]
 
 - name: Determine the active NTP service
   ansible.builtin.set_fact:
@@ -228,3 +232,97 @@
     - not common_patch_enabled | bool
     - ansible_facts['os_family'] == 'Debian'
   notify: Reload systemd after posture removal
+
+# Disk health (SMART) — smartmontools + smartd on bare-metal hosts. LXC guests skip
+# (a container cannot see the host's physical disks) and `edge` opts out in host_vars
+# (its only disk is eMMC, which SMART does not cover — health path is the EXT_CSD wear
+# read, research 28). smartd logs to journald → Fluent Bit → VictoriaLogs (ADR 36);
+# the fleet has no local MTA, so the configuration mails nothing (-m nomail).
+# Every task below is tagged `smartd` — run the block alone with `--tags smartd`.
+- name: Install smartmontools
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  tags: [smartd]
+
+# The systemd unit name is distro-dependent: Debian 13 ships smartmontools.service,
+# Ubuntu ships smartd.service (the daemon binary is smartd either way). Detect it from
+# the live service facts after the install instead of hardcoding a distro map.
+- name: Re-gather service facts after the smartmontools install
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.service_facts:
+  tags: [smartd]
+
+- name: Determine the smartd unit name
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.set_fact:
+    common_smartd_unit: >-
+      {{ 'smartmontools.service' if 'smartmontools.service' in ansible_facts.services
+         else 'smartd.service' }}
+  tags: [smartd]
+
+- name: Deploy the role-owned smartd configuration
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible — common role (fleet disk health, SMART).
+      # smartd logs to syslog/journald → Fluent Bit → VictoriaLogs (ADR 36); the fleet
+      # has no local MTA, so -m nomail — alerting rides the log pipeline, not email.
+      # -a                  monitor all SMART attributes
+      # -o on               enable automatic offline data collection
+      # -S on               autosave attribute values
+      # -s (S/../.././02)   short self-test daily at 02:00 — ahead of the ADR 57 patch-reboot
+      #                     windows (03:00 pve1, 04:00 standard, 04:30 edge, 05:00 pve2),
+      #                     so a test never collides with one
+      DEVICESCAN -a -o on -S on -s (S/../.././02) -m nomail
+    dest: /etc/smartd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  notify: Restart smartd
+  tags: [smartd]
+
+- name: Enable smartd
+  ansible.builtin.service:
+    name: "{{ common_smartd_unit }}"
+    state: started
+    enabled: true
+  when:
+    - common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  tags: [smartd]
+
+# Active off-switch, mirroring the patching block: a host that opted out after previously
+# converging must not keep smartd running on the old configuration. The unit name is
+# detected from the service facts gathered at the start of the role (the package is not
+# installed on this path), checking both distro spellings; that gathering task carries
+# the `smartd` tag too, so a `--tags smartd` run still has the facts on this path.
+- name: Determine the smartd unit name on hosts that opt out
+  when:
+    - not common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+  ansible.builtin.set_fact:
+    common_smartd_unit: >-
+      {{ 'smartmontools.service' if 'smartmontools.service' in ansible_facts.services
+         else ('smartd.service' if 'smartd.service' in ansible_facts.services else '') }}
+  tags: [smartd]
+
+- name: Disable smartd on hosts that opt out
+  when:
+    - not common_smartd_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+    - common_smartd_unit | default('') | length > 0
+  ansible.builtin.service:
+    name: "{{ common_smartd_unit }}"
+    state: stopped
+    enabled: false
+  tags: [smartd]

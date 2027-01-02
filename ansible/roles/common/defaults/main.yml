@@ -19,8 +19,8 @@ common_ssh_fleet_key_options: "no-port-forwarding,no-agent-forwarding,no-X11-for
 
 # OS patching (ADR 57) — this role is the single owner of unattended-upgrades on every
 # Debian/Ubuntu host. host_vars pick the class (`common_patch_class`) and may override any
-# effective var; `common_patch_enabled: false` is an active off-switch (nas until the
-# OMV → TrueNAS move #187): a lexically-last override
+# effective var; `common_patch_enabled: false` is an active off-switch: a lexically-last
+# override
 # drop-in gates off the unattended run and the posture reporter is removed, without
 # touching files the role does not own. ${distro_id}/${distro_codename}
 # in the patterns are expanded by unattended-upgrades itself, not by Ansible.
@@ -65,3 +65,10 @@ common_patch_package_blacklist: "{{ common_patch_class_presets[common_patch_clas
 common_patch_auto_reboot: "{{ common_patch_class_presets[common_patch_class]['auto_reboot'] }}"
 common_patch_reboot_time: "{{ common_patch_class_presets[common_patch_class]['reboot_time'] }}"
 common_patch_reboot_with_users: true
+
+# Disk health (SMART) — smartmontools + smartd on every bare-metal Debian host. Guests
+# skip: an LXC container cannot see the host's physical disks. `edge` opts out in
+# host_vars (eMMC-only box; SMART does not cover eMMC — its health path is the EXT_CSD
+# wear read, research 28). Alerts ride journald → Fluent Bit → VictoriaLogs (ADR 36);
+# the fleet has no local MTA, so smartd mails nothing.
+common_smartd_enabled: "{{ ansible_virtualization_type | default('none') not in ['lxc', 'docker', 'podman', 'container'] }}"

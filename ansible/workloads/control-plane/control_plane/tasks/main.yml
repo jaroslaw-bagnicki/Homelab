@@ -1,0 +1,155 @@
+---
+# Control-plane tooling (ADR 63 / #281, runbook 63 §3–§4; executed 2027-01-01).
+# Layer 2 of the three-layer layout: step CLI comes from the security role
+# (Layer 1); repo clone + collections run as the daily-run user; venv binaries
+# symlinked into /usr/local/bin; on-demand certificate model (NO standing
+# re-issue timer — the wrapper mints at operator session start via sudo, and the
+# drift service mints per run via ExecStartPre into its own root-only dir,
+# deleting it via ExecStopPost) with an ssh_config.d drop-in (systemd services
+# have no ssh-agent); drift output goes to
+# a root-only file, not journald; units set WorkingDirectory to the repo root so the
+# root-level ansible.cfg is loaded.
+#
+# Task order matters: venv → permissions → symlinks → collections (as daily-run
+# user, needs the venv binary) → collection Python requirements (read from the
+# daily-run user's collections tree, installed into the root-owned venv).
+
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-venv
+      - git
+      # step CLI intentionally NOT installed here: the security role (Layer 1,
+      # playbook-control.yml) already installs /usr/local/bin/step on every managed
+      # host (roles/security/tasks/step_cli.yml) — CR round 1 on PR #282.
+    state: present
+    update_cache: true
+
+- name: Create the repo checkout directory for the daily-run user (/opt is root-owned — CR round 2)
+  ansible.builtin.file:
+    path: "{{ control_plane_repo_path }}"
+    state: directory
+    owner: "{{ control_plane_run_user }}"
+    group: "{{ control_plane_run_user }}"
+    mode: "0755"
+
+- name: Clone the Homelab repo on the guest (owned by the daily-run user — root-level ansible.cfg log_path/retry files need write access)
+  become: true
+  become_user: "{{ control_plane_run_user }}"
+  ansible.builtin.git:
+    repo: "{{ control_plane_repo_url }}"
+    dest: "{{ control_plane_repo_path }}"
+    version: "{{ control_plane_repo_branch }}"
+    force: true
+
+- name: Create the ansible venv and install ansible-core (root-owned)
+  ansible.builtin.pip:
+    name: "{{ control_plane_ansible_core_pin }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+    virtualenv_command: python3 -m venv
+
+- name: Make the venv readable/executable by the daily-run user
+  ansible.builtin.file:
+    path: "{{ control_plane_venv_path }}"
+    state: directory
+    recurse: true
+    mode: "0755"
+
+- name: Symlink the venv binaries into /usr/local/bin (bare ansible-playbook works for the daily-run user — CR round 1)
+  ansible.builtin.file:
+    src: "{{ control_plane_venv_path }}/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+    force: true
+  loop:
+    - ansible
+    - ansible-playbook
+    - ansible-galaxy
+
+- name: Install the fleet collections as the daily-run user (their default collections path — ansible.cfg sets no collections_path)
+  become: true
+  become_user: "{{ control_plane_run_user }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ control_plane_venv_path }}/bin/ansible-galaxy"
+      - collection
+      - install
+      - -r
+      - "{{ control_plane_repo_path }}/ansible/requirements.yml"
+  register: control_plane_collection_install
+  # galaxy reconciles installed versions against the requirements.yml pins itself;
+  # with everything satisfied it prints "Nothing to do." — changed only on real installs
+  changed_when: "'Nothing to do' not in control_plane_collection_install.stdout"
+
+- name: Install the Key Vault Python requirements into the venv (curated pins — see defaults)
+  ansible.builtin.pip:
+    name: "{{ control_plane_keyvault_python_pins }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+
+- name: Install the remaining collection Python requirements into the venv (httpx for oxlorg.opnsense)
+  ansible.builtin.pip:
+    requirements: "{{ item }}"
+    virtualenv: "{{ control_plane_venv_path }}"
+  loop: "{{ control_plane_collection_python_requirements }}"
+  # Read from the daily-run user's collections tree (installed by the task above),
+  # installed into the root-owned venv. No failed_when override: a missing pin file
+  # fails the run loudly — a silent skip is how the azure lookup runtime break
+  # happened (requirements.yml comment).
+
+- name: Create the key custody directory (0750 root:fleetadm — traverse-only for the group; the JWK inside stays 0600 root)
+  ansible.builtin.file:
+    path: "{{ control_plane_key_dir }}"
+    state: directory
+    owner: root
+    group: "{{ control_plane_identity_group }}"
+    mode: "0750"
+
+- name: Create the on-disk certificate directory (group-readable derivatives — CR round 2 split-custody model)
+  ansible.builtin.file:
+    path: "{{ control_plane_ssh_dir }}"
+    state: directory
+    owner: root
+    group: "{{ control_plane_identity_group }}"
+    mode: "0750"
+
+- name: Create the drift log directory (root-only file output, group-readable for the daily-run user — never journald)
+  ansible.builtin.file:
+    path: "{{ control_plane_drift_log | dirname }}"
+    state: directory
+    owner: root
+    group: "{{ control_plane_identity_group }}"
+    mode: "0750"
+
+- name: Deploy the automation-certificate wrapper
+  ansible.builtin.copy:
+    src: get-automation-cert.sh
+    dest: "{{ control_plane_wrapper_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the outbound-SSH identity drop-in (on-demand cert model — works for systemd services with no agent)
+  ansible.builtin.template:
+    src: 10-control-automation.conf.j2
+    dest: /etc/ssh/ssh_config.d/10-control-automation.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# No standing certificate re-issue timer (operator ruling after CR round 2 on
+# PR #282): the wrapper mints on demand — operator session start via sudo, drift
+# run via the service's ExecStartPre. Only the drift units are deployed here.
+
+- name: Deploy the drift-report service and timer (disabled until cutover)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - control-drift-check.service
+    - control-drift-check.timer
+  when: control_plane_drift_timer_enabled | bool
+  notify: Reload systemd and enable the drift timer
