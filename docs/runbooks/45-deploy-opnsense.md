@@ -50,9 +50,10 @@ the homelab LAN onto OPNsense at `192.168.2.1`.
 ## Status
 
 Authored 2026-10-09, before execution — the checklist fills in as the install runs.
+**Execution started 2027-01-02** (issue #96) — see [Execution record](#execution-record) below.
 
-- [ ] OPNsense 26.7 installed (ZFS) on the 24 GB mSATA; hostname `router`
-- [ ] Interfaces assigned (`bge0` WAN1, `bge1` LAN, `re0` WAN2_LTE)
+- [x] OPNsense 26.7 installed (ZFS, stripe, GPT/UEFI Hybrid) on the 24 GB mSATA (`ada0`) ✅ 2027-01-02 — hostname `router` still pending (§5 wizard)
+- [ ] Interfaces assigned (`bge0` WAN1, `bge1` LAN, `re0` WAN2_LTE) — ⏳ in progress 2027-01-02: installer auto-assigned them swapped (LAN=`bge0`, WAN=`bge1`); MACs verified via `ifconfig` (bge0=…14, bge1=…15, re0=90:1b:0e:f0:ec:6b); console reassignment pending
 - [ ] Build: temporary LAN `192.168.99.1/24` + WAN1 DHCP via the Tenda verified
 - [ ] `bge` offloading disabled
 - [ ] LAN DHCP + NAT + firewall working
@@ -445,7 +446,7 @@ destination can be enabled as soon as the router is onboarded:
 
 ## Execution record
 
-> **Execution record — 2027-01-02** (operator at the S930 console; agent session tracking issue #96)
+> **2027-01-02 — morning session** (operator-reported at session start, 12:22; parallel agent session)
 >
 > - **Machine state at session start** (operator-reported): the S930 is booted from the
 >   `OPNsense-26.7-dvd-amd64` live USB and sits at a `root@OPNsense:~ #` shell. One earlier
@@ -461,6 +462,14 @@ destination can be enabled as soon as the router is onboarded:
 > - The live hostname `OPNsense.internal` is the live-environment default only — the
 >   **installed** system must be hostname `router`, domain `internal`, timezone `Etc/UTC`
 >   (§5 first-boot wizard).
+>
+> **2027-01-02 — afternoon session** (operator at the S930 console; agent session tracking #96)
+>
+> - **§0 BIOS** — boot method recorded on the installed system: `sysctl machdep.bootmethod` → **BIOS (Legacy)**; Secure Boot N/A (UEFI-only feature). Installed as `ZFS GPT/UEFI Hybrid`, which covers both. Do not switch the BIOS to UEFI later.
+> - **§1 Boot installer** — completed, with two media lessons: (a) multiboot **normal boot fails** at `mountroot` error 19 — the FreeBSD 15 kernel cannot see the ISO inside the multiboot partition (known upstream limitation, cf. ventoy/Ventoy#2775); **memdisk mode** (`d`/Ctrl+d in YUMI PY) reaches the installer; (b) the first ISO copy on the stick was **truncated** (704 774 144 B, while the installer reads past offset 801 579 008) → EIO read errors — lesson: **verify ISO size + SHA256 before flashing**. Final ISO size/hash: morning entry above (operator-reported 2 101 714 944 B, SHA256 `1EFD5DC9…`) — official-release verification still pending.
+> - **§2 Install** — completed 2027-01-02: ZFS / stripe / GPT-UEFI Hybrid, target **`ada0`** (22902 MB Kingston SMS151S324G, SN `50026B7242000EB5`); `mount` confirms `zroot/ROOT/default on /`. Progress appeared stalled at 90% but completed (slow mSATA). Root password set → **Bitwarden** (`pwdman`, ADR 58) — Keeper is retired.
+> - **§3/§4 in progress** — auto-assignment came up swapped vs. plan (LAN=`bge0` …14 @ `192.168.1.1`, WAN=`bge1` …15); MACs verified; console reassignment (WAN=`bge0`, LAN=`bge1`, OPT1=`re0`) and LAN `192.168.99.1/24` + DHCP pending. Config laptop (LANBERG USB-C RJ45) cabled into `bge1` — currently logical WAN, hence APIPA `169.254.x`; correct once §3/§4 land. `re0` had a Tenda mesh unit plugged in (active link) — unplugged; port reserved for the LTE modem (§8). `bge0` empty (future WAN1 → Tenda).
+> - **Topology re-confirmed with operator** — stay with ADR 48 (OPNsense takes over `192.168.2.0/24` at the §12 cutover; Tenda bridged to the ISP segment). Alternative considered and rejected: preserving the Tenda's `192.168.2.0/24` for the house plus a new homelab subnet (fleet-wide re-addressing + triple NAT).
 
 ## References
 
