@@ -14,13 +14,13 @@ leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01
 live session done 2027-01-02** (see respective sections; **CPU misdescription triple-confirmed** —
 BIOS + lscpu + dmidecode all report E5-1620 v3; seller claim evidence complete); **pending**: PSU
 electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+, VGA-card identification,
-lspci re-run (flaky boot stick), wall-power measurements, and the P100 arrival gates
+full PCI inventory (lspci re-run), wall-power measurements, and the P100 arrival gates
 ([Pending checks](#pending-checks)).
 
 > ⚠️ **Verification status**: mostly photo- and label-based; the machine has been booted once
 > (SystemRescue live session, 2027-01-02 — see below), which confirmed CPU, DIMM population, slot
 > occupancy, TPM absence and MEI presence via dmidecode. Wattage data still comes from stickers;
-> the full PCI inventory (lspci) is blocked by a flaky boot stick. Items marked *to verify* need
+> the full PCI inventory (lspci) is still pending. Items marked *to verify* need
 > the pending checks below.
 
 ---
@@ -151,7 +151,7 @@ Operator-corrected map (supersedes an earlier misreading of the PCB silkscreen):
 Live-session dmidecode (2027-01-02) confirms the numbering (SLOT 1–6 = S1–S6) and shows **only
 SLOT 2 (×16) In Use** — the K620 per the BIOS survey; all other slots Available. The unidentified
 VGA-bracket card is **not detected in any slot** — re-check physically (dummy bracket vs poorly
-seated card) and re-run lspci once the boot media is fixed. Anything in S2 must move before the
+seated card) and confirm with lspci. Anything in S2 must move before the
 P100 arrives.
 
 ## Display adapters and the headless path
@@ -228,15 +228,10 @@ the operator.
 - **MEI present** — `/dev/mei0` exists (ME alive, driver bound); AMT provisioning state still
   unknown (Ctrl+P MEBx check pending).
 - **NIC**: `eno1` (MAC `ec:b1:d7:59:3c:b2`) **NO-CARRIER — no Ethernet cable plugged in**; model
-  unknown (lspci failed, below).
+  still to capture (lspci re-run pending).
 - **Optical drive present**: hp CDDVDW **SU-208GB** (s/n `S16I6YDG800A4F`, SATA) — occupies a SATA
   port; factor into port planning at OS install.
 - **No internal disk** — as expected (Goodram C40 still in `lab`, pending the pull).
-- **⚠ Boot media flaky**: `lspci` and `head` failed with **I/O errors reading from the SystemRescue
-  USB stick** (Kingston DataTraveler, `sdb`) — this also explains the empty hardinfo2 report and
-  0-byte file saves during the session. Remedy: different rear USB port / re-create the stick /
-  boot with `copytoram` (loads the live system into RAM). **Blocked re-runs**: `lspci -nn`/`-tv`
-  (PCI device list, NIC model, GPU enumeration), `sensors`, `dmesg` greps.
 
 ## Pending checks
 
@@ -265,9 +260,8 @@ the operator.
   physically)
 - [x] First boot + OS-side inventory — SystemRescue **UEFI** boot 2027-01-02; dmidecode done
   (CPU, DIMM population, slot occupancy, TPM absent, MEI present — see live-session section)
-- [ ] **Fix or replace the flaky SystemRescue boot stick** (I/O errors on reads) or boot with
-  `copytoram`; re-run `lspci -nn`/`-tv` (PCI list, NIC model, GPU enumeration), `sensors`,
-  `dmesg` greps; **plug in Ethernet** (`eno1` NO-CARRIER) and capture the NIC model
+- [ ] Re-run `lspci -nn`/`-tv` (PCI list, NIC model, GPU enumeration), `sensors`, `dmesg`
+  greps; **plug in Ethernet** (`eno1` NO-CARRIER) and capture the NIC model
 - [ ] Idle and load wall-power measurement
 - [ ] P100 arrival gates: adapter input pinout vs the 2× 6-pin leads, card socket PCIe-vs-EPS,
   shroud/fan fit, sustained-load temperatures, possible `nvidia-smi -pl` cap
