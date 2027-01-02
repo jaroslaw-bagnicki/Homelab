@@ -9,8 +9,10 @@ to the box. Same audit pattern as [28](28-wyse3040-hardware-diagnostic.md) ·
 [29](29-wyse5070-hardware-diagnostic.md) · [31](31-futro-s930-hardware-diagnostic.md) ·
 [32](32-wincor-beetle-m3-hardware-diagnostic.md) · [52](52-optiplex7050-hardware-diagnostic.md).
 
-**Status**: 🔨 In progress — label/photo audit done (identity, CPU, RAM, PSU wattage, GPU power
-leads, slot map, display cards, rear I/O); **pending**: PSU electrical nameplate, BIOS walk,
+**Status**: 🔨 In progress — label/photo audit done (identity, RAM, PSU wattage, GPU power
+leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01-02** (see BIOS
+walk section; **CPU misdescription found** — seller claim pending); **pending**: PSU electrical
+nameplate, BIOS update + Phase B, MEBx check,
 Memtest86+, VGA-card identification, first boot + OS-side inventory, wall-power measurements, and
 the P100 arrival gates ([Pending checks](#pending-checks)).
 
@@ -31,7 +33,7 @@ the P100 arrival gates ([Pending checks](#pending-checks)).
 | Decision | Outcome (as of 2026-12-29) |
 |---|---|
 | Hardware | HP **Z440 Workstation** — serial `CZC5430TNZ`, product `F5W13AV`, built Czech Republic ~week 43 of 2015, originally shipped with Windows 7 Pro SP1 (COA present), 3-year warranty long expired |
-| CPU | Xeon **E5-2680 v3** (12C/24T, 2.5 GHz, 120 W, DDR4-2133, AVX2) — **no integrated GPU**: display exists only via add-in cards |
+| CPU | ⚠ **Misdescription found in BIOS walk (2027-01-02)**: advertised E5-2680 v3 (12C/24T, 2.5 GHz, 120 W) but BIOS reports **E5-1620 v3 (4C/8T, 3.5 GHz, 140 W)** — seller claim with Blastnet pending; both LGA2011-3, AVX2, DDR4-2133, **no integrated GPU** (display via add-in cards only) |
 | RAM | 32 GB = 2× 16 GB SK hynix **HMA42GR7MFR4N-TF** — 16 GB 2Rx4 PC4-2133P **ECC RDIMM**, date codes 1509/1518; the Z440 is **single-socket** — all **8 DIMM slots are active**, so **6 are free** (headroom to 128 GB per HP QuickSpecs) |
 | RAM expansion | Match verified: **HMA42GR7AFR4N-TF** is also a 16 GB 2Rx4 PC4-2133P ECC **RDIMM** (carries HP PN `752369-081`, HP's own Z440/Z640/Z840 kit) — same spec, different die revision; buy 2× → 64 GB, with 6 free slots allowing up to 128 GB with 16 GB sticks. The real label check is **PC4-2133P** (registered) vs **PC4-2133U** (unbuffered UDIMM — won't work) |
 | PSU | **700 W confirmed** via asset label; electrical nameplate (+12 V rail amps, OEM model) still pending |
@@ -165,6 +167,40 @@ before the P100 arrives.
 - The manual's "white slots = CPU1" note is boilerplate from the shared Z440/Z640/Z840 service
   guide; the Z440 has no CPU1 socket.
 
+## BIOS walk (Phase A survey, 2027-01-02)
+
+Read-only survey via video-grabber screenshots; no settings changed. Change-set deferred to Phase B.
+
+**System Information (Main):** HP Z440 Workstation · serial `CZC5430TNZ` · SKU `F5W13AV` ·
+BIOS **M60 v01.62 (07/22/2015)**, boot block 07/02/2014 · ME firmware 9.1.30.1008, **ME mode: AMT** ·
+memory 32 GB ECC RDIMM @ 2133 MHz detected · ⚠ **CPU mismatch: BIOS reports E5-1620 v3 @ 3.50 GHz
+(4C/8T), not the advertised E5-2680 v3 (12C/24T)** — misdescription claim with Blastnet pending.
+
+| Area | Surveyed settings (current values) | Phase B action |
+|---|---|---|
+| Boot | UEFI Boot Options Enable, order empty (no OS); Legacy Enable, order USB/CDROM/NETWORK (IBA GE); Fast Boot Disable; USB/optical boot Enable; S5 WoL "Boot to Hard Drive" | decide UEFI-only vs mixed; WoL policy for on-demand operation |
+| Secure Boot | Legacy Support Enable + **Secure Boot Disable** | decide for Linux install (UEFI-only + shim vs keep mixed) |
+| Storage | **SATA + sSATA Controller Mode: RAID** (all ports enabled, eSATA disabled) | 🔴 **change to AHCI before OS install** |
+| Option ROM | Launch Policy **All Legacy**; AMT network OROM Enable | revisit if UEFI-only |
+| USB | front/rear/internal all Enable | none |
+| Power | Runtime PM Enable; Idle Power Savings Extended; C1E Enable; After Power Loss: Previous State; S4/S5 Max Savings Disable; Fan Idle Mode mid-scale dot-bar | decide After-Power-Loss + scheduled power-on (all days currently Disable); consider raising fan idle bar for passive GPU |
+| Performance | HT Enable; all cores active; Turbo Enable; **PCIe Performance Mode Disable**; Isoc Enable | enable PCIe Performance Mode for GPU |
+| Slots | all Enable, Option ROM Download Enable, Limit PCIe Speed Auto; current speeds: **S2 Gen2 (K620 present)**, others Gen1 (empty); PCI SERR# Enable; latency 128 | move K620 S2→S5 when P100 takes S2 |
+| Legacy | DEP Enable | none |
+| Manageability | **AMT Enable**; USB Configure Enable; PET Enable; ME Watchdog Disable | MEBx provisioning check (Ctrl+P) pending; decide provision-vs-disable AMT |
+| BIOS Power-On | all days Disable, 00:00 | optional scheduled wake for on-demand operation |
+| Network update | Update BIOS via Network: source HP, auto Disable, "Check for Updates Now" available | BIOS update path |
+| Security | **no BIOS admin password**, no power-on password; TPM Embedded Security grayed (status unknown); System Management Command Enable | set admin password before fleet join; determine TPM status |
+| UEFI Drivers | 3rd Party Option ROM Management only (F3 at startup) | none |
+
+**🏁 Above 4G Decoding: absent everywhere in M60 v01.62** (Main, Security, all Advanced submenus,
+UEFI Drivers surveyed) → **BIOS update required before the P100 can work** (large-BAR card).
+Update paths: Main → Update System BIOS (USB) or Advanced → Update BIOS via Network.
+
+**Still open from the survey:** Advanced System Information page (DIMM slot population + core-count
+evidence) screenshot pending; VT-x/VT-d setting location not yet found (possibly below the visible
+Device Configurations list or in System Security); MEBx provisioning check after exit; TPM status.
+
 ## Pending checks
 
 - [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — ML110
@@ -178,7 +214,11 @@ before the P100 arrives.
 - [x] State docs updated (`docs/overview.md`, `docs/hardware.md`) — ML110 tombstoned
 - [ ] ADR 23 / idea 17 amendment to record the fallback-role withdrawal (follow-up PR)
 - [ ] PSU electrical nameplate photo (+12 V rail amps, OEM model, connector set)
-- [ ] BIOS walk: version, **Above 4G Decoding**, memory detection (32 GB / E5-2680 v3)
+- [x] BIOS survey (Phase A, 2027-01-02) — version M60 v01.62 (2015), 32 GB detected, **CPU
+  mismatch found (E5-1620 v3 delivered vs E5-2680 v3 advertised — seller claim pending)**,
+  Above 4G absent → BIOS update required; see BIOS walk section
+- [ ] BIOS update + Phase B change-set (AHCI mode, Above 4G post-update, VT-d, PCIe Performance
+  Mode, admin password, AMT decision, fan idle bar, power policy) — see BIOS walk table
 - [ ] Memtest86+ (current 32 GB, then again after the 64 GB expansion)
 - [ ] Identify the VGA-bracket card and the occupied slot numbers; finalize placement
 - [ ] First boot + OS-side inventory (dmidecode/lspci) to confirm the photo audit
