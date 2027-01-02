@@ -141,7 +141,7 @@ Follow the installer ([official flow](https://docs.opnsense.org/manual/install.h
    (AHCI) — **not** the USB installer, **`da0`**. Both are listed; the target is the internal
    `ada0`, matched by capacity.
 5. **Last Chance!** — **Yes** (this destroys the disk contents).
-6. **Root password** — set a strong one → **Keeper**.
+6. **Root password** — set a strong one → **Bitwarden** (`pwdman`, [ADR 58](../decisions/58-bitwarden-lite-password-manager.md)).
 7. **Complete Install** → the system reboots. **Remove the USB stick.**
 
 > ZFS needs only a couple of GB and is OPNsense's recommended filesystem; it gives boot
@@ -180,7 +180,7 @@ confirm `ping 192.168.99.1`.
 1. Browse to **`https://192.168.99.1`** (accept the self-signed certificate — the private CA is
    [ADR 38](../decisions/38-private-ca-hierarchy-and-custody.md), not yet deployed).
 2. Log in as **`root`** with the install password. **Change the password** immediately
-   (`System → Access → Users`; set the `admin`/`root` password) → **Keeper**.
+   (`System → Access → Users`; set the `admin`/`root` password) → **Bitwarden** (`pwdman`).
 3. Work through the wizard (`System → Wizard`):
    - **Hostname** `router`; **Domain** `internal` → `router.internal` ([ADR 37](../decisions/37-lan-name-space-internal.md)).
    - **Timezone** `Etc/UTC` (the fleet standard).
@@ -286,7 +286,7 @@ live through the Tenda during the build, so this runs online.
       reaching the internet via **WAN2_LTE**; restore WAN1 and confirm the primary returns
 - [ ] **RAM disks** active for `/var/log` + `/tmp`; ZFS TRIM available; ARC capped at 512 MB
 - [ ] Firmware at the latest **26.7.x**
-- [ ] Configuration backed up (`System → Configuration → Backups`) → **Keeper**
+- [ ] Configuration backed up (`System → Configuration → Backups`) → **Bitwarden** (`pwdman`)
 - [ ] Interface MACs recorded in `hardware.md`
 
 **After cutover ([§12](#12-cutover--bridge-the-tenda)):** `https://192.168.2.1` reachable, a
