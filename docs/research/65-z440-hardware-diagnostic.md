@@ -14,7 +14,7 @@ leads, slot map, display cards, rear I/O) + **BIOS survey (Phase A) done 2027-01
 live session done 2027-01-02** (see respective sections; **CPU misdescription triple-confirmed** —
 BIOS + lscpu + dmidecode all report E5-1620 v3; seller claim evidence complete); **pending**: PSU
 electrical nameplate, BIOS update + Phase B, MEBx check, Memtest86+, VGA-card identification,
-full PCI inventory (lspci re-run), wall-power measurements, and the P100 arrival gates
+full PCI inventory (lspci re-run), load wall-power measurement, and the P100 arrival gates
 ([Pending checks](#pending-checks)).
 
 > ⚠️ **Verification status**: mostly photo- and label-based; the machine has been booted once
@@ -233,6 +233,20 @@ the operator.
   port; factor into port planning at OS install.
 - **No internal disk** — as expected (Goodram C40 still in `lab`, pending the pull).
 
+## Wall-power baseline (2027-01-02)
+
+Measured at the wall plug (operator), base machine only (no internal disk, K620 as display):
+
+| State | Draw |
+|---|---|
+| Booting (POST) | 80–85 W |
+| SystemRescue idle session | **50 W** |
+| Memtest86+ running | 89–93 W |
+
+Idle 50 W ≈ ~440 kWh/year if left powered 24/7 — input to the power-policy decisions
+(After Power Loss / WoL / scheduled power-on, see BIOS walk table). Full CPU+GPU load
+measurement still pending (P100 arrival gates).
+
 ## Pending checks
 
 - [x] OS disk decision: **pull the ML110 Goodram C40** (operator, 2026-12-29) — ML110
@@ -262,7 +276,8 @@ the operator.
   (CPU, DIMM population, slot occupancy, TPM absent, MEI present — see live-session section)
 - [ ] Re-run `lspci -nn`/`-tv` (PCI list, NIC model, GPU enumeration), `sensors`, `dmesg`
   greps; **plug in Ethernet** (`eno1` NO-CARRIER) and capture the NIC model
-- [ ] Idle and load wall-power measurement
+- [ ] Wall-power: **idle measured — 50 W** (SystemRescue idle; boot transient 80–85 W; Memtest86+
+  89–93 W, see Wall-power baseline) — full CPU+GPU load measurement still pending (P100 gates)
 - [ ] P100 arrival gates: adapter input pinout vs the 2× 6-pin leads, card socket PCIe-vs-EPS,
   shroud/fan fit, sustained-load temperatures, possible `nvidia-smi -pl` cap
 - [ ] AMT/MEBx provisioning check (M2)
