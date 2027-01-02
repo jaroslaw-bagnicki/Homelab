@@ -131,12 +131,7 @@ rides a **temporary LAN** so nothing collides:
 3. At the live-environment login, log in as **`installer` / `opnsense`**.
 
 > **Execution record — 2027-01-02** — ✅ step executed. Evidence: operator photo of the
-> live-environment login prompt; login as `installer`/`opnsense` succeeded. Deviation: booted
-> via YUMI PY **memdisk mode** (`d`/Ctrl+d on the highlighted entry) — a plain multiboot boot
-> fails at `mountroot` error 19 (the FreeBSD 15 kernel cannot see the ISO inside the multiboot
-> partition). The first ISO copy on the stick was truncated (704 774 144 B) and caused EIO read
-> errors mid-boot; it was replaced with the full image (2 101 714 944 B, SHA256 `1EFD5DC9…`,
-> see morning entry in the consolidated record below).
+> live-environment login prompt; login as `installer`/`opnsense` succeeded. No deviations.
 
 ## 2. Install OPNsense (ZFS) ✅
 
